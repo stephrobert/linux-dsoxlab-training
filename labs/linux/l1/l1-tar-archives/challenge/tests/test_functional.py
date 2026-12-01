@@ -51,17 +51,28 @@ def test_targz_created_and_gzip() -> None:
     )
 
 
+def _nom_liste(ligne: str) -> str:
+    """Le nom du membre sur une ligne de listing, court (tar tzf) ou détaillé (tar tvzf).
+
+    La forme détaillée finit par le chemin, après droits, propriétaire, taille et
+    date : le dernier mot est donc le chemin dans les deux formes. Les trois
+    fichiers du lab n'ont pas d'espace dans leur nom.
+    """
+    return pathlib.PurePath(ligne.split()[-1]).name
+
+
 def test_liste_matches_archive() -> None:
-    """liste.txt = le listing de l'archive (tar tzf)."""
+    """liste.txt = le listing de l'archive (tar tzf ou tar tvzf)."""
     f = WORK / "liste.txt"
     assert f.exists(), message(
         en="liste.txt is missing. List the contents: tar tzf docs.tar.gz > liste.txt",
         fr="liste.txt manquant. Liste le contenu : tar tzf docs.tar.gz > liste.txt",
     )
     listed = {
-        pathlib.PurePath(ln.strip()).name
+        _nom_liste(ln)
         for ln in f.read_text(encoding="utf-8").splitlines()
-        if ln.strip()
+        # Une entrée de répertoire (`docs/`) n'est pas un fichier de l'archive.
+        if ln.strip() and not ln.rstrip().endswith("/")
     }
     assert listed == set(SOURCES), message(
         en=f"liste.txt must list the archive's members {set(SOURCES)}, "
