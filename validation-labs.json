@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-11-24 22:06:15",
+  "genere_le": "2026-12-01 11:55:20",
   "act": "act version 0.2.84",
-  "dsoxlab": "dsoxlab 0.11.1",
+  "dsoxlab": "dsoxlab 0.11.3",
   "labs": {
     "capstone-mise-en-production": {
       "id": "capstone-mise-en-production",
@@ -322,10 +322,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 3.2,
+      "duree_s": 2.9,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-11-24"
+      "date": "2026-12-01"
     },
     "l1-permissions-ugo": {
       "id": "l1-permissions-ugo",
@@ -394,10 +394,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 3.1,
+      "duree_s": 2.9,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-01"
     },
     "l1-text-processing": {
       "id": "l1-text-processing",
