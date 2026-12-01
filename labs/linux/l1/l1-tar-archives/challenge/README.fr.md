@@ -24,7 +24,8 @@ produis quatre artefacts avec `tar`.
 ### Objectif (fichiers à produire)
 
 1. `docs.tar.gz` — archive **gzip** des trois fichiers.
-2. `liste.txt` — le **listing** de l'archive.
+2. `liste.txt` — le **listing** de l'archive, tel que `tar` l'affiche (forme
+   courte ou détaillée).
 3. `extrait/rapport.txt` — **uniquement** `rapport.txt`, extrait dans `extrait/`.
 4. `docs.tar.bz2` — archive **bzip2** des trois fichiers.
 

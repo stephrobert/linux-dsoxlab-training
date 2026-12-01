@@ -16,13 +16,13 @@ ABSOLUTE_COPY = WORK / "backup" / "absolute" / "source.txt"
 RELATIVE_COPY = WORK / "backup" / "relative" / "source.txt"
 PUZZLES_FILE = WORK / "puzzles.txt"
 
-# Expected answers for the 5 puzzles
-EXPECTED_ANSWERS = [
-    r"\.\./docs/index\.html",        # puzzle 1
-    r"\.\./syslog",                   # puzzle 2
-    r"\.\./data/2024/report\.csv",    # puzzle 3
-    r"\.\./\.\./nginx/nginx\.conf",   # puzzle 4
-    r"projects/web/index\.html",      # puzzle 5
+# Les 5 énigmes : départ, arrivée, plus court chemin relatif.
+PUZZLES = [
+    ("/home/bob/projects/web/", "/home/bob/projects/docs/index.html", "../docs/index.html"),
+    ("/var/log/nginx/", "/var/log/syslog", "../syslog"),
+    ("/home/alice/scripts/", "/home/alice/data/2024/report.csv", "../data/2024/report.csv"),
+    ("/etc/ssl/certs/", "/etc/nginx/nginx.conf", "../../nginx/nginx.conf"),
+    ("/home/bob/", "/home/bob/projects/web/index.html", "projects/web/index.html"),
 ]
 
 
@@ -32,6 +32,13 @@ def read_puzzles():
 
 def get_answers(text: str) -> list[str]:
     return [m.group(1).strip() for m in re.finditer(r"^ANSWER:\s*(.+)$", text, re.MULTILINE)]
+
+
+def normaliser(reponse: str) -> str:
+    """Retire les `./` de tête : `./../docs` et `../docs` désignent le même fichier."""
+    while reponse.startswith("./"):
+        reponse = reponse[2:]
+    return reponse
 
 
 # ── T1 — Absolute copy exists (15 pts) ───────────────────────────────────────
@@ -71,21 +78,26 @@ def test_no_placeholder():
 # ── T5-T9 — Puzzle answers correct (12 pts each = 60 pts) ────────────────────
 @pytest.mark.points(12)
 @pytest.mark.parametrize(
-    "idx,pattern",
-    list(enumerate(EXPECTED_ANSWERS, start=1)),
+    "idx,depart,arrivee,attendu",
+    [(i, *p) for i, p in enumerate(PUZZLES, start=1)],
     ids=[f"puzzle_{i}" for i in range(1, 6)],
 )
-def test_puzzle_answer(idx: int, pattern: str):
-    """Each puzzle answer must match the expected relative path"""
+def test_puzzle_answer(idx: int, depart: str, arrivee: str, attendu: str):
+    """Each puzzle answer must be the shortest relative path (a leading ./ is accepted)."""
     answers = get_answers(read_puzzles())
     assert len(answers) >= idx, message(
         en=f"Answer to puzzle {idx} not found",
         fr=f"La réponse à l'énigme {idx} est introuvable",
     )
     answer = answers[idx - 1]
-    assert re.fullmatch(pattern, answer, re.IGNORECASE), (
-        message(
-            en=f"Puzzle {idx}: pattern '{pattern}' expected, got '{answer}'",
-            fr=f"Énigme {idx} : motif '{pattern}' attendu, obtenu '{answer}'",
-        )
+    assert not answer.startswith("/"), message(
+        en=f"Puzzle {idx}: '{answer}' is an absolute path. Write the path from {depart}.",
+        fr=f"Énigme {idx} : « {answer} » est un chemin absolu. Écris le chemin depuis {depart}.",
+    )
+    # Le message ne donne jamais la réponse attendue : il rappelle le trajet.
+    assert normaliser(answer).lower() == attendu.lower(), message(
+        en=f"Puzzle {idx}: '{answer}' does not lead from {depart} to {arrivee} "
+        "by the shortest relative path.",
+        fr=f"Énigme {idx} : « {answer} » ne mène pas de {depart} à {arrivee} "
+        "par le plus court chemin relatif.",
     )
