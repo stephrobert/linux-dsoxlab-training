@@ -247,8 +247,15 @@ VERSION_DISTRO: 24.04
 DOSSIER_BOOT: grub
 ```
 
-Si `cat` montre des lignes vides après les `:`, le fichier n'a pas été
-enregistré. Rouvrez-le, puis Ctrl+O et Entrée dans nano avant Ctrl+X.
+Deux symptômes disent qu'un enregistrement manque :
+
+- `cat` répond `No such file or directory` : rien n'a été enregistré, le
+  fichier n'existe pas ;
+- `cat` montre les étiquettes sans valeur après les `:` : seule une première
+  version a été enregistrée, avant que vous complétiez les lignes.
+
+Dans les deux cas, rouvrez le fichier, complétez-le, puis Ctrl+O et Entrée
+dans nano avant Ctrl+X.
 
 ## 🧹 Nettoyage
 

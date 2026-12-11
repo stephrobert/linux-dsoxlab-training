@@ -243,8 +243,15 @@ VERSION_DISTRO: 24.04
 DOSSIER_BOOT: grub
 ```
 
-If `cat` shows empty values after the `:`, the file was not saved. Open it
-again, then Ctrl+O and Enter in nano before Ctrl+X.
+Two symptoms tell you a save is missing:
+
+- `cat` answers `No such file or directory`: nothing was saved, the file does
+  not exist;
+- `cat` shows the labels with no value after the `:`: only a first version was
+  saved, before you completed the lines.
+
+Either way, open the file again, complete it, then Ctrl+O and Enter in nano
+before Ctrl+X.
 
 ## 🧹 Cleanup
 
