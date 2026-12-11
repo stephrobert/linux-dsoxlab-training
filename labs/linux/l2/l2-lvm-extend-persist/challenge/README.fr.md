@@ -2,38 +2,31 @@
 
 ## La situation
 
-Sur **alma-rhcsa-1.lab**, une application écrit dans `/data`, un volume XFS de
-1 GiB porté par le volume logique `vgdata/lvdata`. Le groupe de volumes dispose
-encore d'espace libre sur son volume physique. Tu dois agrandir `/data` **sans
-interruption** et t'assurer que ça tient après un reboot.
-
-Le piège : le volume logique et le filesystem posé dessus sont deux couches
-distinctes. Agrandir l'une ne suffit pas, et tant que l'autre n'a pas suivi,
-l'espace ajouté reste invisible pour l'application.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/lvm/
+Sur `alma-rhcsa-1.lab`, une application écrit dans `/data`, un système de
+fichiers XFS de 1 Gio porté par le volume logique `vgdata/lvdata`. Le groupe
+de volumes a encore de l'espace libre. `/data` est monté, mais personne ne
+l'a déclaré pour le démarrage.
 
 ## Ce qui est demandé
 
-### Mission
+1. Le système de fichiers de `/data` offre l'espace d'un volume de 3 Gio :
+   `df` doit le montrer.
+2. `/etc/fstab` déclare `/data` par l'UUID de son système de fichiers, en
+   `xfs`.
+3. Démonté puis remonté par son seul point de montage, `/data` revient sur
+   `vgdata/lvdata`.
+4. `vgdata/lvdata` fait au moins 3 Gio, et porte toujours le système de
+   fichiers et les données du départ : ne le reformatez pas.
 
-`/data` (XFS, 1 GiB, porté par `vgdata/lvdata`) est trop petit. Agrandis-le, en
-ligne, et garde-le persistant.
+## Contraintes
 
-### Objectif (état à atteindre)
+- Agrandissez `/data` sans le démonter.
+- Ne redémarrez pas la machine.
+- La validation lit l'état de la machine, pas les commandes tapées.
 
-- `vgdata/lvdata` fait **≥ 3 GiB**.
-- Le filesystem XFS de `/data` **reflète** l'extension (`df` montre ≥ 3 G).
-- `/data` est monté et déclaré dans `/etc/fstab` **par UUID** (survit au reboot).
+## Validation
 
-### Contraintes
-
-- Sans démonter `/data` (extension en ligne).
-- La validation vérifie l'**état du système**, pas les commandes tapées :
-  étendre le LV sans agrandir le XFS échoue.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-lvm-extend-persist
