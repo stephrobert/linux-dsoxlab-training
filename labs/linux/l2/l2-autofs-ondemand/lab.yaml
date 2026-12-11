@@ -1,6 +1,6 @@
 id: l2-autofs-ondemand
 title: "Mount a filesystem on demand with autofs"
-description: "Configure autofs so that accessing /autofs/data mounts the spare disk automatically, and unmounts it after idle — a master map plus a mount map."
+description: "Configure autofs so that accessing /autofs/data mounts a partition of the spare disk on demand, with a master map and a mount map."
 section: l2
 lab_type: lab
 level: l2
@@ -11,7 +11,7 @@ skills:
   - automount
   - auto.master
 difficulty: intermediate
-estimated_time: 30m
+estimated_time: 45m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -22,12 +22,13 @@ runtime:
   targets:
     - name: rhel
       host: alma-rhcsa-1.lab
-      label_en: "AlmaLinux 10 (autofs, auto.master, mount map)"
-      label_fr: "AlmaLinux 10 (autofs, auto.master, carte de montage)"
+      label_en: "AlmaLinux 10 (autofs, auto.master, mount map) + alma-rhcsa-2 NFS server"
+      label_fr: "AlmaLinux 10 (autofs, auto.master, carte de montage) + serveur NFS alma-rhcsa-2"
+      roles:
+        server: alma-rhcsa-2.lab
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/autofs/
 validation:
   functional: true
