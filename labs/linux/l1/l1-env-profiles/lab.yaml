@@ -1,6 +1,6 @@
 id: l1-env-profiles
 title: "Environment variables: export, PATH and a sourced env file"
-description: "Write env.sh that, when sourced, exports variables, reuses one in another, and prepends a bin directory to PATH — proven by sourcing it in a subshell."
+description: "Write env.sh that, once sourced, exports variables, builds one on another, and puts a bin folder at the head of PATH, proven by sourcing it in a clean subshell."
 section: l1
 lab_type: lab
 level: l1

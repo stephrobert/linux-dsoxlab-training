@@ -18,6 +18,9 @@ runtime:
   workdir: challenge/work
   fixtures:
     - serveur.crt
+    - atelier.crt
+    - vitrine.crt
+    - ancien.crt
 distros:
   - debian12
   - ubuntu24.04

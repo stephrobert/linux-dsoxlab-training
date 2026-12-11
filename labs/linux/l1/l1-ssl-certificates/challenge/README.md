@@ -1,41 +1,50 @@
-# Read a TLS certificate
+# Inspect a TLS certificate with openssl
 
 ## The situation
 
-Someone handed you `serveur.crt` and asks the basic questions every admin must
-answer from the command line: who is it for, when does it expire, what is its
-fingerprint, and what public key does it carry.
+You are handed `serveur.crt`, a server's certificate, and asked the basic
+questions: who is it for, from when to when is it valid, what is its
+fingerprint, and which public key does it hold. You answer offline, on the
+file, without any server running.
 
-The point: `openssl` reads all of it offline, from the file, with no server
-running. Each question has its own selector, which you have to go and find. The
-tests re-run openssl on the certificate and compare, so a hand-typed or empty
-file fails.
+Validation compares your files with what `openssl` prints for the starting
+certificate, on your machine.
 
-Method in the companion guide:
+Related lesson:
 https://www.stephane-robert.info/en/docs/networks/fundamentals/tls-diagnostics/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-From `serveur.crt` (in `challenge/work/`), produce four diagnostic artifacts with
-`openssl x509`.
+```bash
+dsoxlab run l1-ssl-certificates
+```
 
-### Goal (files to produce)
+This folder holds `serveur.crt`, and three certificates used by the course.
+From `serveur.crt`, produce four files, each with the output of `openssl` as
+is, and nothing else:
 
-1. `sujet.txt` — the certificate **subject**.
-2. `dates.txt` — the **validity dates**.
-3. `empreinte.txt` — the **SHA-256 fingerprint**.
-4. `cle-publique.pem` — the extracted **public key**.
+1. `sujet.txt`: the subject of the certificate, that is who it is issued for.
+2. `dates.txt`: its two validity dates, start and end.
+3. `empreinte.txt`: its SHA-256 fingerprint.
+4. `cle-publique.pem`: the public key it holds.
 
-### Constraints
+## Constraints
 
-- Only `openssl x509 -in serveur.crt -noout <sélecteur>`.
-- Validation **re-runs openssl** on the certificate and compares: an empty file
-  or one typed by hand fails.
+- Do not change `serveur.crt`.
+- No file must contain the encoded block of the certificate.
+- If `openssl` is missing, install it with the package manager, as the course
+  shows.
 
-### Validation
+`dsoxlab reset l1-ssl-certificates` gives you the starting folder back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-ssl-certificates
 ```
+
+Stuck? `dsoxlab hint l1-ssl-certificates` gives a hint, which costs points.

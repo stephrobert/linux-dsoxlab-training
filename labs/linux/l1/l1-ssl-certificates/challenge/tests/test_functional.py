@@ -1,106 +1,107 @@
-"""test_functional.py — l1-ssl-certificates
+"""test_functional.py : l1-ssl-certificates
 
-Prouve l'ÉTAT des artefacts de diagnostic : chaque attendu est recalculé en
-relançant openssl sur le certificat livré, puis comparé au fichier produit par
-l'apprenant. Un fichier vide ou copié à la main ne passe pas.
+Prouve l'ÉTAT des quatre fichiers de diagnostic : chacun se compare EXACTEMENT
+à la sortie d'openssl sur le certificat de DÉPART (fixtures/serveur.crt),
+lancé sur la même machine que l'apprenant. Le format de la sortie change avec
+la version d'OpenSSL (« C = FR » en 3.0, « C=FR » en 3.5) : la comparaison se
+fait donc avec l'openssl local, jamais avec un texte figé. L'empreinte, qui
+ne dépend pas de la version, est en plus écrite en dur.
 
-Point de départ : `serveur.crt` (certificat X.509 auto-signé, CN=serveur.lab),
-copié par `dsoxlab run`.
+Le serveur.crt du dossier de travail n'est jamais lu : un certificat remplacé
+ne fait pas passer le lab. Les messages ne donnent pas la commande.
 """
 from __future__ import annotations
 
 import pathlib
-import re
+import shutil
 import subprocess
 
 from conftest import message
 
 WORK = pathlib.Path(".")
-CRT = WORK / "serveur.crt"
+DEPART = pathlib.Path(__file__).resolve().parents[2] / "fixtures" / "serveur.crt"
+EMPREINTE = (
+    "7E:49:9A:A1:B9:8C:F5:A2:EA:51:9F:15:EA:D5:68:39:"
+    "24:58:89:CE:3F:3A:99:04:F0:84:DF:BB:01:AC:3F:FB"
+)
 
 
-def _openssl(*args: str) -> str:
+def _openssl(*options: str) -> list[str]:
+    assert shutil.which("openssl"), message(
+        en="openssl is not installed on this machine: install it first.",
+        fr="openssl n'est pas installé sur cette machine : installez-le d'abord.",
+    )
     res = subprocess.run(
-        ["openssl", "x509", "-in", "serveur.crt", "-noout", *args],
-        capture_output=True,
-        text=True,
-        timeout=15,
-        check=False,
+        ["openssl", "x509", "-in", str(DEPART), "-noout", *options],
+        capture_output=True, text=True, timeout=15, check=True,
     )
-    assert res.returncode == 0, message(
-        en=f"openssl failed: {res.stderr}",
-        fr=f"openssl a échoué : {res.stderr}",
-    )
-    return res.stdout
+    return [ligne.strip() for ligne in res.stdout.splitlines() if ligne.strip()]
 
 
-def test_sujet_contains_cn() -> None:
-    """sujet.txt contient le CN du certificat (openssl x509 -subject)."""
-    f = WORK / "sujet.txt"
-    assert f.exists(), message(
-        en="sujet.txt is missing. Extract the subject: "
-        "openssl x509 -in serveur.crt -noout -subject > sujet.txt",
-        fr="sujet.txt manquant. Extrais le sujet : "
-        "openssl x509 -in serveur.crt -noout -subject > sujet.txt",
+def _lire(nom: str) -> list[str]:
+    chemin = WORK / nom
+    assert chemin.is_file(), message(
+        en=f"{nom} is missing from the lab's work folder.",
+        fr=f"{nom} est absent du dossier de travail du lab.",
     )
-    assert "serveur.lab" in f.read_text(encoding="utf-8"), message(
-        en="sujet.txt must contain the CN 'serveur.lab' taken from -subject.",
-        fr="sujet.txt doit contenir le CN 'serveur.lab' issu du -subject.",
+    lignes = [ligne.strip() for ligne in chemin.read_text(encoding="utf-8").splitlines() if ligne.strip()]
+    assert lignes, message(
+        en=f"{nom} is empty: the command that should fill it failed, or wrote "
+        "nothing. Run it again and read its message.",
+        fr=f"{nom} est vide : la commande qui devait le remplir a échoué, ou n'a "
+        "rien écrit. Relancez-la et lisez son message.",
     )
+    return lignes
 
 
-def test_dates_present() -> None:
-    """dates.txt contient les bornes de validité (openssl x509 -dates)."""
-    f = WORK / "dates.txt"
-    assert f.exists(), message(
-        en="dates.txt is missing. Extract the dates: "
-        "openssl x509 -in serveur.crt -noout -dates > dates.txt",
-        fr="dates.txt manquant. Extrais les dates : "
-        "openssl x509 -in serveur.crt -noout -dates > dates.txt",
-    )
-    content = f.read_text(encoding="utf-8")
-    assert "notBefore=" in content and "notAfter=" in content, message(
-        en="dates.txt must contain notBefore= and notAfter= (openssl -dates).",
-        fr="dates.txt doit contenir notBefore= et notAfter= (openssl -dates).",
+def test_sujet() -> None:
+    """sujet.txt = la ligne subject= d'openssl pour serveur.crt."""
+    obtenu = _lire("sujet.txt")
+    assert obtenu == _openssl("-subject"), message(
+        en="sujet.txt does not hold exactly what openssl prints for the subject "
+        "of serveur.crt: one line, which starts with subject=, and nothing "
+        "else. The encoded block must not be there.",
+        fr="sujet.txt ne contient pas exactement ce qu'openssl affiche pour le "
+        "sujet de serveur.crt : une ligne, qui commence par subject=, et rien "
+        "d'autre. Le bloc codé ne doit pas y figurer.",
     )
 
 
-def test_empreinte_matches() -> None:
-    """empreinte.txt contient l'empreinte SHA-256 réelle du certificat."""
-    f = WORK / "empreinte.txt"
-    assert f.exists(), message(
-        en="empreinte.txt is missing. Compute the fingerprint: "
-        "openssl x509 -in serveur.crt -noout -fingerprint -sha256 > empreinte.txt",
-        fr="empreinte.txt manquant. Calcule l'empreinte : "
-        "openssl x509 -in serveur.crt -noout -fingerprint -sha256 > empreinte.txt",
-    )
-    expected = _openssl("-fingerprint", "-sha256").split("=", 1)[1].strip()
-    got = f.read_text(encoding="utf-8")
-    assert expected and expected in got, message(
-        en=f"empreinte.txt must contain the certificate's SHA-256 fingerprint "
-        f"({expected}). Use -fingerprint -sha256.",
-        fr=f"empreinte.txt doit contenir l'empreinte SHA-256 du certificat "
-        f"({expected}). Utilise -fingerprint -sha256.",
+def test_dates() -> None:
+    """dates.txt = les lignes notBefore= et notAfter= d'openssl pour serveur.crt."""
+    obtenu = _lire("dates.txt")
+    assert obtenu == _openssl("-dates"), message(
+        en="dates.txt does not hold exactly the two validity lines openssl "
+        "prints for serveur.crt, notBefore= then notAfter=, and nothing else.",
+        fr="dates.txt ne contient pas exactement les deux lignes de validité "
+        "qu'openssl affiche pour serveur.crt, notBefore= puis notAfter=, et "
+        "rien d'autre.",
     )
 
 
-def test_public_key_extracted() -> None:
-    """cle-publique.pem = la clé publique extraite du certificat (PEM)."""
-    f = WORK / "cle-publique.pem"
-    assert f.exists(), message(
-        en="cle-publique.pem is missing. Extract the public key: "
-        "openssl x509 -in serveur.crt -noout -pubkey > cle-publique.pem",
-        fr="cle-publique.pem manquant. Extrais la clé publique : "
-        "openssl x509 -in serveur.crt -noout -pubkey > cle-publique.pem",
+def test_empreinte() -> None:
+    """empreinte.txt = l'empreinte SHA-256 de serveur.crt."""
+    obtenu = _lire("empreinte.txt")
+    attendu = _openssl("-fingerprint", "-sha256")
+    assert attendu and attendu[0].endswith(EMPREINTE), "la fixture serveur.crt a changé"
+    assert len(obtenu) == 1 and obtenu[0].upper().endswith("=" + EMPREINTE), message(
+        en="empreinte.txt does not hold the SHA-256 fingerprint of serveur.crt, "
+        "alone on its line. Another algorithm, or another certificate, gives "
+        "another fingerprint.",
+        fr="empreinte.txt ne contient pas l'empreinte SHA-256 de serveur.crt, "
+        "seule sur sa ligne. Un autre algorithme, ou un autre certificat, donne "
+        "une autre empreinte.",
     )
-    content = f.read_text(encoding="utf-8")
-    assert "-----BEGIN PUBLIC KEY-----" in content and (
-        "-----END PUBLIC KEY-----" in content
-    ), message(
-        en="cle-publique.pem must be a PEM public key (openssl -pubkey).",
-        fr="cle-publique.pem doit être une clé publique PEM (openssl -pubkey).",
-    )
-    assert re.search(r"[A-Za-z0-9+/]{40,}", content), message(
-        en="cle-publique.pem must contain the key's base64 body.",
-        fr="cle-publique.pem doit contenir le corps base64 de la clé.",
+
+
+def test_cle_publique() -> None:
+    """cle-publique.pem = la clé publique PEM de serveur.crt, et rien d'autre."""
+    obtenu = _lire("cle-publique.pem")
+    assert obtenu == _openssl("-pubkey"), message(
+        en="cle-publique.pem does not hold exactly the public key of serveur.crt: "
+        "one block between BEGIN PUBLIC KEY and END PUBLIC KEY, without the "
+        "certificate block.",
+        fr="cle-publique.pem ne contient pas exactement la clé publique de "
+        "serveur.crt : un bloc entre BEGIN PUBLIC KEY et END PUBLIC KEY, sans "
+        "le bloc du certificat.",
     )
