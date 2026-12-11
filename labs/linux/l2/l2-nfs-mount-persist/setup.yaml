@@ -1,10 +1,14 @@
 ---
-# Lab MULTI-HÔTE (feature dsoxlab roles) :
-#   - lab_server (alma-rhcsa-2) : exporte un partage NFS.
-#   - lab_target (alma-rhcsa-1) : client, prêt à monter (l'apprenant monte).
-# Joué par dsoxlab run (ansible-runner) sur l'inventory serveur+client.
+# Lab sur deux machines (rôles dsoxlab) :
+#   - lab_server (alma-rhcsa-2) : exporte /srv/export pour le challenge, et deux
+#     exports d'essai pour le cours, /srv/essai (lecture-écriture) et
+#     /srv/archives (lecture seule), avec les options par défaut.
+#   - lab_target (alma-rhcsa-1) : le client, où l'apprenant monte.
+# Les exports du lab vivent dans /etc/exports.d/l2-nfs.exports : le setup ne
+# réécrit pas /etc/exports, que d'autres labs peuvent utiliser.
+# Joué par dsoxlab run (ansible-runner).
 
-- name: NFS server — export a share (lab_server)
+- name: NFS server, exports of the lab (lab_server)
   hosts: lab_server
   become: true
   gather_facts: false
@@ -14,23 +18,34 @@
         name: nfs-utils
         state: present
 
-    - name: Create the export directory and a served file
+    - name: Create the export directories
       ansible.builtin.file:
-        path: /srv/export
+        path: "{{ item.chemin }}"
         state: directory
-        mode: "0777"
+        mode: "{{ item.mode }}"
+      loop:
+        - { chemin: /srv/export, mode: "0777" }
+        - { chemin: /srv/essai, mode: "1777" }
+        - { chemin: /srv/archives, mode: "0755" }
 
-    - name: Put a marker file in the export
+    - name: Put the served files
       ansible.builtin.copy:
-        dest: /srv/export/hello.txt
-        content: "fichier servi par le serveur NFS\n"
+        dest: "{{ item.fichier }}"
+        content: "{{ item.texte }}"
         mode: "0644"
+      loop:
+        - { fichier: /srv/export/hello.txt, texte: "fichier servi par le serveur NFS\n" }
+        - { fichier: /srv/essai/bienvenue.txt, texte: "partage d'essai du cours\n" }
+        - { fichier: /srv/archives/2025.txt, texte: "archives en lecture seule\n" }
 
-    - name: Declare the export to the lab subnet
+    - name: Declare the exports of the lab
       ansible.builtin.copy:
-        dest: /etc/exports
-        content: "/srv/export 10.10.30.0/24(rw,sync,no_root_squash,no_subtree_check)\n"
+        dest: /etc/exports.d/l2-nfs.exports
         mode: "0644"
+        content: |
+          /srv/export   10.10.30.0/24(rw,sync,no_root_squash,no_subtree_check)
+          /srv/essai    10.10.30.0/24(rw,sync,no_subtree_check)
+          /srv/archives 10.10.30.0/24(ro,sync,no_subtree_check)
 
     - name: Enable and start nfs-server
       ansible.builtin.systemd_service:
@@ -42,26 +57,27 @@
       ansible.builtin.command: exportfs -ra
       changed_when: false
 
-    - name: Open the firewall for NFS (best-effort)
+    - name: Open the firewall for NFS
       ansible.builtin.shell: |
-        firewall-cmd --add-service=nfs --permanent
-        firewall-cmd --add-service=rpc-bind --permanent
-        firewall-cmd --add-service=mountd --permanent
-        firewall-cmd --reload
-      failed_when: false
+        set -e
+        if ! systemctl -q is-active firewalld; then exit 0; fi
+        for s in nfs rpc-bind mountd; do
+          firewall-cmd -q --permanent --add-service="$s"
+        done
+        firewall-cmd -q --reload
       changed_when: false
 
-- name: NFS client — prepare mount point (lab_target)
+- name: NFS client, starting state (lab_target)
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Install nfs client tooling
+    - name: Install the NFS client tooling
       ansible.builtin.package:
         name: nfs-utils
         state: present
 
-    - name: Record the NFS server address for the learner
+    - name: Record the NFS server address for the tests
       ansible.builtin.copy:
         dest: /root/nfs-server.env
         content: |
@@ -69,13 +85,19 @@
           EXPORT=/srv/export
         mode: "0644"
 
-    - name: Clean state — no leftover mount or fstab line
+    - name: No leftover mount or fstab line from a previous run
       ansible.builtin.shell: |
-        umount /mnt/nfs 2>/dev/null || true
-        sed -i '\#[[:space:]]/mnt/nfs[[:space:]]#d' /etc/fstab
+        for m in /mnt/nfs /mnt/essai /mnt/archives; do
+          if mountpoint -q "$m"; then umount -f -l "$m"; fi
+        done
+        sed -i -e '\#[[:space:]]/mnt/nfs[[:space:]]#d' \
+               -e '\#[[:space:]]/mnt/essai[[:space:]]#d' \
+               -e '\#[[:space:]]/mnt/archives[[:space:]]#d' /etc/fstab
+        rm -f /etc/fstab.bak
+        systemctl daemon-reload
       changed_when: false
 
-    - name: Create the mount point
+    - name: Create the mount point of the challenge
       ansible.builtin.file:
         path: /mnt/nfs
         state: directory
@@ -84,6 +106,4 @@
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Un serveur NFS exporte /srv/export (son IP est dans
-          /root/nfs-server.env). Monte cet export sur /mnt/nfs de façon
-          persistante (/etc/fstab, option _netdev) et valide avec mount -a.
+          alma-rhcsa-2 exporte des partages NFS. Le client est alma-rhcsa-1.

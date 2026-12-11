@@ -1,40 +1,31 @@
-# Monter un partage depuis un serveur NFS
+# Monter un partage NFS qui revient au démarrage
 
 ## La situation
 
-Ce lab utilise **deux machines** : un serveur (`alma-rhcsa-2`) exporte déjà un
-partage NFS `/srv/export`, et ton client (`alma-rhcsa-1`) doit le monter. C'est
-la tâche quotidienne « rattacher le stockage partagé », avec son piège reboot
-classique : un montage réseau tenté avant que le réseau soit prêt, et c'est le
-démarrage entier qui part en vrille.
-
-L'idée : un filesystem réseau se déclare comme les autres, mais il dépend de
-quelque chose que les autres n'exigent pas, le réseau. Cette dépendance ne se
-devine pas toute seule au démarrage : elle se déclare.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/services/stockage/nfs/
+Le serveur `alma-rhcsa-2.lab` exporte `/srv/export` vers le réseau du lab.
+L'équipe veut retrouver ce partage sur le client `alma-rhcsa-1.lab`, sous
+`/mnt/nfs`, à chaque démarrage. Si le serveur est absent au démarrage, le
+client doit démarrer normalement quand même.
 
 ## Ce qui est demandé
 
-### Mission
+1. `/mnt/nfs` est monté, en NFS, depuis l'export `/srv/export` du serveur.
+2. Le fichier `hello.txt` du partage se lit à travers le montage.
+3. `/etc/fstab` du client porte une ligne pour `/mnt/nfs`, de type `nfs`, qui
+   désigne la même source que le montage en cours.
+4. Un serveur absent au démarrage ne dégrade pas le démarrage du client.
+5. Rien dans la ligne n'empêche le montage au démarrage.
 
-Un serveur NFS (`alma-rhcsa-2`) exporte `/srv/export`. Sur le **client**
-(`alma-rhcsa-1`), monte cet export de façon persistante.
+## Contraintes
 
-### Objectif (état attendu, côté client)
+- Tout le travail se fait sur le client. Ne modifiez pas le serveur.
+- Ne redémarrez pas les machines.
+- La validation lit l'état du client : le montage et le contenu de
+  `/etc/fstab`.
 
-1. `/mnt/nfs` est **monté** (type **nfs**).
-2. `/mnt/nfs/hello.txt` est **lisible** (le montage sert bien le serveur).
-3. `/etc/fstab` a une entrée `nfs` pour `/mnt/nfs` avec l'option **`_netdev`**.
+## Validation
 
-### Contraintes
-
-- L'IP du serveur est dans `/root/nfs-server.env`. `nfs-utils` est installé.
-- Piège reboot : sans `_netdev`, le montage réseau est tenté trop tôt au boot.
-- La validation lit l'**état réel** du client (montage, contenu, fstab).
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-nfs-mount-persist

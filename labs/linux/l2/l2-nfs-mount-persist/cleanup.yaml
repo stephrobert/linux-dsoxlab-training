@@ -1,28 +1,45 @@
 ---
-# Reset idempotent multi-hôte : démonte côté client, retire l'entrée fstab,
-# et retire l'export côté serveur. Joué par dsoxlab clean.
+# Remise à zéro sur les deux machines : le client démonte et retire ses lignes
+# de /etc/fstab ; le serveur retire les exports du lab, et eux seuls.
+# Joué par dsoxlab clean.
 - name: NFS client cleanup (lab_target)
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Unmount /mnt/nfs if mounted
-      ansible.builtin.command: umount /mnt/nfs
+    - name: Unmount the mounts of the lab
+      ansible.builtin.shell: |
+        for m in /mnt/nfs /mnt/essai /mnt/archives; do
+          if mountpoint -q "$m"; then umount -f -l "$m"; fi
+        done
+        for m in /mnt/nfs /mnt/essai /mnt/archives; do
+          if mountpoint -q "$m"; then echo "$m est encore monté" >&2; exit 1; fi
+        done
       changed_when: false
-      failed_when: false
 
-    - name: Remove the /mnt/nfs fstab line
+    - name: Remove the fstab lines of the lab
       ansible.builtin.lineinfile:
         path: /etc/fstab
-        regexp: '\s/mnt/nfs\s'
+        regexp: '\s{{ item }}\s'
         state: absent
+      loop:
+        - /mnt/nfs
+        - /mnt/essai
+        - /mnt/archives
 
-    - name: Remove the mount point and server info
+    - name: Reload systemd after the fstab change
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Remove the mount points, the course backup and the server info
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop:
         - /mnt/nfs
+        - /mnt/essai
+        - /mnt/archives
+        - /etc/fstab.bak
         - /root/nfs-server.env
 
 - name: NFS server cleanup (lab_server)
@@ -30,13 +47,27 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Drop the export
-      ansible.builtin.copy:
-        dest: /etc/exports
-        content: ""
-        mode: "0644"
+    - name: Remove the exports of the lab
+      ansible.builtin.file:
+        path: /etc/exports.d/l2-nfs.exports
+        state: absent
 
-    - name: Re-export (removes the share)
+    - name: Re-export what is left
       ansible.builtin.command: exportfs -ra
       changed_when: false
-      failed_when: false
+
+    - name: Remove the exported directories of the lab
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /srv/export
+        - /srv/essai
+        - /srv/archives
+
+    - name: Check that no export of the lab is left
+      ansible.builtin.shell: |
+        if exportfs -v | grep -E '^/srv/(export|essai|archives)[[:space:]]'; then
+          echo "un export du lab est encore servi" >&2; exit 1
+        fi
+      changed_when: false

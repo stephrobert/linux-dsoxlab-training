@@ -6,8 +6,8 @@ You are discovering a Linux machine. Before touching it, you record four
 facts: the version of the running kernel, the distribution identifier, a
 configuration file and a log file.
 
-Validation compares your answers with the real state of the machine. A value
-copied from a tutorial fails.
+Validation compares your answers with the real state of the machine. For the
+kernel version, a value copied from a tutorial fails.
 
 Companion lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/linux-basics/
@@ -28,10 +28,10 @@ This folder holds the file `notions.md`. Open it in an editor and replace each
 1. `KERNEL`: the version of the running kernel.
 2. `DISTRO_ID`: the distribution identifier, that is the value of the `ID=`
    line of the `/etc/os-release` file, without `ID=`.
-3. `ETC_FILE`: the name of **a file** found in `/etc`. A folder does not
-   count.
-4. `LOG_FILE`: the name of **a file** found in `/var/log`. A folder does not
-   count.
+3. `ETC_FILE`: the name of **a regular file** found in `/etc`: its line in
+   `ls -l` starts with `-`. A folder or a link does not count.
+4. `LOG_FILE`: the name of **a regular file** found in `/var/log`: its line in
+   `ls -l` starts with `-`. A folder or a link does not count.
 
 ## Constraints
 

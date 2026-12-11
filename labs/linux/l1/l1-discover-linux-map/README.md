@@ -22,8 +22,8 @@ dsoxlab run l1-discover-linux-map
 Print the path of the work folder with `pwd` and keep it in sight: you will
 come back to it for the challenge. Then go to your home directory with `cd`.
 
-Every command in the course reads without changing anything. None needs
-`sudo`.
+The first five exercises read without changing anything. In the sixth, you
+write a test file, which you then delete. No command needs `sudo`.
 
 The numbers and file names will differ from the examples on your machine:
 that is the point, you record your own machine.
@@ -79,12 +79,13 @@ kernel is installed but not used yet: it is waiting for a reboot. Installing a
 kernel does not make it run.
 
 On Ubuntu, `vmlinuz` and `vmlinuz.old`, with no number, are shortcuts to a
-kernel. Debian and RHEL do not have them.
+kernel. Debian keeps this shortcut at the root, `/vmlinuz`, not in `/boot`.
+AlmaLinux has none.
 
 ## 📚 3. Read the distribution's identity card
 
 The `/etc/os-release` file describes the installed distribution. Print it with
-`cat`, the command seen in the previous lab:
+`cat`, which prints the content of a file:
 
 ```bash
 cat /etc/os-release
@@ -202,8 +203,9 @@ ls: cannot access '/boot/vmlinux': No such file or directory
 The system says this name does not exist. The message may be in another
 language on your machine.
 
-Your turn: fix the command without typing it all again, with the keys learned
-in the previous lab.
+Two keys save you from typing everything again. The Up arrow brings back the
+previous command. Tab completes a file name you have started. Your turn: fix
+the command with these two keys.
 
 **Answer:**
 
@@ -219,8 +221,8 @@ without a typo.
 
 ## 📚 6. Write your findings into a file
 
-The challenge is handed in as a file to fill in. You learned the move in the
-previous lab: here, you do it on your own.
+The challenge is handed in as a file to fill in. The welcome lesson of the
+course presents the nano editor: here, you use it on your own.
 
 Create `/tmp/carte.txt` with your editor, with these three lines:
 
@@ -243,8 +245,15 @@ VERSION_DISTRO: 24.04
 DOSSIER_BOOT: grub
 ```
 
-If `cat` shows empty values after the `:`, the file was not saved. Open it
-again, then Ctrl+O and Enter in nano before Ctrl+X.
+Two symptoms tell you a save is missing:
+
+- `cat` answers `No such file or directory`: nothing was saved, the file does
+  not exist;
+- `cat` shows the labels with no value after the `:`: only a first version was
+  saved, before you completed the lines.
+
+Either way, open the file again, complete it, then Ctrl+O and Enter in nano
+before Ctrl+X.
 
 ## 🧹 Cleanup
 

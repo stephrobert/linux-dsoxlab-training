@@ -2,8 +2,8 @@
 
 L'apprenant relève quatre faits sur sa machine. Chacun est comparé à l'état
 du système : la version du noyau, l'identifiant de la distribution, un
-fichier présent dans /etc, un fichier présent dans /var/log. Un dossier ne
-compte pas comme fichier.
+fichier ordinaire de /etc, un fichier ordinaire de /var/log. Ni un dossier ni
+un lien (os-release en est un) ne comptent comme fichier.
 """
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ def test_distro_id_matches_real() -> None:
 
 
 def test_etc_file_really_exists() -> None:
-    """ETC_FILE doit nommer un fichier (pas un dossier) présent dans /etc."""
+    """ETC_FILE doit nommer un fichier ordinaire (ni dossier ni lien) de /etc."""
     value = _field(_read(), "ETC_FILE")
     name = _nom_de_fichier(value)
     assert name, message(
@@ -117,19 +117,16 @@ def test_etc_file_really_exists() -> None:
         fr="Champ ETC_FILE vide : écrivez le nom d'un fichier présent dans /etc.",
     )
     target = pathlib.Path("/etc") / name
-    assert target.is_file(), message(
-        en=f"/etc/{name} is not a file on your machine: it does not exist, or "
-        "it is a folder. List /etc with ls -l, pick a line that starts with "
-        "-, and complete the name with Tab to avoid typos.",
-        fr=f"/etc/{name} n'est pas un fichier sur votre machine : il n'existe "
-        "pas, ou c'est un dossier. Listez /etc avec ls -l, choisissez une ligne "
-        "qui commence par -, et complétez le nom avec Tab pour éviter les "
-        "fautes.",
+    assert target.is_file() and not target.is_symlink(), message(
+        en=f"/etc/{name} is not a regular file on your machine: it does not "
+        "exist, or it is a folder or a link.",
+        fr=f"/etc/{name} n'est pas un fichier ordinaire sur votre machine : il "
+        "n'existe pas, ou c'est un dossier ou un lien.",
     )
 
 
 def test_log_file_really_exists() -> None:
-    """LOG_FILE doit nommer un fichier (pas un dossier) présent dans /var/log."""
+    """LOG_FILE doit nommer un fichier ordinaire (ni dossier ni lien) de /var/log."""
     value = _field(_read(), "LOG_FILE")
     name = _nom_de_fichier(value)
     assert name, message(
@@ -138,12 +135,9 @@ def test_log_file_really_exists() -> None:
         "/var/log.",
     )
     target = pathlib.Path("/var/log") / name
-    assert target.is_file(), message(
-        en=f"/var/log/{name} is not a file on your machine: it does not exist, "
-        "or it is a folder. List /var/log with ls -l, pick a line that starts "
-        "with -, and complete the name with Tab to avoid typos.",
-        fr=f"/var/log/{name} n'est pas un fichier sur votre machine : il "
-        "n'existe pas, ou c'est un dossier. Listez /var/log avec ls -l, "
-        "choisissez une ligne qui commence par -, et complétez le nom avec Tab "
-        "pour éviter les fautes.",
+    assert target.is_file() and not target.is_symlink(), message(
+        en=f"/var/log/{name} is not a regular file on your machine: it does "
+        "not exist, or it is a folder or a link.",
+        fr=f"/var/log/{name} n'est pas un fichier ordinaire sur votre machine : "
+        "il n'existe pas, ou c'est un dossier ou un lien.",
     )
