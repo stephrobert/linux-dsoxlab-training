@@ -1,10 +1,8 @@
-"""test_functional.py — l1-linux-filesystem (refonte : localiser le réel)
+"""test_functional.py : l1-linux-filesystem, localiser de vrais éléments
 
-Avant : l'apprenant décrivait « le rôle de /etc » en prose et rangeait des
-fichiers fictifs — jamais vérifié contre un système. Après : il LOCALISE de
-vrais éléments sur sa machine en s'appuyant sur la FHS, et chaque chemin donné
-doit exister réellement à l'endroit attendu. Comprendre la FHS reste l'objet du
-cours ; le lab prouve que l'apprenant sait s'y retrouver sur un vrai système.
+L'apprenant localise sur sa machine quatre éléments rangés par la FHS, et
+chaque chemin donné doit exister à l'endroit attendu. Les messages disent ce
+qui ne va pas sans donner le chemin attendu.
 """
 from __future__ import annotations
 
@@ -21,7 +19,7 @@ PLACEHOLDER = "<value>"
 def _read() -> str:
     assert ANSWER_FILE.exists(), message(
         en="fhs.txt cannot be found. Run: dsoxlab run l1-linux-filesystem",
-        fr="fhs.txt introuvable — lance : dsoxlab run l1-linux-filesystem",
+        fr="fhs.txt introuvable. Lancez : dsoxlab run l1-linux-filesystem",
     )
     return ANSWER_FILE.read_text(encoding="utf-8")
 
@@ -35,40 +33,34 @@ def _field(text: str, key: str) -> str:
 
 def test_no_placeholder() -> None:
     assert PLACEHOLDER not in _read(), message(
-        en=f"The file still contains '{PLACEHOLDER}'. Fill in the 4 paths "
-        "with your machine's real locations.",
-        fr=f"Le fichier contient encore '{PLACEHOLDER}'. Renseigne les 4 chemins "
-        "avec les vrais emplacements de ta machine.",
+        en=f"The file still contains '{PLACEHOLDER}'. Replace each one with a "
+        "path checked on your machine, then save the file.",
+        fr=f"Le fichier contient encore '{PLACEHOLDER}'. Remplacez chacun par un "
+        "chemin vérifié sur votre machine, puis enregistrez le fichier.",
     )
 
 
 # ── Validation : chaque chemin doit exister RÉELLEMENT au bon endroit FHS ──────
 
 def test_ls_path_is_real() -> None:
-    """LS_PATH doit être le chemin absolu réel de `ls` (via `which ls`)."""
+    """LS_PATH doit être le chemin absolu réel du programme `ls`."""
     value = _field(_read(), "LS_PATH")
     assert value, message(
-        en="LS_PATH field empty. Run: which ls",
-        fr="Champ LS_PATH vide. Lance : which ls",
+        en="LS_PATH field empty: write the full path of the ls program.",
+        fr="Champ LS_PATH vide : écrivez le chemin complet du programme ls.",
     )
     p = pathlib.Path(value)
     assert p.is_absolute(), message(
-        en=f"LS_PATH must be an absolute path (seen: '{value}').",
-        fr=f"LS_PATH doit être un chemin absolu (vu : '{value}').",
+        en=f"LS_PATH must be an absolute path, starting with / (seen: '{value}'). "
+        "An alias line is not a path: ask the shell for the file only.",
+        fr=f"LS_PATH doit être un chemin absolu, qui commence par / (vu : '{value}'). "
+        "Une ligne d'alias n'est pas un chemin : demandez au shell le fichier seul.",
     )
-    assert p.exists(), message(
-        en=f"{value} does not exist. Run `which ls` and paste the exact path.",
-        fr=f"{value} n'existe pas. Lance `which ls` et colle le chemin exact.",
-    )
-    assert p.name == "ls", message(
-        en=f"LS_PATH must point at the ls command (seen: '{p.name}').",
-        fr=f"LS_PATH doit pointer la commande ls (vu : '{p.name}').",
-    )
-    assert "bin" in p.parts, message(
-        en="Executable binaries live in a bin directory (FHS). "
-        f"Seen: {value}",
-        fr="Les binaires exécutables vivent dans un répertoire bin (FHS). "
-        f"Vu : {value}",
+    assert p.exists() and p.name == "ls" and "bin" in p.parts, message(
+        en=f"{value} is not the ls program of this machine. Ask the shell where "
+        "the ls file is, with the command seen in exercise 2 of the course.",
+        fr=f"{value} n'est pas le programme ls de cette machine. Demandez au shell "
+        "où est le fichier ls, avec la commande vue à l'exercice 2 du cours.",
     )
 
 
@@ -76,14 +68,16 @@ def test_user_db_is_real() -> None:
     """USER_DB doit être le fichier réel des comptes : /etc/passwd."""
     value = _field(_read(), "USER_DB").rstrip("/")
     assert value, message(
-        en="USER_DB field empty. The user account file lives in /etc.",
-        fr="Champ USER_DB vide. Le fichier des comptes utilisateurs vit dans /etc.",
+        en="USER_DB field empty: write the path of the file that lists the "
+        "local accounts.",
+        fr="Champ USER_DB vide : écrivez le chemin du fichier qui liste les "
+        "comptes locaux.",
     )
     assert value == "/etc/passwd", message(
-        en=f"USER_DB is '{value}'. The local account database is /etc/passwd (FHS: "
-        "system configuration lives in /etc).",
-        fr=f"USER_DB vaut '{value}' — la base des comptes locaux est /etc/passwd (FHS : "
-        "la configuration système est dans /etc).",
+        en=f"USER_DB is '{value}', which is not the file that lists the local "
+        "accounts. Think of the directory that holds the system configuration.",
+        fr=f"USER_DB vaut '{value}', ce n'est pas le fichier qui liste les comptes "
+        "locaux. Pensez au répertoire qui range la configuration du système.",
     )
     assert pathlib.Path("/etc/passwd").exists(), message(
         en="/etc/passwd missing (a very rare case).",
@@ -95,14 +89,17 @@ def test_log_dir_is_real() -> None:
     """LOG_DIR doit être le répertoire réel des journaux système : /var/log."""
     value = _field(_read(), "LOG_DIR").rstrip("/")
     assert value, message(
-        en="LOG_DIR field empty. System logs live in /var.",
-        fr="Champ LOG_DIR vide. Les journaux système vivent dans /var.",
+        en="LOG_DIR field empty: write the path of the directory of the system "
+        "logs.",
+        fr="Champ LOG_DIR vide : écrivez le chemin du répertoire des journaux du "
+        "système.",
     )
     assert value == "/var/log", message(
-        en=f"LOG_DIR is '{value}'. System logs live in /var/log (FHS: "
-        "variable data under /var).",
-        fr=f"LOG_DIR vaut '{value}' — les journaux système sont dans /var/log (FHS : "
-        "données variables sous /var).",
+        en=f"LOG_DIR is '{value}', which is not the directory of the system logs. "
+        "Think of the directory that holds what changes while the system runs.",
+        fr=f"LOG_DIR vaut '{value}', ce n'est pas le répertoire des journaux du "
+        "système. Pensez au répertoire qui range ce qui change pendant que le "
+        "système tourne.",
     )
     assert pathlib.Path("/var/log").is_dir(), message(
         en="/var/log missing (a very rare case).",
@@ -114,14 +111,18 @@ def test_home_parent_is_real() -> None:
     """HOME_PARENT doit être le répertoire réel parent des homes : /home."""
     value = _field(_read(), "HOME_PARENT").rstrip("/")
     assert value, message(
-        en="HOME_PARENT field empty. Home directories live under /home.",
-        fr="Champ HOME_PARENT vide. Les répertoires personnels vivent sous /home.",
+        en="HOME_PARENT field empty: write the path of the directory that holds "
+        "the users' home directories.",
+        fr="Champ HOME_PARENT vide : écrivez le chemin du répertoire qui contient "
+        "les dossiers personnels des utilisateurs.",
     )
     assert value == "/home", message(
-        en=f"HOME_PARENT is '{value}'. Standard users' homes live "
-        "under /home (FHS).",
-        fr=f"HOME_PARENT vaut '{value}' — les homes des utilisateurs standard sont "
-        "sous /home (FHS).",
+        en=f"HOME_PARENT is '{value}', which is not the directory that holds the "
+        "ordinary users' home directories. The administrator's own folder does "
+        "not count.",
+        fr=f"HOME_PARENT vaut '{value}', ce n'est pas le répertoire qui contient les "
+        "dossiers personnels des utilisateurs ordinaires. Celui de "
+        "l'administrateur ne compte pas.",
     )
     assert pathlib.Path("/home").is_dir(), message(
         en="/home missing on this machine.",

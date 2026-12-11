@@ -1,323 +1,223 @@
-# Lab — the standard filesystem hierarchy (FHS)
+# Linux filesystem hierarchy (FHS)
 
-## Reminder
+On Linux, everything starts from a single point, the root `/`, and each
+directory has a role set by a standard, the FHS. This course has you read the
+root, find where a program is stored, then spot the configuration, the data
+that changes and the special folders.
 
-[**Linux filesystem hierarchy: what each directory is for**](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/filesystem-hierarchy/)
+Companion page: [The Linux filesystem hierarchy (FHS)](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/filesystem-hierarchy/).
 
-The **Filesystem Hierarchy Standard** (FHS) is the convention that says where
-Linux files each type of file. The guide compares it to the plan of a building:
-each floor has a function, and when you know the plan you find things first
-time. This lab does not ask you to recite a list: it works on the few
-**distinctions** that settle a real administration question, "where do I put
-this?" and "where do I go and look for it?".
+## 🔧 Before you start
 
-Writing paths is covered in `l1-paths-absolute-relative`, and reading `ls -l`,
-`file` and `stat` in `l1-navigate-filesystem`: none of that is repeated here.
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
-## The course
+```bash
+dsoxlab run l1-linux-filesystem
+```
 
-The examples below explore real directories in **read-only** mode: none of them
-copies what the challenge asks for, which bears on other locations. No command
-in this course needs `sudo` and none writes anything at all.
+Print the path of the work folder with `pwd` and keep it in sight: you will
+come back to it for the challenge. The course creates and changes nothing.
 
-All the outputs reproduced here were taken on **Ubuntu 24.04.2 LTS**, kernel
-`6.8.0-134-generic`, with `ls (GNU coreutils) 9.4`. That matters: the FHS is a
-standard, but its application varies from one distribution to another and from
-one version to another. On your machine, the dates, the sizes and a few entries
-will differ. Run the same commands on your machine and compare.
+## 📚 1. Read the root and spot a link
 
-### The root, and what it tells
-
-Everything starts from `/`. A single command gives the complete map:
+Every absolute path starts with `/`. Before running the command, predict: which
+letter starts the line of an entry that is a shortcut to another place?
 
 ```bash
 ls -l /
 ```
 
 ```text
-lrwxrwxrwx   1 root root          7 avril 22  2024 bin -> usr/bin
-drwxr-xr-x   2 root root       4096 févr. 26  2024 bin.usr-is-merged
-drwxr-xr-x   5 root root       4096 juil. 18 06:31 boot
-drwxr-xr-x  20 root root       4660 juil. 21 12:33 dev
-drwxr-xr-x 128 root root      12288 juil. 22 06:25 etc
-[...]
-lrwxrwxrwx   1 root root          7 avril 22  2024 lib -> usr/lib
-drwxr-xr-x   2 root root       4096 août  27  2024 media
-drwxr-xr-x   6 root root       4096 juil.  2 19:19 mnt
-drwxr-xr-x   8 root root       4096 juil.  2 18:34 opt
-dr-xr-xr-x 975 root root          0 janv.  1  2022 proc
-drwx------  13 root root       4096 juil.  6 08:15 root
-drwxr-xr-x  42 root root       1380 juil. 22 18:03 run
-lrwxrwxrwx   1 root root          8 avril 22  2024 sbin -> usr/sbin
-drwxr-xr-x  13 root root       4096 févr.  5 18:12 snap
-drwxr-xr-x   2 root root       4096 août  27  2024 srv
--rw-------   1 root root 4294967296 juil. 11  2025 swap.img
-dr-xr-xr-x  13 root root          0 janv.  1  2022 sys
-drwxrwxrwt 200 root root      36864 juil. 22 18:04 tmp
-drwxr-xr-x  12 root root       4096 août  27  2024 usr
-drwxr-xr-x  14 root root       4096 févr. 28 09:05 var
+total 72
+lrwxrwxrwx   1 root root     7 Apr 22  2024 bin -> usr/bin
+drwxr-xr-x   4 root root  4096 Dec 10 07:46 boot
+drwxr-xr-x  20 root root  4000 Dec 11 09:59 dev
+drwxr-xr-x  72 root root  4096 Dec 11 12:38 etc
+drwxr-xr-x   4 root root  4096 Dec 11 09:53 home
+lrwxrwxrwx   1 root root     7 Apr 22  2024 lib -> usr/lib
+...
+dr-xr-xr-x 131 root root     0 Dec 11 09:59 proc
+drwx------   3 root root  4096 Dec 10 07:44 root
+lrwxrwxrwx   1 root root     8 Apr 22  2024 sbin -> usr/sbin
+drwxrwxrwt  10 root root  4096 Dec 11 12:38 tmp
+drwxr-xr-x  12 root root  4096 Dec 10 07:43 usr
+drwxr-xr-x  12 root root  4096 Dec 11 09:52 var
 ```
 
-Three things stand out, and none of them is a detail:
+**Answer:**
 
-- **The root is not populated only by directories.** For `bin`, `lib` and
-  `sbin`, the first column begins with an `l`: they are symbolic links.
-  `swap.img` begins with a `-`, it is an ordinary 4 GiB file.
-- **Not everything there comes from the FHS.** `snap` and `swap.img` are Ubuntu
-  additions, `bin.usr-is-merged` a trace of a migration. The standard describes
-  the common base, not the whole of what you will see.
-- **`proc` and `sys` show a size of 0** and a date frozen at 1 January 2022: they
-  are not on the disk. We come back to that below.
+With `l`, for link. A link is a shortcut to another file or folder. The arrow
+tells where it points.
 
-Beware of a false friend: **`/root` is not `/`**. It is the home directory of the
-administrator, and its `drwx------` permissions reserve it for them alone.
+Your turn: where does `/bin` point?
 
-### The usr-merge: `/bin`, `/sbin` and `/lib` are no longer directories
+**Answer:**
 
-This is the point where a good half of the documentation still online is out of
-date. Historically, `/bin` and `/sbin` contained the binaries needed at boot,
-before `/usr` was mounted; `/usr/bin` and `/usr/sbin` contained the rest. That
-separation no longer has a reason to exist, and modern distributions have
-removed it. Measure it:
+`bin -> usr/bin`: `/bin` is a shortcut to `/usr/bin`. Recent distributions have
+gathered the programs under `/usr`. The lesson explains why.
+
+## 📚 2. Find where a program is stored
+
+A command such as `cp` is a file, stored in a `bin` directory. `type -P` prints
+the path of that file:
 
 ```bash
-ls -ld /bin /sbin /lib /lib64
+type -P cp
 ```
 
 ```text
-lrwxrwxrwx 1 root root 7 avril 22  2024 /bin -> usr/bin
-lrwxrwxrwx 1 root root 7 avril 22  2024 /lib -> usr/lib
-lrwxrwxrwx 1 root root 9 avril 22  2024 /lib64 -> usr/lib64
-lrwxrwxrwx 1 root root 8 avril 22  2024 /sbin -> usr/sbin
+/usr/bin/cp
 ```
 
-All four are links: on this machine, `/bin` and `/usr/bin` **are the same
-directory**. The guide dates this merge, the usr-merge, to Debian 12+,
-Ubuntu 22.04+, RHEL 9+, Fedora and Arch; Alpine, for its part, keeps the
-separation.
-
-The distinction that **remains** alive is therefore not `/` against `/usr`, but
-`bin` against `sbin`: `/usr/bin` carries everybody's commands, `/usr/sbin` the
-administration ones (`fdisk`, `useradd`, `iptables` according to the guide). A
-binary that cannot be found as an ordinary user is often simply in `sbin`,
-outside your `PATH`.
-
-Same story for the runtime state: `/var/run` has been replaced by `/run`, and is
-now only a link to it.
+Now try `command -v`, another way to ask:
 
 ```bash
-ls -ld /var/run /var/lock
+command -v grep
 ```
 
 ```text
-lrwxrwxrwx 1 root root 9 août  27  2024 /var/lock -> /run/lock
-lrwxrwxrwx 1 root root 4 août  27  2024 /var/run -> /run
+alias grep='grep --color=auto'
 ```
 
-Documentation that has you write a PID file into `/var/run` will still work,
-through that link, but the location to write to today is `/run`.
+Question: is that a path?
 
-### `/usr`, `/usr/local` and `/opt`: three ways of installing software
+**Answer:**
 
-`/usr` is the application core: that is where the package manager drops
-everything it installs.
+No. Here `grep` is an alias, a shortcut the shell replaces with
+`grep --color=auto`. `type -a` shows every answer, in order:
 
-| Path | Content (guide) |
-|---|---|
-| `/usr/bin/` | user commands |
-| `/usr/sbin/` | administration commands |
-| `/usr/lib/` | shared libraries and support files |
-| `/usr/share/` | documentation and architecture-independent data |
-| `/usr/local/` | software installed **manually**, outside the package manager |
+```text
+grep is aliased to `grep --color=auto'
+grep is /usr/bin/grep
+grep is /bin/grep
+```
 
-The question an administrator really asks is: *I have just downloaded a binary,
-where do I put it?* The answer fits in one rule: **not in `/usr/bin`**, which the
-package manager will overwrite at the next update. Two locations are provided
-for you, with two different conventions:
+Your turn: print only the path of the `grep` file.
 
-- `/usr/local/` reproduces the structure of `/usr` (`bin`, `sbin`, `lib`, `etc`,
-  `share`) and takes in isolated binaries;
-- `/opt/<product>/` takes in a **self-contained** third-party application, which
-  keeps its files grouped in its own folder.
+**Answer:**
 
-The two are often combined, and the test machine gives a clear example of it:
+`type -P grep` prints `/usr/bin/grep`. `type -P` ignores aliases and gives only
+the file. The `which` command often gives the same result, but it is missing on
+some minimal installs, while `type` is built into the shell.
+
+## 📚 3. Find a configuration file in `/etc`
+
+The machine's configuration lives in `/etc`, as text files.
+
+Your turn: find the file that holds your machine's name, then print it. List
+`/etc` with `ls` and look for a telling name.
+
+**Answer:**
+
+It is `/etc/hostname`:
+
+```text
+student@ubuntu-vm:~$ cat /etc/hostname
+ubuntu-vm
+```
+
+## 📚 4. What the machine produces, in `/var`
+
+`/var` holds what changes while the system runs:
 
 ```bash
-ls -l /opt/opentofu ; ls -l /usr/local/bin/tofu
+ls /var
 ```
 
 ```text
-total 110740
-[...]
--rwxr-xr-x 1 student  student  113348792 janv. 21 17:10 tofu
-lrwxrwxrwx 1 root root        18 janv. 31 20:10 /usr/local/bin/tofu -> /opt/opentofu/tofu
+backups  cache  lib  local  lock  log  mail  opt  run  spool  tmp
 ```
 
-The product lives grouped in `/opt`, and a simple link from `/usr/local/bin`
-makes it callable. Why that one? Because it is in the `PATH`, and **before** the
-system directories: `echo "$PATH"` here contains, in this order,
-`/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`. `/usr/local/bin`
-precedes `/usr/bin`, so your home-made version wins over the packaged one. That
-is intended, and it is also a classic troubleshooting trap.
+Question: in which subfolder does a service store its durable data? And where
+do you put a temporary file that must survive a reboot?
 
-### `/etc`, `/var`, `/srv`: the configuration, the state, the served data
+**Answer:**
 
-These three directories answer three distinct questions, and mixing them up is
-the most frequent filing mistake.
+A service's durable data goes to `/var/lib`. A temporary file that must survive
+a reboot goes to `/var/tmp`.
 
-**`/etc`: what you decide.** Configuration only, in editable text files, one
-subdirectory per service. `ls -d /etc/*/` lists them, and `ls -d /etc/*/ | wc -l`
-counts 126 of them on the test machine: `/etc/apache2/`, `/etc/apt/`,
-`/etc/cron.d/`, `/etc/ssh/`, `/etc/systemd/` and one hundred and twenty-one
-others.
+`/tmp`, on the other hand, does not behave the same everywhere: on Ubuntu 24.04
+and Debian 12 it is emptied at reboot, not on AlmaLinux 10. Do not rely on it
+to keep a file.
 
-The golden rule of the guide is worth remembering word for word: **never modify
-a file in `/usr/lib/` or `/usr/share/`**, copy it or override it in `/etc/`. A
-real example of this mechanism:
+## 📚 5. Do not confuse `/root` with `/`
+
+`/root` has a misleading name. Before running the command, predict: will
+`ls /root` print its content?
 
 ```bash
-ls -l /usr/lib/systemd/system/containerd.service /etc/systemd/system/containerd.service.d/
+ls /root
 ```
 
 ```text
--rw-r--r-- 1 root root 1242 déc.  18  2025 /usr/lib/systemd/system/containerd.service
-
-/etc/systemd/system/containerd.service.d/:
-total 4
--rw-r--r-- 1 root root 78 janv. 23 10:36 override.conf
+ls: cannot open directory '/root': Permission denied
 ```
 
-The package provides the unit in `/usr/lib`, the administrator overrides it in
-`/etc`. An update will replace the first and leave the second intact.
-
-**`/var`: what the machine produces.** Everything that grows, changes,
-accumulates while the system runs.
-
-| Path | Content (guide) |
-|---|---|
-| `/var/lib/` | persistent state of the services (databases, packages) |
-| `/var/cache/` | caches, cleanable to reclaim space |
-| `/var/spool/` | queues (printing, mail, cron) |
-| `/var/tmp/` | persistent temporary files |
-
-`/var/lib` is the answer to "where does this service file its data?". On the
-test machine it contains one entry per installed service: `apt`, `containerd`,
-`docker`, `dpkg`, `libvirt`, `kubelet`. The guide warns that a saturated `/var`
-can block the entire system when it shares the root partition, hence the habit
-of separating it in production (`df -h /var`).
-
-**`/srv`: what the machine serves to others.** The content a server exposes
-(sites, repositories, shares). It is the only one of the three whose filling is
-left free, and on a workstation it is simply empty: `ls -A /srv` prints no line
-and yet returns exit code 0, the proof that the directory exists but that
-nothing occupies it. Note that many distributions nevertheless serve their sites
-from `/var/www`.
-
-### `/tmp` against `/var/tmp`: which one survives a reboot
-
-Both are writable by everybody, with the sticky bit (the final `t`) which
-prevents deleting somebody else's file:
+Look at its permissions:
 
 ```bash
-ls -ld /tmp /var/tmp
+ls -ld /root
 ```
 
 ```text
-drwxrwxrwt 200 root root 36864 juil. 22 18:04 /tmp
-drwxrwxrwt  11 root root  4096 juil. 22 17:47 /var/tmp
+drwx------ 3 root root 4096 Dec 10 07:44 /root
 ```
 
-The difference is **the lifetime**: `/tmp` is emptied at reboot, `/var/tmp`
-survives. A received idea attributes that to `/tmp` supposedly being in RAM. It
-is false here, and it is verifiable:
+**Answer:**
+
+`/root` is the administrator's home folder, and only they can enter it. It is
+not the root `/`. Ordinary accounts have their home folders elsewhere.
+
+## 📚 6. A file that is not on the disk
+
+`/proc` is built by the kernel at the moment you read it.
 
 ```bash
-df -Th /tmp /var/tmp
+ls -l /proc/uptime
 ```
 
 ```text
-Filesystem                        Type  Size  Used Avail Use% Mounted on
-/dev/mapper/ubuntu--vg-ubuntu--lv ext4  914G  537G  339G  62% /
-/dev/mapper/ubuntu--vg-ubuntu--lv ext4  914G  537G  339G  62% /
+-r--r--r-- 1 root root 0 Dec 11 09:59 /proc/uptime
 ```
 
-Both are on the same `ext4` partition, the root. `/tmp` is therefore not a
-`tmpfs` on this machine, and it is nevertheless emptied: it is `systemd` that
-takes care of it, on the strength of a declared rule:
+Question: the file is 0 bytes. What will `cat` print?
 
 ```bash
-grep -Ev '^#|^$' /usr/lib/tmpfiles.d/tmp.conf
-systemctl cat systemd-tmpfiles-setup.service | grep ExecStart
+cat /proc/uptime
 ```
+
+**Answer:**
 
 ```text
-D /tmp 1777 root root 30d
-ExecStart=systemd-tmpfiles --create --remove --boot --exclude-prefix=/dev
+10576.87 21108.93
 ```
 
-The `D /tmp` line is active, the one concerning `/var/tmp` is commented out in
-that same file. The service runs at boot with `--remove --boot`. **The practical
-conclusion does not change**: a file you want to find again after a reboot does
-not go into `/tmp`. And in a script, create it with `mktemp` rather than with a
-fixed name, to avoid collisions and symbolic link attacks.
+Two numbers, although the size says 0. The first is the time since boot, in
+seconds. The content is computed at each read: nothing is written on the disk,
+and these files are not backed up.
 
-### `/proc`, `/sys`, `/run`: files that are not on the disk
+## 🎯 The challenge
 
-These are **virtual filesystems**, generated on the fly by the kernel. Their
-files have no stored content, and their displayed size means nothing:
+The course created nothing: there is nothing to clean up.
+
+If you left the lab's work folder, go back to it: `cd`, a space, then the path
+you noted at the start with `pwd`. Print the challenge file without changing
+it:
 
 ```bash
-ls -l /proc/uptime ; cat /proc/uptime ; wc -c /proc/uptime
+cat fhs.txt
 ```
 
-```text
--r--r--r-- 1 root root 0 juil. 14 18:39 /proc/uptime
-728281.78 10823041.61
-22 /proc/uptime
-```
+You see four fields waiting for an absolute path. Now follow the challenge
+statement (`dsoxlab challenge`). When you are done, click **4 Check** in the
+learning workspace, or run `dsoxlab check l1-linux-filesystem`.
 
-Zero bytes announced, twenty-two bytes read. The file is manufactured at the
-moment you read it: those two numbers are the seconds elapsed since boot and the
-cumulative idle time of the cores. On the `/sys` side, the announced size is not
-0 but 4096, the size of a memory page, which says nothing more:
-`ls -l /sys/class/net/lo/mtu` announces 4096 bytes, `cat` of the same file
-answers `65536` and `wc -c` counts six.
+## Troubleshooting
 
-The proof that they consume no disk fits in one command:
-
-```bash
-findmnt -t proc,sysfs,tmpfs -o TARGET,SOURCE,FSTYPE,SIZE
-```
-
-```text
-TARGET     SOURCE  FSTYPE  SIZE
-/sys       sysfs   sysfs      0
-/proc      proc    proc       0
-/run       tmpfs   tmpfs   4,7G
-[...]
-```
-
-Their source is not a block device but `proc` and `sysfs` themselves, for a null
-size; `df -hT /proc /sys` confirms it with `Size`, `Used` and `Avail` columns at
-0. `/run` is a `tmpfs`, therefore RAM: it carries
-the runtime state of the services (PID files, sockets, locks) and starts empty
-again at every boot.
-
-Hence the rule of the guide: **you never back up `/proc` or `/sys`**. Including
-them in a `tar` or an `rsync` of the root copies no useful data and causes errors
-or loops; always exclude them.
-
-### Troubleshooting
-
-| Symptom | Likely cause | Check |
+| Symptom | Cause | What to do |
 |---|---|---|
-| a doc distinguishes `/bin` from `/usr/bin` and you observe no difference | usr-merge: they are the same | `ls -ld /bin /sbin /lib` |
-| `command not found` on an administration command | it is in `sbin`, outside your `PATH` | `echo "$PATH"` |
-| a manually installed command is ignored in favour of the old one | order of the `PATH`, `/usr/local/bin` first | `type -a <command>` |
-| a modified setting is not taken into account | edited in `/usr/lib/`, overwritten by the update | override under `/etc/` |
-| a file has disappeared after a reboot | it was in `/tmp` | use `/var/tmp` |
-| a file in `/proc` shows 0 bytes | virtual filesystem | `cat` then `wc -c` |
-| a backup of `/` fails or never ends | `/proc` and `/sys` not excluded | `findmnt -t proc,sysfs` |
-| `No space left on device` although `df -h /` looks correct | `/var` on a separate partition | `df -h /var` |
-
-No command in this course created anything: there is nothing to clean up.
+| `command -v` prints `alias …` | the command is an alias | `type -P <command>` for the file only |
+| `which: command not found` | `which` is not installed | `type -P`, built into the shell |
+| `Permission denied` on `/root` | it is the administrator's folder | normal, it is not the root |
+| a `/proc` file is 0 bytes | it is computed when read | read it with `cat` |

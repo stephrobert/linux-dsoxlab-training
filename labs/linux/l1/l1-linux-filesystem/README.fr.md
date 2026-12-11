@@ -1,330 +1,229 @@
-# Lab — l'arborescence standard (FHS)
+# Hiérarchie du système de fichiers Linux (FHS)
 
-## Rappel
+Sous Linux, tout part d'un seul point, la racine `/`, et chaque répertoire a un
+rôle fixé par une norme, la FHS. Ce cours vous fait lire la racine, trouver où
+est rangé un programme, puis repérer la configuration, les données qui
+changent et les dossiers à part.
 
-[**Arborescence Linux : à quoi sert chaque répertoire**](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/arborescence-fhs/)
+Page associée : [L'arborescence Linux (FHS)](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/arborescence-fhs/).
 
-Le **Filesystem Hierarchy Standard** (FHS) est la convention qui dit où Linux
-range chaque type de fichier. Le guide le compare au plan d'un immeuble : chaque
-étage a une fonction, et quand on connaît le plan on trouve du premier coup. Ce
-lab ne demande pas de réciter une liste : il travaille les quelques
-**distinctions** qui tranchent une vraie question d'administration, « où est-ce
-que je pose ça ? » et « où est-ce que je vais le chercher ? ».
+## 🔧 Avant de commencer
 
-L'écriture des chemins est traitée dans `l1-paths-absolute-relative`, et la
-lecture de `ls -l`, `file` et `stat` dans `l1-navigate-filesystem` : rien de tout
-cela n'est repris ici.
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé : le terminal est ouvert dans son dossier de travail. Sinon, lancez le
+lab :
 
-## Le cours
+```bash
+dsoxlab run l1-linux-filesystem
+```
 
-Les exemples ci-dessous explorent des répertoires réels en **lecture seule** :
-aucun ne recopie ce que le challenge demande, qui porte sur d'autres
-emplacements. Aucune commande de ce cours n'a besoin de `sudo` et aucune n'écrit
-quoi que ce soit.
+Affichez le chemin du dossier de travail avec `pwd` et gardez-le sous les
+yeux : vous y reviendrez pour le challenge. Le cours ne crée rien et ne
+modifie rien.
 
-Toutes les sorties reproduites ici ont été relevées sur **Ubuntu 24.04.2 LTS**,
-noyau `6.8.0-134-generic`, avec `ls (GNU coreutils) 9.4`. C'est important : le
-FHS est un standard, mais son application varie d'une distribution à l'autre et
-d'une version à l'autre. Chez vous, les dates, les tailles et quelques entrées
-différeront. Lancez les mêmes commandes sur votre machine et comparez.
+## 📚 1. Lire la racine et reconnaître un lien
 
-### La racine, et ce qu'elle raconte
-
-Tout part de `/`. Une seule commande donne la carte complète :
+Tout chemin absolu commence par `/`. Avant de lancer la commande, prédisez :
+par quelle lettre commence la ligne d'une entrée qui est un raccourci vers un
+autre endroit ?
 
 ```bash
 ls -l /
 ```
 
 ```text
-lrwxrwxrwx   1 root root          7 avril 22  2024 bin -> usr/bin
-drwxr-xr-x   2 root root       4096 févr. 26  2024 bin.usr-is-merged
-drwxr-xr-x   5 root root       4096 juil. 18 06:31 boot
-drwxr-xr-x  20 root root       4660 juil. 21 12:33 dev
-drwxr-xr-x 128 root root      12288 juil. 22 06:25 etc
-[...]
-lrwxrwxrwx   1 root root          7 avril 22  2024 lib -> usr/lib
-drwxr-xr-x   2 root root       4096 août  27  2024 media
-drwxr-xr-x   6 root root       4096 juil.  2 19:19 mnt
-drwxr-xr-x   8 root root       4096 juil.  2 18:34 opt
-dr-xr-xr-x 975 root root          0 janv.  1  2022 proc
-drwx------  13 root root       4096 juil.  6 08:15 root
-drwxr-xr-x  42 root root       1380 juil. 22 18:03 run
-lrwxrwxrwx   1 root root          8 avril 22  2024 sbin -> usr/sbin
-drwxr-xr-x  13 root root       4096 févr.  5 18:12 snap
-drwxr-xr-x   2 root root       4096 août  27  2024 srv
--rw-------   1 root root 4294967296 juil. 11  2025 swap.img
-dr-xr-xr-x  13 root root          0 janv.  1  2022 sys
-drwxrwxrwt 200 root root      36864 juil. 22 18:04 tmp
-drwxr-xr-x  12 root root       4096 août  27  2024 usr
-drwxr-xr-x  14 root root       4096 févr. 28 09:05 var
+total 72
+lrwxrwxrwx   1 root root     7 Apr 22  2024 bin -> usr/bin
+drwxr-xr-x   4 root root  4096 Dec 10 07:46 boot
+drwxr-xr-x  20 root root  4000 Dec 11 09:59 dev
+drwxr-xr-x  72 root root  4096 Dec 11 12:38 etc
+drwxr-xr-x   4 root root  4096 Dec 11 09:53 home
+lrwxrwxrwx   1 root root     7 Apr 22  2024 lib -> usr/lib
+...
+dr-xr-xr-x 131 root root     0 Dec 11 09:59 proc
+drwx------   3 root root  4096 Dec 10 07:44 root
+lrwxrwxrwx   1 root root     8 Apr 22  2024 sbin -> usr/sbin
+drwxrwxrwt  10 root root  4096 Dec 11 12:38 tmp
+drwxr-xr-x  12 root root  4096 Dec 10 07:43 usr
+drwxr-xr-x  12 root root  4096 Dec 11 09:52 var
 ```
 
-Trois choses sautent aux yeux, et aucune n'est un détail :
+**Réponse :**
 
-- **La racine n'est pas peuplée que de répertoires.** Pour `bin`, `lib` et
-  `sbin`, la première colonne commence par `l` : ce sont des liens symboliques.
-  `swap.img` commence par `-`, c'est un fichier ordinaire de 4 Gio.
-- **Tout n'y est pas du FHS.** `snap` et `swap.img` sont des ajouts d'Ubuntu,
-  `bin.usr-is-merged` une trace de migration. Le standard décrit le socle
-  commun, pas la totalité de ce que vous verrez.
-- **`proc` et `sys` affichent une taille de 0** et une date figée au 1er janvier
-  2022 : ils ne sont pas sur le disque. On y revient plus bas.
+Par `l`, pour lien. Un lien est un raccourci vers un autre fichier ou dossier.
+La flèche dit vers quoi il pointe.
 
-Attention à un faux ami : **`/root` n'est pas `/`**. C'est le répertoire
-personnel de l'administrateur, et ses droits `drwx------` le réservent à lui
-seul.
+À vous : vers quoi pointe `/bin` ?
 
-### Le usr-merge : `/bin`, `/sbin` et `/lib` ne sont plus des répertoires
+**Réponse :**
 
-C'est le point où une bonne moitié des documentations encore en ligne est
-périmée. Historiquement, `/bin` et `/sbin` contenaient les binaires nécessaires
-au démarrage, avant que `/usr` ne soit monté ; `/usr/bin` et `/usr/sbin`
-contenaient le reste. Cette séparation n'a plus lieu d'être, et les
-distributions modernes l'ont supprimée. Mesurez-le :
+`bin -> usr/bin` : `/bin` est un raccourci vers `/usr/bin`. Les distributions
+récentes ont regroupé les programmes sous `/usr`. La leçon explique pourquoi.
+
+## 📚 2. Trouver où est rangé un programme
+
+Une commande comme `cp` est un fichier, rangé dans un répertoire `bin`.
+`type -P` affiche le chemin de ce fichier :
 
 ```bash
-ls -ld /bin /sbin /lib /lib64
+type -P cp
 ```
 
 ```text
-lrwxrwxrwx 1 root root 7 avril 22  2024 /bin -> usr/bin
-lrwxrwxrwx 1 root root 7 avril 22  2024 /lib -> usr/lib
-lrwxrwxrwx 1 root root 9 avril 22  2024 /lib64 -> usr/lib64
-lrwxrwxrwx 1 root root 8 avril 22  2024 /sbin -> usr/sbin
+/usr/bin/cp
 ```
 
-Les quatre sont des liens : sur cette machine, `/bin` et `/usr/bin` **sont le
-même répertoire**. Le guide date cette fusion, le usr-merge, de Debian 12+,
-Ubuntu 22.04+, RHEL 9+, Fedora et Arch ; Alpine, elle, garde la séparation.
-
-La distinction qui **reste** vivante n'est donc pas `/` contre `/usr`, mais
-`bin` contre `sbin` : `/usr/bin` porte les commandes de tout le monde,
-`/usr/sbin` celles d'administration (`fdisk`, `useradd`, `iptables` d'après le
-guide). Un binaire introuvable en tant qu'utilisateur ordinaire est souvent
-simplement dans `sbin`, hors de votre `PATH`.
-
-Même histoire pour l'état d'exécution : `/var/run` a été remplacé par `/run`, et
-n'en est plus qu'un lien.
+Maintenant, essayez avec `command -v`, une autre façon de demander :
 
 ```bash
-ls -ld /var/run /var/lock
+command -v grep
 ```
 
 ```text
-lrwxrwxrwx 1 root root 9 août  27  2024 /var/lock -> /run/lock
-lrwxrwxrwx 1 root root 4 août  27  2024 /var/run -> /run
+alias grep='grep --color=auto'
 ```
 
-Une documentation qui vous fait écrire un fichier PID dans `/var/run`
-fonctionnera encore, par ce lien, mais l'emplacement à écrire aujourd'hui est
-`/run`.
+Question : est-ce un chemin ?
 
-### `/usr`, `/usr/local` et `/opt` : trois façons d'installer un logiciel
+**Réponse :**
 
-`/usr` est le cœur applicatif : c'est là que le gestionnaire de paquets dépose
-tout ce qu'il installe.
+Non. `grep` est ici un alias, un raccourci que le shell remplace par
+`grep --color=auto`. `type -a` montre toutes les réponses, dans l'ordre :
 
-| Chemin | Contenu (guide) |
-|---|---|
-| `/usr/bin/` | commandes utilisateur |
-| `/usr/sbin/` | commandes d'administration |
-| `/usr/lib/` | bibliothèques partagées et fichiers de support |
-| `/usr/share/` | documentation et données indépendantes de l'architecture |
-| `/usr/local/` | logiciels installés **manuellement**, hors gestionnaire de paquets |
+```text
+grep is aliased to `grep --color=auto'
+grep is /usr/bin/grep
+grep is /bin/grep
+```
 
-La question qu'un administrateur se pose vraiment est : *je viens de télécharger
-un binaire, où le mets-je ?* La réponse tient en une règle : **pas dans
-`/usr/bin`**, que le gestionnaire de paquets écrasera à la prochaine mise à
-jour. Deux emplacements sont prévus pour vous, avec deux conventions
-différentes :
+À vous : affichez seulement le chemin du fichier `grep`.
 
-- `/usr/local/` reproduit la structure de `/usr` (`bin`, `sbin`, `lib`, `etc`,
-  `share`) et accueille les binaires isolés ;
-- `/opt/<produit>/` accueille une application tierce **auto-contenue**, qui
-  garde ses fichiers groupés dans son propre dossier.
+**Réponse :**
 
-Les deux se combinent souvent, et la machine d'essai en donne un exemple net :
+`type -P grep` affiche `/usr/bin/grep`. `type -P` ignore les alias et ne
+donne que le fichier. La commande `which` donne souvent le même résultat, mais
+elle manque sur certaines installations minimales, alors que `type` est
+intégré au shell.
+
+## 📚 3. Trouver un fichier de configuration dans `/etc`
+
+La configuration de la machine vit dans `/etc`, sous forme de fichiers texte.
+
+À vous : trouvez le fichier qui contient le nom de votre machine, puis
+affichez-le. Listez `/etc` avec `ls` et cherchez un nom qui parle.
+
+**Réponse :**
+
+C'est `/etc/hostname` :
+
+```text
+student@ubuntu-vm:~$ cat /etc/hostname
+ubuntu-vm
+```
+
+## 📚 4. Ce que la machine produit, dans `/var`
+
+`/var` range ce qui change pendant que le système tourne :
 
 ```bash
-ls -l /opt/opentofu ; ls -l /usr/local/bin/tofu
+ls /var
 ```
 
 ```text
-total 110740
-[...]
--rwxr-xr-x 1 student  student  113348792 janv. 21 17:10 tofu
-lrwxrwxrwx 1 root root        18 janv. 31 20:10 /usr/local/bin/tofu -> /opt/opentofu/tofu
+backups  cache  lib  local  lock  log  mail  opt  run  spool  tmp
 ```
 
-Le produit vit groupé dans `/opt`, et un simple lien depuis `/usr/local/bin` le
-rend appelable. Pourquoi celui-là ? Parce qu'il est dans le `PATH`, et **avant**
-les répertoires du système : `echo "$PATH"` contient ici, dans cet ordre,
-`/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`. `/usr/local/bin`
-précède `/usr/bin`, donc votre version maison l'emporte sur celle du paquet.
-C'est voulu, et c'est aussi un piège classique de dépannage.
+Question : dans quel sous-dossier un service range-t-il ses données durables ?
+Et où mettre un fichier temporaire qui doit survivre à un redémarrage ?
 
-### `/etc`, `/var`, `/srv` : la configuration, l'état, les données servies
+**Réponse :**
 
-Ces trois répertoires répondent à trois questions distinctes, et les confondre
-est l'erreur de rangement la plus fréquente.
+Les données durables d'un service vont dans `/var/lib`. Un fichier temporaire
+qui doit survivre au redémarrage va dans `/var/tmp`.
 
-**`/etc` : ce que vous décidez.** Uniquement de la configuration, en fichiers
-texte éditables, un sous-répertoire par service. `ls -d /etc/*/` les liste, et
-`ls -d /etc/*/ | wc -l` en compte 126 sur la machine d'essai : `/etc/apache2/`,
-`/etc/apt/`, `/etc/cron.d/`, `/etc/ssh/`, `/etc/systemd/` et cent vingt et une
-autres.
+`/tmp`, lui, ne se comporte pas pareil partout : sur Ubuntu 24.04 et Debian 12,
+il se vide au redémarrage, pas sur AlmaLinux 10. Ne comptez pas dessus pour
+garder un fichier.
 
-La règle d'or du guide vaut d'être retenue mot pour mot : **ne modifiez jamais
-un fichier dans `/usr/lib/` ou `/usr/share/`**, copiez-le ou surchargez-le dans
-`/etc/`. Un exemple réel de ce mécanisme :
+## 📚 5. Ne pas confondre `/root` et `/`
+
+`/root` porte un nom trompeur. Avant de lancer la commande, prédisez :
+`ls /root` va-t-il afficher son contenu ?
 
 ```bash
-ls -l /usr/lib/systemd/system/containerd.service /etc/systemd/system/containerd.service.d/
+ls /root
 ```
 
 ```text
--rw-r--r-- 1 root root 1242 déc.  18  2025 /usr/lib/systemd/system/containerd.service
-
-/etc/systemd/system/containerd.service.d/:
-total 4
--rw-r--r-- 1 root root 78 janv. 23 10:36 override.conf
+ls: cannot open directory '/root': Permission denied
 ```
 
-Le paquet fournit l'unité dans `/usr/lib`, l'administrateur la surcharge dans
-`/etc`. Une mise à jour remplacera la première et laissera la seconde intacte.
-
-**`/var` : ce que la machine produit.** Tout ce qui grossit, change, s'accumule
-pendant que le système tourne.
-
-| Chemin | Contenu (guide) |
-|---|---|
-| `/var/lib/` | état persistant des services (bases, paquets) |
-| `/var/cache/` | caches, nettoyables pour récupérer de l'espace |
-| `/var/spool/` | files d'attente (impression, mail, cron) |
-| `/var/tmp/` | fichiers temporaires persistants |
-
-`/var/lib` est la réponse à « où ce service range-t-il ses données ? ». Sur la
-machine d'essai il contient une entrée par service installé : `apt`,
-`containerd`, `docker`, `dpkg`, `libvirt`, `kubelet`. Le guide prévient qu'un
-`/var` saturé peut bloquer le système entier quand il partage la partition
-racine, d'où l'usage de le séparer en production (`df -h /var`).
-
-**`/srv` : ce que la machine sert aux autres.** Le contenu qu'un serveur expose
-(sites, dépôts, partages). C'est le seul des trois dont le remplissage est
-laissé libre, et sur un poste de travail il est simplement vide : `ls -A /srv`
-n'affiche aucune ligne et rend pourtant le code retour 0, la preuve que le
-répertoire existe mais que rien ne l'occupe. Notez que beaucoup de distributions
-servent malgré tout leurs sites depuis `/var/www`.
-
-### `/tmp` contre `/var/tmp` : lequel survit au redémarrage
-
-Les deux sont accessibles en écriture à tout le monde, avec le bit collant
-(`t` final) qui empêche de supprimer le fichier d'autrui :
+Regardez ses droits :
 
 ```bash
-ls -ld /tmp /var/tmp
+ls -ld /root
 ```
 
 ```text
-drwxrwxrwt 200 root root 36864 juil. 22 18:04 /tmp
-drwxrwxrwt  11 root root  4096 juil. 22 17:47 /var/tmp
+drwx------ 3 root root 4096 Dec 10 07:44 /root
 ```
 
-La différence est **la durée de vie** : `/tmp` est vidé au redémarrage,
-`/var/tmp` survit. Une idée reçue attribue cela au fait que `/tmp` serait en
-RAM. C'est faux ici, et c'est vérifiable :
+**Réponse :**
+
+`/root` est le dossier personnel de l'administrateur, et seul lui peut y
+entrer. Ce n'est pas la racine `/`. Les dossiers personnels des comptes
+ordinaires sont rangés ailleurs.
+
+## 📚 6. Un fichier qui n'est pas sur le disque
+
+`/proc` est fabriqué par le noyau au moment où vous le lisez.
 
 ```bash
-df -Th /tmp /var/tmp
+ls -l /proc/uptime
 ```
 
 ```text
-Filesystem                        Type  Size  Used Avail Use% Mounted on
-/dev/mapper/ubuntu--vg-ubuntu--lv ext4  914G  537G  339G  62% /
-/dev/mapper/ubuntu--vg-ubuntu--lv ext4  914G  537G  339G  62% /
+-r--r--r-- 1 root root 0 Dec 11 09:59 /proc/uptime
 ```
 
-Les deux sont sur la même partition `ext4`, la racine. `/tmp` n'est donc pas un
-`tmpfs` sur cette machine, et il est pourtant bien vidé : c'est `systemd` qui
-s'en charge, sur la foi d'une règle déclarée :
+Question : le fichier fait 0 octet. Que va afficher `cat` ?
 
 ```bash
-grep -Ev '^#|^$' /usr/lib/tmpfiles.d/tmp.conf
-systemctl cat systemd-tmpfiles-setup.service | grep ExecStart
+cat /proc/uptime
 ```
+
+**Réponse :**
 
 ```text
-D /tmp 1777 root root 30d
-ExecStart=systemd-tmpfiles --create --remove --boot --exclude-prefix=/dev
+10576.87 21108.93
 ```
 
-La ligne `D /tmp` est active, celle qui concerne `/var/tmp` est commentée dans
-ce même fichier. Le service tourne au démarrage avec `--remove --boot`. **La
-conclusion pratique ne change pas** : un fichier que vous voulez retrouver après
-un reboot ne va pas dans `/tmp`. Et dans un script, créez-le avec `mktemp`
-plutôt qu'avec un nom fixe, pour éviter les collisions et les attaques par lien
-symbolique.
+Deux nombres, alors que la taille annonce 0. Le premier est le temps écoulé
+depuis le démarrage, en secondes. Le contenu est calculé à chaque lecture :
+rien n'est écrit sur le disque, et ces fichiers ne se sauvegardent pas.
 
-### `/proc`, `/sys`, `/run` : des fichiers qui ne sont pas sur le disque
+## 🎯 Le challenge
 
-Ce sont des **systèmes de fichiers virtuels**, générés à la volée par le noyau.
-Leurs fichiers n'ont pas de contenu stocké, et leur taille affichée ne veut rien
-dire :
+Le cours n'a rien créé : il n'y a rien à nettoyer.
+
+Si vous êtes sorti du dossier de travail du lab, revenez-y : `cd`, une
+espace, puis le chemin relevé au début avec `pwd`. Affichez le fichier du
+challenge sans le modifier :
 
 ```bash
-ls -l /proc/uptime ; cat /proc/uptime ; wc -c /proc/uptime
+cat fhs.txt
 ```
 
-```text
--r--r--r-- 1 root root 0 juil. 14 18:39 /proc/uptime
-728281.78 10823041.61
-22 /proc/uptime
-```
+Vous y voyez quatre champs qui attendent un chemin absolu. Suivez maintenant
+l'énoncé du challenge (`dsoxlab challenge`). Quand vous avez fini, cliquez sur
+**4 Valider** dans l'espace de formation, ou lancez
+`dsoxlab check l1-linux-filesystem`.
 
-Zéro octet annoncé, vingt-deux octets lus. Le fichier est fabriqué au moment où
-vous le lisez : ces deux nombres sont les secondes écoulées depuis le démarrage
-et le temps cumulé d'inactivité des cœurs. Côté `/sys`, la taille annoncée n'est
-pas 0 mais 4096, la taille d'une page mémoire, ce qui ne dit rien de plus :
-`ls -l /sys/class/net/lo/mtu` annonce 4096 octets, `cat` du même fichier répond
-`65536` et `wc -c` en compte six.
+## Dépannage
 
-La preuve qu'ils ne consomment aucun disque tient en une commande :
-
-```bash
-findmnt -t proc,sysfs,tmpfs -o TARGET,SOURCE,FSTYPE,SIZE
-```
-
-```text
-TARGET     SOURCE  FSTYPE  SIZE
-/sys       sysfs   sysfs      0
-/proc      proc    proc       0
-/run       tmpfs   tmpfs   4,7G
-[...]
-```
-
-Leur source n'est pas un périphérique bloc mais `proc` et `sysfs` eux-mêmes,
-pour une taille nulle ; `df -hT /proc /sys` le confirme avec des colonnes
-`Size`, `Used` et `Avail` à 0. `/run` est un `tmpfs`, donc de la mémoire vive :
-il porte
-l'état d'exécution des services (fichiers PID, sockets, verrous) et repart vide
-à chaque démarrage.
-
-De là vient la règle du guide : **on ne sauvegarde jamais `/proc` ni `/sys`**.
-Les inclure dans un `tar` ou un `rsync` de la racine ne copie aucune donnée
-utile et provoque erreurs ou boucles ; excluez-les toujours.
-
-### Dépannage
-
-| Symptôme | Cause probable | Vérification |
+| Symptôme | Cause | Que faire |
 |---|---|---|
-| une doc distingue `/bin` de `/usr/bin` et vous n'observez aucune différence | usr-merge : ce sont les mêmes | `ls -ld /bin /sbin /lib` |
-| `command not found` sur une commande d'administration | elle est dans `sbin`, hors de votre `PATH` | `echo "$PATH"` |
-| une commande installée à la main est ignorée au profit de l'ancienne | ordre du `PATH`, `/usr/local/bin` d'abord | `type -a <commande>` |
-| un réglage modifié n'est pas pris en compte | édité dans `/usr/lib/`, écrasé par la mise à jour | surcharger sous `/etc/` |
-| un fichier a disparu après un redémarrage | il était dans `/tmp` | utiliser `/var/tmp` |
-| un fichier de `/proc` affiche 0 octet | système de fichiers virtuel | `cat` puis `wc -c` |
-| une sauvegarde de `/` échoue ou n'en finit pas | `/proc` et `/sys` non exclus | `findmnt -t proc,sysfs` |
-| `No space left on device` alors que `df -h /` semble correct | `/var` sur une partition à part | `df -h /var` |
-
-Aucune commande de ce cours n'a rien créé : il n'y a rien à nettoyer.
+| `command -v` affiche `alias …` | la commande est un alias | `type -P <commande>` pour le fichier seul |
+| `which: command not found` | `which` n'est pas installé | `type -P`, intégré au shell |
+| `Permission denied` sur `/root` | c'est le dossier de l'administrateur | normal, ce n'est pas la racine |
+| un fichier de `/proc` fait 0 octet | il est calculé à la lecture | lisez-le avec `cat` |
