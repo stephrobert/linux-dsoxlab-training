@@ -1,8 +1,8 @@
 id: l1-discover-linux-map
 title: 'Map Linux: kernel, distribution and key directories'
-description: 'Explore what Linux is made of: run real commands on your own system
-  to discover the kernel, your distribution and the role of /etc, /var/log and /proc.
-  Fill in a knowledge map.'
+description: 'Record on your own machine the version of the running kernel, the
+  distribution identifier, a file in /etc and a file in /var/log, telling files from
+  folders.'
 section: l1
 level: l1
 lab_type: lab
@@ -12,7 +12,7 @@ track:
 skills:
 - linux-concepts
 - terminal-basics
-- man-help
+- filesystem-navigation
 difficulty: beginner
 estimated_time: 20m
 runtime:

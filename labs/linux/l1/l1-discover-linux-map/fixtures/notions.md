@@ -1,18 +1,16 @@
 # Carte de découverte Linux / Linux discovery map
 #
-# Explore TA machine avec les commandes indiquées, puis renseigne chaque champ
-# avec la VRAIE valeur trouvée sur ton système, pas un exemple recopié.
-# Explore YOUR machine with the commands shown, then fill in each field with the
-# REAL value found on your system, not a copied example.
+# Relevez chaque valeur sur VOTRE machine, pas dans un exemple.
+# Record each value on YOUR machine, not from an example.
 
-# uname -r
+# Version du noyau en cours d'exécution / Version of the running kernel
 KERNEL: <value>
 
-# grep '^ID=' /etc/os-release     (. /etc/os-release ; echo $ID)
+# Identifiant de la distribution / Distribution identifier
 DISTRO_ID: <value>
 
-# ls /etc        → UN fichier réellement présent / ONE file really there
+# Nom d'un fichier présent dans /etc / Name of a file in /etc
 ETC_FILE: <value>
 
-# ls /var/log    → UN fichier réellement présent / ONE file really there
+# Nom d'un fichier présent dans /var/log / Name of a file in /var/log
 LOG_FILE: <value>
