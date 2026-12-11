@@ -1,6 +1,6 @@
 id: l1-redirections-pipes
 title: "Redirect streams and chain commands with pipes"
-description: "Redirect stdout and stderr, merge them, and chain commands with pipes to produce exact artifacts."
+description: "Redirect the output and the error output, merge them, and chain two commands with a pipe to produce four files."
 section: l1
 lab_type: lab
 level: l1
