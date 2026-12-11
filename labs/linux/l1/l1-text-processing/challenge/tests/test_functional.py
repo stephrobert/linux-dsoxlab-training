@@ -1,10 +1,13 @@
-"""test_functional.py — l1-text-processing
+"""test_functional.py : l1-text-processing
 
-Prouve l'ÉTAT (les artefacts réellement produits), pas les commandes tapées.
-Chaque attendu est recalculé depuis `ventes.csv`, jamais codé en dur.
-
-Point de départ : `ventes.csv` (8 lignes « date;region;produit;montant »),
-copié par `dsoxlab run`.
+À partir de `ventes.csv` (huit lignes « date;region;produit;montant », copié
+par `dsoxlab run`), l'apprenant produit quatre fichiers :
+  - regions.txt       : les régions distinctes, triées      (cut, sort -u)
+  - nb-par-region.txt : « <nombre> <region> » par région     (sort, uniq -c)
+  - total.txt         : la somme de la colonne montant        (awk)
+  - en-csv.txt        : le fichier avec « , » au lieu de « ; » (tr ou sed)
+et ventes.csv doit rester intact. Les attendus se calculent sur le fichier de
+DÉPART (fixtures/ventes.csv). Les messages ne donnent ni la commande ni la valeur.
 """
 from __future__ import annotations
 
@@ -14,129 +17,134 @@ import pathlib
 from conftest import message
 
 WORK = pathlib.Path(".")
-SOURCE = WORK / "ventes.csv"
+DEPART = pathlib.Path(__file__).resolve().parents[2] / "fixtures" / "ventes.csv"
 
 
-def _rows() -> list[list[str]]:
-    assert SOURCE.exists(), message(
-        en="ventes.csv cannot be found. Run: dsoxlab run l1-text-processing",
-        fr="ventes.csv introuvable — lance : dsoxlab run l1-text-processing",
+def _depart() -> list[str]:
+    return [ligne for ligne in DEPART.read_text(encoding="utf-8").splitlines() if ligne]
+
+
+def _colonnes() -> list[list[str]]:
+    return [ligne.split(";") for ligne in _depart()]
+
+
+def _lire(nom: str) -> list[str]:
+    chemin = WORK / nom
+    assert chemin.is_file(), message(
+        en=f"{nom} is missing from the lab's work folder.",
+        fr=f"{nom} est absent du dossier de travail du lab.",
     )
-    return [
-        ln.split(";")
-        for ln in SOURCE.read_text(encoding="utf-8").splitlines()
-        if ln
-    ]
+    return [ligne for ligne in chemin.read_text(encoding="utf-8").splitlines() if ligne.strip()]
 
 
-def _read_lines(name: str) -> list[str]:
-    f = WORK / name
-    assert f.exists(), message(
-        en=f"{name} is missing.",
-        fr=f"{name} manquant.",
+def test_ventes_csv_est_intact() -> None:
+    """ventes.csv doit être resté tel que dsoxlab run l'a posé."""
+    assert (WORK / "ventes.csv").is_file(), message(
+        en="ventes.csv is gone. `dsoxlab reset l1-text-processing` gives it back.",
+        fr="ventes.csv a disparu. `dsoxlab reset l1-text-processing` vous le rend.",
     )
-    return [ln for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    actuel = [ligne for ligne in (WORK / "ventes.csv").read_text(encoding="utf-8").splitlines() if ligne]
+    assert actuel == _depart(), message(
+        en="ventes.csv has changed. Your results go into new files, never into "
+        "ventes.csv. `dsoxlab reset l1-text-processing` gives the starting file "
+        "back.",
+        fr="ventes.csv a changé. Vos résultats vont dans de nouveaux fichiers, "
+        "jamais dans ventes.csv. `dsoxlab reset l1-text-processing` vous rend le "
+        "fichier de départ.",
+    )
 
 
 def test_regions_distinctes() -> None:
-    """regions.txt = la colonne region, distincte et triée (cut + sort -u)."""
-    f = WORK / "regions.txt"
-    assert f.exists(), message(
-        en="regions.txt is missing: build it from the region column of "
-        "ventes.csv, one region per line, no duplicate, sorted.",
-        fr="regions.txt manquant : construis-le à partir de la colonne des "
-        "régions de ventes.csv, une région par ligne, sans doublon, triée.",
-    )
-    got = _read_lines("regions.txt")
-    expected = sorted({r[1] for r in _rows()})
-    assert got == expected, message(
-        en=f"regions.txt must list each region once, sorted. "
-        f"Your file has {len(got)} line(s) for {len(expected)} distinct region(s)"
-        + (", with duplicates" if len(set(got)) < len(got) else "")
-        + (", not sorted" if got != sorted(got) else "")
-        + (f", and values that are not regions of ventes.csv: {sorted(set(got) - set(expected))}"
-           if set(got) - set(expected) else "") + ".",
-        fr=f"regions.txt doit lister chaque région une seule fois, triée. "
-        f"Ton fichier compte {len(got)} ligne(s) pour {len(expected)} région(s) distincte(s)"
-        + (", avec des doublons" if len(set(got)) < len(got) else "")
-        + (", sans être trié" if got != sorted(got) else "")
-        + (f", et des valeurs qui ne sont pas des régions de ventes.csv : {sorted(set(got) - set(expected))}"
-           if set(got) - set(expected) else "") + ".",
+    """regions.txt = chaque région une seule fois, triée."""
+    obtenu = [ligne.strip() for ligne in _lire("regions.txt")]
+    attendu = sorted({c[1] for c in _colonnes()})
+    en: list[str] = []
+    fr: list[str] = []
+    if any(ligne not in attendu for ligne in obtenu):
+        en.append("some lines are not region names of ventes.csv: check the column")
+        fr.append("des lignes ne sont pas des noms de région de ventes.csv : vérifiez la colonne")
+    if len(set(obtenu)) < len(obtenu):
+        en.append("some regions appear more than once")
+        fr.append("des régions apparaissent plusieurs fois")
+    if obtenu != sorted(obtenu):
+        en.append("the list is not sorted")
+        fr.append("la liste n'est pas triée")
+    if not en and obtenu != attendu:
+        en.append("regions are missing")
+        fr.append("des régions manquent")
+    assert obtenu == attendu, message(
+        en="regions.txt must hold each region of ventes.csv once, sorted: "
+        + "; ".join(en) + ".",
+        fr="regions.txt doit contenir chaque région de ventes.csv une seule fois, "
+        "triée : " + " ; ".join(fr) + ".",
     )
 
 
 def test_nb_par_region() -> None:
-    """nb-par-region.txt = comptage par région (cut + sort + uniq -c)."""
-    f = WORK / "nb-par-region.txt"
-    assert f.exists(), message(
-        en="nb-par-region.txt is missing: count the sales of each region, "
-        "one \"<count> <region>\" line per region.",
-        fr="nb-par-region.txt manquant : compte les ventes de chaque région, "
-        "une ligne « <nombre> <region> » par région.",
-    )
-    # uniq -c produit « <nb> <region> » avec des espaces variables : on normalise.
-    got: dict[str, int] = {}
-    for ln in _read_lines("nb-par-region.txt"):
-        parts = ln.split()
-        assert len(parts) == 2 and parts[0].isdigit(), message(
-            en=f"unexpected line in nb-par-region.txt: {ln!r} "
-            "(expected format \"<count> <region>\", produced by uniq -c)",
-            fr=f"ligne inattendue dans nb-par-region.txt : {ln!r} "
-            "(format attendu « <nombre> <region> », produit par uniq -c)",
+    """nb-par-region.txt = une ligne « <nombre> <region> » par région."""
+    obtenu: dict[str, int] = {}
+    for ligne in _lire("nb-par-region.txt"):
+        morceaux = ligne.split()
+        assert len(morceaux) == 2 and morceaux[0].isdigit(), message(
+            en=f"nb-par-region.txt holds a line that is not of the form "
+            f"\"<count> <region>\": {ligne.strip()!r}.",
+            fr=f"nb-par-region.txt contient une ligne qui n'a pas la forme "
+            f"« <nombre> <region> » : {ligne.strip()!r}.",
         )
-        got[parts[1]] = int(parts[0])
-    expected = dict(collections.Counter(r[1] for r in _rows()))
-    assert got == expected, message(
-        en="Count by region is wrong for: "
-        + ", ".join(sorted(k for k in set(got) | set(expected) if got.get(k) != expected.get(k)))
-        + ". Check that the lines were sorted before being counted.",
-        fr="Comptage par région incorrect pour : "
-        + ", ".join(sorted(k for k in set(got) | set(expected) if got.get(k) != expected.get(k)))
-        + ". Vérifie que les lignes ont été triées avant d'être comptées.",
+        assert morceaux[1] not in obtenu, message(
+            en=f"nb-par-region.txt counts the region {morceaux[1]!r} on several "
+            "lines: the lines were not sorted before being counted.",
+            fr=f"nb-par-region.txt compte la région {morceaux[1]!r} sur plusieurs "
+            "lignes : les lignes n'ont pas été triées avant d'être comptées.",
+        )
+        obtenu[morceaux[1]] = int(morceaux[0])
+    attendu = dict(collections.Counter(c[1] for c in _colonnes()))
+    assert set(obtenu) == set(attendu), message(
+        en="nb-par-region.txt must hold one line per region of ventes.csv, and "
+        "only regions: check the column you count.",
+        fr="nb-par-region.txt doit contenir une ligne par région de ventes.csv, "
+        "et seulement des régions : vérifiez la colonne que vous comptez.",
+    )
+    fausses = sorted(r for r in attendu if obtenu[r] != attendu[r])
+    assert not fausses, message(
+        en="The count is wrong for: " + ", ".join(fausses) + ".",
+        fr="Le compte est faux pour : " + ", ".join(fausses) + ".",
     )
 
 
 def test_total_montant() -> None:
-    """total.txt = la somme de la colonne montant (awk)."""
-    f = WORK / "total.txt"
-    assert f.exists(), message(
-        en="total.txt is missing: it must contain the sum of the amount "
-        "column of ventes.csv, and nothing else.",
-        fr="total.txt manquant : il doit contenir la somme de la colonne des "
-        "montants de ventes.csv, et rien d'autre.",
+    """total.txt = la somme de la colonne montant, seule dans le fichier."""
+    lignes = _lire("total.txt")
+    attendu = sum(int(c[3]) for c in _colonnes())
+    assert len(lignes) == 1 and lignes[0].strip().isdigit(), message(
+        en="total.txt must hold a single number, and nothing else.",
+        fr="total.txt doit contenir un seul nombre, et rien d'autre.",
     )
-    content = f.read_text(encoding="utf-8").strip()
-    expected = sum(int(r[3]) for r in _rows())
-    assert content.isdigit() and int(content) == expected, message(
-        en=f"total.txt does not contain the sum of the amount column. Got: {content!r}. "
-        "Check the separator and the column number.",
-        fr=f"total.txt ne contient pas la somme de la colonne des montants. Obtenu : {content!r}. "
-        "Vérifie le séparateur et le numéro de colonne.",
+    assert int(lignes[0]) == attendu, message(
+        en="total.txt does not hold the sum of the amount column, the last one "
+        "of ventes.csv. Check the separator and the column number.",
+        fr="total.txt ne contient pas la somme de la colonne des montants, la "
+        "dernière de ventes.csv. Vérifiez le séparateur et le numéro de colonne.",
     )
 
 
 def test_en_csv() -> None:
-    """en-csv.txt = le fichier avec ';' remplacé par ',' (sed)."""
-    f = WORK / "en-csv.txt"
-    assert f.exists(), message(
-        en="en-csv.txt is missing: it is ventes.csv with every ';' "
-        "replaced by ','.",
-        fr="en-csv.txt manquant : c'est ventes.csv avec chaque « ; » "
-        "remplacé par « , ».",
-    )
-    got = _read_lines("en-csv.txt")
-    expected = [",".join(r) for r in _rows()]
-    assert got == expected, message(
-        en=f"en-csv.txt must repeat ventes.csv line by line, every ';' replaced by ','. "
-        f"Your file has {len(got)} line(s) for {len(expected)} expected"
-        + (f"; first differing line: no. {next(i + 1 for i, (a, b) in enumerate(zip(got, expected)) if a != b)}"
-           if any(a != b for a, b in zip(got, expected)) else "")
-        + (" (some ';' are left: is the replacement global?)" if any(";" in ln for ln in got) else "")
-        + ".",
-        fr=f"en-csv.txt doit reprendre ventes.csv ligne à ligne, chaque « ; » remplacé par « , ». "
-        f"Ton fichier compte {len(got)} ligne(s) pour {len(expected)} attendue(s)"
-        + (f" ; première ligne différente : n°{next(i + 1 for i, (a, b) in enumerate(zip(got, expected)) if a != b)}"
-           if any(a != b for a, b in zip(got, expected)) else "")
-        + (" (il reste des « ; » : le remplacement est-il global ?)" if any(";" in ln for ln in got) else "")
-        + ".",
+    """en-csv.txt = ventes.csv ligne à ligne, chaque « ; » remplacé par « , »."""
+    obtenu = _lire("en-csv.txt")
+    attendu = [ligne.replace(";", ",") for ligne in _depart()]
+    if any(";" in ligne for ligne in obtenu):
+        detail_en, detail_fr = "some ';' are left on the lines", "il reste des « ; » sur les lignes"
+    elif len(obtenu) != len(attendu):
+        detail_en, detail_fr = "the file does not have as many lines as ventes.csv", (
+            "le fichier n'a pas autant de lignes que ventes.csv"
+        )
+    else:
+        detail_en, detail_fr = "some lines differ from ventes.csv by more than the separator", (
+            "des lignes diffèrent de ventes.csv par autre chose que le séparateur"
+        )
+    assert obtenu == attendu, message(
+        en=f"en-csv.txt must repeat ventes.csv line by line, every ';' replaced "
+        f"by ',': {detail_en}.",
+        fr=f"en-csv.txt doit reprendre ventes.csv ligne à ligne, chaque « ; » "
+        f"remplacé par « , » : {detail_fr}.",
     )
