@@ -1,40 +1,51 @@
-# Turn a raw record file into facts
+# Transform and aggregate text with cut, sort, uniq, sed and awk
 
 ## The situation
 
-You have `ventes.csv`, eight `;`-separated records of the shape
-`date;region;product;amount`. With the shell's text toolbox alone, turn it into
-four exact artifacts: the distinct regions, the count of sales per region, the
-grand total, and a comma-separated version.
+Each text tool of the shell does one thing: `cut` slices a column, `sort`
+sorts, `uniq` counts, `awk` computes, `tr` and `sed` replace. This lab has you
+draw four facts from a sales file by picking the right tool for each
+question.
 
-The point: every tool in the chain does exactly one job. The whole difficulty is
-picking the right one for each question, and chaining them in the right order.
+Validation reads the content of the files you produce.
 
-Method in the companion guides:
+Related lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/filter-text/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-From `ventes.csv` (in `challenge/work/`, format `date;region;produit;montant`),
-produce four files with `cut`, `sort`, `uniq`, `awk` and `sed`.
+```bash
+dsoxlab run l1-text-processing
+```
 
-### Goal (files to produce)
+This folder holds `ventes.csv`, eight lines of the form
+`date;region;product;amount`, for example `2026-01-05;nord;clavier;45`.
+Produce four files:
 
-1. `regions.txt` — the **distinct** regions, sorted.
-2. `nb-par-region.txt` — the **number of sales per region**.
-3. `total.txt` — the **sum** of the amount column.
-4. `en-csv.txt` — the file with `;` replaced by `,`.
+1. `regions.txt`: the regions, one per line, each one once, sorted.
+2. `nb-par-region.txt`: the number of sales of each region, one line per
+   region of the form `<count> <region>`, for example `4 ouest`. Spaces at the
+   start of the line are accepted.
+3. `total.txt`: the sum of the `amount` column, alone in the file.
+4. `en-csv.txt`: `ventes.csv` line by line, with every `;` replaced by `,`.
 
-### Constraints
+## Constraints
 
-- Only the text tools: no editor, no spreadsheet.
-- Validation reads the **actual content** of the files and recomputes each
-  expected result from `ventes.csv`.
+- Do not modify `ventes.csv`: your results go into new files.
+- No editor or spreadsheet: text tools and redirections. You may use
+  intermediate files.
 
-### Validation
+If you damage `ventes.csv`, `dsoxlab reset l1-text-processing` gives you the
+starting file back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-text-processing
 ```
+
+Stuck? `dsoxlab hint l1-text-processing` gives a hint, which costs points.

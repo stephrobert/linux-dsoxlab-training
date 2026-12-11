@@ -1,48 +1,52 @@
-# Sort a noisy log with the shell alone
+# Redirect streams and chain commands with pipes
 
 ## The situation
 
-You have `journal.log`, a small application log. Without any editor, using only
-redirections and pipes, you must extract a few facts into separate files: how
-many lines it has, which lines are errors, what a failing command prints on
-stderr, and what a command's full output (stdout + stderr) looks like when
-merged.
+A command writes on two channels: its normal output and its error output. This
+lab has you send each one to a file, merge them, and pass the result of one
+command to another through a pipe.
 
-The trap: an ordinary redirection only captures stdout. An error travels on
-another channel and slips past it. Aiming at that second channel and merging it
-into the first are two distinct moves.
+Validation reads the content of the files you produce.
 
-Method in the companion guide:
+Companion lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/redirections-pipes/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in this folder. On the command line,
+start the lab, it puts you there:
 
-From `journal.log` (in `challenge/work/`), produce four files with the right
-redirection operators.
+```bash
+dsoxlab run l1-redirections-pipes
+```
 
-### Goal (files to produce)
+This folder holds `journal.log`, a small log. Produce four files:
 
-1. `total.txt` — the **line count** of `journal.log`.
-2. `erreurs.txt` — only the lines containing **`ERROR`**.
-3. `stderr.txt` — the **error message** of a failing command. Make it read the
-   missing file **`inexistant.txt`**.
-4. `tout.txt` — the standard output **and** the error of a single command,
-   **merged**. List `journal.log`, which exists, and `inexistant.txt`, which
-   does not: `tout.txt` must then contain both names.
+1. `nb-erreurs.txt`: the number of lines of `journal.log` that contain
+   `ERROR`, obtained with a pipe.
+2. `erreurs.txt`: only the lines of `journal.log` that contain `ERROR`.
+3. `stderr.txt`: the error message of a command that tries to read the missing
+   file `inexistant.txt`.
+4. `tout.txt`: the output and the error of the same command, merged. List
+   `journal.log`, which exists, and `inexistant.txt`, which does not: `tout.txt`
+   must hold both names.
 
-The name `inexistant.txt` matters: validation looks for it inside the error
-message, because the system's own message changes with the machine's language.
-The commands themselves remain your choice.
+The name `inexistant.txt` matters: validation looks for it in the error
+message, whose other words change with the system language.
 
-### Constraints
+## Constraints
 
+- Do not modify `journal.log`.
 - No editor: only redirections (`>`, `2>`, `2>&1`) and pipes (`|`).
-- Validation reads the **actual content** of the files, not the command you typed.
 
-### Validation
+If you damage `journal.log`, `dsoxlab reset l1-redirections-pipes` gives you the
+starting file back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-redirections-pipes
 ```
+
+Stuck? `dsoxlab hint l1-redirections-pipes` gives a hint, which costs points.

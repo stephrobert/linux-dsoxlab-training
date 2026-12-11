@@ -1,347 +1,299 @@
-# Lab — cut, sort, uniq, sed, awk
+# Transform and aggregate text with cut, sort, uniq, sed and awk
 
-## Reminder
+A text data file is lines cut into fields by a separator. The shell tools draw
+facts from it without a spreadsheet: `cut` isolates a column, `sort` sorts,
+`uniq -c` counts, `awk` computes, `tr` and `sed` replace. Each one does one
+thing; the work is picking the right one.
 
-[**Filtering and transforming text on the companion guide**](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/filter-text/)
+Related page: [Filtering and transforming text](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/filter-text/).
 
-`cut -d<sep> -f<N>` extracts column N from a file with delimited fields. `sort`
-orders the lines (`-n` for a numeric sort, `-u` to deduplicate along the way),
-`uniq -c` counts **consecutive** repetitions and therefore requires an input that
-is already sorted. `tr` converts or deletes characters from standard input, `wc`
-measures, `sed 's/pattern/replacement/g'` rewrites a stream, and `awk -F<sep>`
-reasons field by field and knows how to compute. They all compose through pipes,
-and none of them modifies the source file.
+## 🔧 Before you start
 
-Additional guides: [sorting and counting](https://www.stephane-robert.info/en/docs/linux/operate/sort-uniq-wc/),
-[sed](https://www.stephane-robert.info/en/docs/linux/operate/sed/) and [awk](https://www.stephane-robert.info/en/docs/linux/operate/awk/).
-
-## The course
-
-The examples below work on a fictitious record of interventions, with fields
-separated by colons: the challenge will give you another file, another
-separator, other columns and other computations. The point is to learn the
-chaining, not to copy a line.
-
-All the outputs shown were produced on Ubuntu 24.04 with GNU coreutils 9.4, GNU
-sed 4.9 and GNU Awk 5.2.1. Since the example file is given in full, you can
-replay each command and find the same lines again.
-
-### The demonstration setup
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
 ```bash
-mkdir -p /tmp/demo-texte && cd /tmp/demo-texte
-cat > interventions.txt <<'EOF'
-2026-03-02:reseau:Adrien:35
-2026-03-02:stockage:elodie:120
-2026-03-03:sauvegarde:bruno:9
-2026-03-03:sauvegarde:Adrien:10
-2026-03-04:messagerie:Zoe:5
-2026-03-04:stockage:elodie:12
-2026-03-05:reseau:Émile:90
-
-2026-03-05:reseau:bruno:10
-2026-03-06:messagerie:adrien:15
-2026-03-07:stockage:Émile:60
-2026-03-08:reseau:elodie:120
-2026-03-08:sauvegarde:elodie:20
-2026-03-09:reseau:Adrien:5
-
-2026-03-10:messagerie:bruno:9
-2026-03-11:reseau:Zoe:30
-2026-03-12:stockage:adrien:9
-2026-03-13:reseau:bruno:12
-2026-03-14:sauvegarde:Zoe:35
-EOF
+dsoxlab run l1-text-processing
 ```
 
-The format is `date:service:agent:minutes`. The two empty lines are deliberate:
-real exports always contain some, and they slip into the counts if you forget
-them.
+Print the path of the work folder with `pwd` and keep it in view: you will
+come back to it for the challenge.
+
+## 📚 1. Build the practice file
+
+The exercises work on a log of interventions, in the format
+`agent:minutes:service:date`. Create a practice folder:
 
 ```bash
-wc -l interventions.txt      # lines, empty lines included
-grep -c . interventions.txt  # lines actually filled in
+mkdir ~/atelier-texte
+cd ~/atelier-texte
+```
+
+The first two lines are given:
+
+```bash
+echo 'adrien:35:reseau:2026-03-02' > releve.txt
+echo 'elodie:120:stockage:2026-03-02' >> releve.txt
+```
+
+Your turn: add these six lines with `>>`, then print the file with `cat`.
+
+```text
+bruno:9:sauvegarde:2026-03-03
+adrien:10:sauvegarde:2026-03-03
+zoe:5:messagerie:2026-03-04
+elodie:12:stockage:2026-03-04
+bruno:90:reseau:2026-03-05
+zoe:30:reseau:2026-03-06
+```
+
+Each line has four fields separated by `:`: the agent, the minutes spent, the
+service, the date. `cat releve.txt` must print eight lines.
+
+## 📚 2. Slice a column with `cut`
+
+`-d` gives the separator, `-f` the field number:
+
+```bash
+cut -d: -f1 releve.txt
 ```
 
 ```text
-20 interventions.txt
-18
+adrien
+elodie
+bruno
+adrien
+zoe
+elodie
+bruno
+zoe
 ```
 
-`wc -l` counts the line endings without judging the content; `grep -c .` only
-keeps the lines that have at least one character. The gap of two is the empty
-ones.
+Your turn: print the service column. Before you run the command, predict: how
+many lines?
 
-### Cutting out a column with `cut`
+**Answer:**
 
-`cut` needs two things: the delimiter (`-d`) and the field or fields (`-f`).
+`cut -d: -f3 releve.txt` prints eight lines, duplicates included. `cut` slices
+each line, it sorts nothing and removes nothing.
+
+## 📚 3. Keep each value once with `sort -u`
+
+`sort -u` sorts the lines it receives and keeps each one once. The pipe `|`
+hands it the output of `cut`:
 
 ```bash
-cut -d: -f2 interventions.txt | head -8
+cut -d: -f1 releve.txt | sort -u
 ```
+
+Predict: how many agents?
+
+**Answer:**
 
 ```text
-reseau
-stockage
-sauvegarde
-sauvegarde
-messagerie
-stockage
-reseau
-
+adrien
+bruno
+elodie
+zoe
 ```
 
-The empty line goes through the cutting without a hitch: `cut` filters nothing,
-it cuts. Several fields are asked for with a list (`-f2,4`) or with a range
-(`-f3-` means "from field 3 to the end"), and `cut` copies the same delimiter
-back on output:
+Four. Your turn: write the list of services, without duplicates, to
+`services.txt`.
 
-```bash
-cut -d: -f2,4 interventions.txt | head -4
-```
+**Answer:**
+
+`cut -d: -f3 releve.txt | sort -u > services.txt`:
 
 ```text
-reseau:35
-stockage:120
-sauvegarde:9
-sauvegarde:10
-```
-
-### Sorting and deduplicating, and the trap of the alphabetical sort
-
-`sort -u` sorts and removes the duplicates in one pass. On the column of
-services:
-
-```bash
-cut -d: -f2 interventions.txt | sort -u
-```
-
-```text
-
 messagerie
 reseau
 sauvegarde
 stockage
 ```
 
-The first line of the result is empty: for `sort`, an empty line is a value like
-any other. Insert `grep .` into the pipe to rule it out.
+## 📚 4. Count with `uniq -c`, first without sorting
 
-Trap number one comes next. Without an option, `sort` compares **text**:
-
-```bash
-cut -d: -f4 interventions.txt | grep . | sort -u  | tr '\n' ' '   # text
-cut -d: -f4 interventions.txt | grep . | sort -nu | tr '\n' ' '   # numbers
-```
-
-```text
-10 12 120 15 20 30 35 5 60 9 90
-5 9 10 12 15 20 30 35 60 90 120
-```
-
-`10` comes before `9` because the character `1` precedes the character `9`. As
-soon as a column contains numbers, `-n` is not a convenience option. The same
-trap is set when you sort the whole file on a column, with `-t` for the
-delimiter and `-k` for the field: `sort -t: -k4 -rn` does bring the 120-minute
-interventions to the top, whereas `sort -t: -k4 -r` puts `90` first.
-
-Second trap, less well known: **the locale changes the order**. The sort follows
-`LC_COLLATE`, here `fr_FR.UTF-8`, which files uppercase letters and accents like
-a dictionary. `LC_ALL=C` forces the byte order:
+`uniq -c` writes each line preceded by its number of repeats. First put the
+service column into a file:
 
 ```bash
-cut -d: -f3 interventions.txt | grep . | sort -u          # fr_FR.UTF-8
+cut -d: -f3 releve.txt > colonne.txt
 ```
 
-```text
-adrien
-Adrien
-bruno
-elodie
-Émile
-Zoe
-```
+Before you run `uniq -c colonne.txt`, predict: which number will show in front
+of `reseau`?
 
-```bash
-cut -d: -f3 interventions.txt | grep . | LC_ALL=C sort -u # ASCII bytes
-```
-
-```text
-Adrien
-Zoe
-adrien
-bruno
-elodie
-Émile
-```
-
-The same six values, a different order: in `C`, all the uppercase letters come
-before all the lowercase ones, and `Émile` ends up last because its UTF-8 bytes
-are worth more than those of the ASCII letters. In a script whose output is
-compared against an expected result, or before a `comm` that requires two files
-sorted identically, set `LC_ALL=C` on both sides. Note in passing that `Adrien`
-and `adrien` remain two distinct values in both orders: `sort -u` compares
-strings, not identities (`sort -uf` folds the case).
-
-### Counting with `uniq -c`, and why sorting is mandatory
-
-`uniq` only looks at **the previous line**. On unsorted data, it therefore only
-groups what touches:
-
-```bash
-cut -d: -f2 interventions.txt | uniq -c | head -8
-```
+**Answer:**
 
 ```text
       1 reseau
       1 stockage
-      2 sauvegarde     ← the only two identical neighbouring lines
+      2 sauvegarde
       1 messagerie
       1 stockage
-      1 reseau
-      1
-      1 reseau
+      2 reseau
 ```
 
-The occurrences of `reseau` are counted one by one because they do not follow
-each other, whereas the two neighbouring `sauvegarde` merge. That is the proof
-of the mechanism: `uniq` has no memory at all, it compares neighbours. So it is
-enough to sort beforehand to make all the identical values neighbours:
+`reseau` shows twice, with 1 then 2, although there are three `reseau` lines.
+`uniq` only compares a line with the one just before: it only groups lines
+that follow each other.
+
+Your turn: write the right count to `par-service.txt`, without changing
+`colonne.txt`.
+
+**Answer:**
+
+Sort first, so that identical lines follow each other:
+`sort colonne.txt | uniq -c > par-service.txt`.
+
+```text
+      1 messagerie
+      3 reseau
+      2 sauvegarde
+      2 stockage
+```
+
+Going through `colonne.txt` avoids a long chain of pipes: working in two
+commands is allowed.
+
+## 📚 5. Add up a column with `awk`
+
+`cut` can slice, not compute. `awk` reads the file line by line and cuts each
+line into fields: `-F` sets the separator, and `$2` is the second field. The
+block between braces runs on every line.
 
 ```bash
-cut -d: -f2 interventions.txt | sort | uniq -c
+awk -F: '{print $2}' releve.txt
 ```
 
 ```text
-      2
-      3 messagerie
-      7 reseau
-      4 sauvegarde
-      4 stockage
-```
-
-The count becomes exact, and the two empty lines appear in broad daylight with
-their own counter. The varying indentation in front of the numbers is normal:
-`uniq -c` aligns on the width of the largest count.
-
-### The complete pipeline, the one you write every day
-
-Add a second sort, numeric and descending, then `head` to keep only the top of
-the ranking:
-
-```bash
-cut -d: -f2 interventions.txt | grep . | sort | uniq -c | sort -rn | head -3
-```
-
-```text
-      7 reseau
-      4 stockage
-      4 sauvegarde
-```
-
-Each link has one role and one only: `cut` isolates the column, `grep .` throws
-away the empty lines, `sort` makes the identical values neighbours, `uniq -c`
-counts, `sort -rn` ranks from the most frequent to the rarest, `head -3` cuts.
-Change the single field number (`-f3`) and the same line ranks the agents:
-`4 elodie`, `4 bruno`, `3 Zoe`, `3 Adrien`, `2 Émile`, `2 adrien`.
-
-Two useful variants of the last link: `tail` when it is the bottom of the
-ranking that interests you, and `wc -l` when the question is "how many distinct
-values?". Here, the variant `... | sort -u | wc -l` answers `6`.
-
-### When `cut` is no longer enough: `tr`, `sed` and `awk`
-
-`cut -d' '` cuts on **one** space. Faced with columns aligned by multiple
-spaces, it returns empty fields:
-
-```bash
-printf '%-12s %6s %s\n' serveur-01 12 reseau serveur-2 4 stockage \
-  > charges.txt
-cut -d' ' -f2 charges.txt | cat -A   # cat -A shows the empty lines
-```
-
-```text
-$
-$
-```
-
-```bash
-awk '{print $2}' charges.txt         # separator: runs of spaces
-```
-
-```text
+35
+120
+9
+10
+5
 12
-4
+90
+30
 ```
 
-`cut` found nothing and returned two empty lines; `awk` gets it right first
-time, because its default separator is "one or more spaces". The other solution
-consists in normalising first with `tr -s` (squeeze), which reduces the
-consecutive repetitions to a single occurrence:
+A block preceded by `END` runs only once, after the last line. `total += x`
+adds `x` to the variable `total`, which starts at zero. Your turn: complete
+the command so that it prints the sum of the minutes.
+
+```text
+awk -F: '{total += __} END {print total}' releve.txt
+```
+
+**Answer:**
+
+`awk -F: '{total += $2} END {print total}' releve.txt` prints `311`. Add
+`> minutes.txt` at the end to write it to a file.
+
+## 📚 6. Change the separator with `tr`, then `sed`
+
+`tr` replaces characters one for one. It does not read a file name: you send
+it the content with `<`.
 
 ```bash
-tr -s ' ' < charges.txt | cut -d' ' -f2
+tr ':' '|' < releve.txt
 ```
 
 ```text
-12
-4
+adrien|35|reseau|2026-03-02
+elodie|120|stockage|2026-03-02
+...
 ```
 
-`tr` also serves to rewrite a delimiter character by character, and `sed` does
-the same thing by substitution. The `g` flag of `sed` is not decorative:
+`sed 's/old/new/'` replaces text on each line. Before you run this command,
+predict: how many `:` will be replaced on each line?
 
 ```bash
-sed 's/:/|/' interventions.txt | head -2      # without g
+sed 's/:/|/' releve.txt
 ```
 
+**Answer:**
+
 ```text
-2026-03-02|reseau:Adrien:35
-2026-03-02|stockage:elodie:120
+adrien|35:reseau:2026-03-02
+elodie|120:stockage:2026-03-02
+...
 ```
+
+Only one, the first. Without an option, `sed` stops after the first
+replacement on each line. Your turn: write to `releve-barres.txt` the version
+with `|` everywhere. The option to add after the last `/` is `g`, for
+*global*.
+
+**Answer:**
+
+`sed 's/:/|/g' releve.txt > releve-barres.txt`.
+
+## 📚 7. Protect a separator the shell interprets
+
+This command should print the service column of `releve-barres.txt`:
 
 ```bash
-sed 's/:/|/g' interventions.txt | head -2     # with g
-tr ':' '|' < interventions.txt | head -2      # same result, another tool
+cut -d| -f3 releve-barres.txt
 ```
+
+It prints two error messages, in an order that can vary. The start of the
+`command not found` line changes with the distribution:
 
 ```text
-2026-03-02|reseau|Adrien|35
-2026-03-02|stockage|elodie|120
+cut: option requires an argument -- 'd'
+Try 'cut --help' for more information.
+-f3: command not found
 ```
 
-Finally, as soon as you have to **compute** on a field, `cut` stops and `awk`
-takes over. `-F` sets the separator, a variable accumulates, the `END` block runs
-after the last line:
+Question: what did the shell do with the `|`?
+
+**Answer:**
+
+It read it as a pipe, before `cut` could see it. It ran `cut -d` without a
+separator, and tried to hand its output to a command named `-f3`. Between
+single quotes, the `|` reaches `cut` as it is:
 
 ```bash
-awk -F: '{total += $4} END {print total}' interventions.txt
-awk -F: 'NF {m[$2] += $4} END {for (s in m) print m[s], s}' \
-    interventions.txt | sort -rn
+cut -d'|' -f3 releve-barres.txt
 ```
 
-```text
-606
-302 reseau
-201 stockage
-74 sauvegarde
-29 messagerie
+Remember the rule: `|`, `;`, `&` and the space go between single quotes, in
+`cut -d` as in `awk -F`.
+
+## 🧹 Clean up
+
+```bash
+cd
+rm -r ~/atelier-texte
 ```
 
-The `NF` safeguard ignores the empty lines (zero fields). And since `awk` does
-not guarantee the order of the keys of an array, you go through `sort` again on
-output.
+`-r` removes the folder and everything in it.
 
-### Troubleshooting
+## 🎯 The challenge
 
-| Problem | Likely cause | Solution |
+Go back to the lab's work folder: `cd`, a space, then the path you noted at
+the start with `pwd`. Print the challenge file without changing it:
+
+```bash
+cat ventes.csv
+```
+
+`ventes.csv` is read, never modified: your results go into new files. A `>`
+redirection to `ventes.csv` would empty it.
+
+Now follow the challenge statement (`dsoxlab challenge`). When you are done,
+click **4 Check** in the learning workspace, or run
+`dsoxlab check l1-text-processing`. If `ventes.csv` got damaged,
+`dsoxlab reset l1-text-processing` puts it back.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
 |---|---|---|
-| `uniq -c` only counts 1s | Unsorted input, the identical ones do not touch | Insert `sort` before `uniq` |
-| `10` ranked before `9` | Alphabetical sort by default | Add `-n` (or `-V` for versions) |
-| `cut` returns empty fields | Delimiter absent, or multiple spaces | Check with `cat -A`, normalise with `tr -s ' '`, or move to `awk` |
-| An empty line in the result | The source file contains some | Filter with `grep .` in the pipe |
-| The sort differs from one machine to another | Different `LC_COLLATE` | Prefix with `LC_ALL=C sort` on both sides |
-| `sort -u` leaves near-duplicates | Different case | Add `-f`: `sort -uf` |
-| `sed` only replaces once per line | `g` flag forgotten | `s/pattern/replacement/g` |
-| `tr` displays nothing | `tr` does not read a file passed as an argument | Feed it with a `< file` redirection or through a pipe |
-| `awk`: total at `0` | Wrong separator, therefore wrong field | Check with `awk -F: '{print $4}'` |
+| `command not found` after a `cut -d` or an `awk -F` | the separator is not quoted and the shell interpreted it | single quotes around the separator |
+| the same value counted on two lines by `uniq -c` | the lines were not sorted | `sort` before `uniq -c` |
+| duplicates in a list | the list did not go through `sort -u` | add `sort -u` |
+| `awk` prints a wrong sum or `0` | wrong separator or wrong field number | check `-F` and count the fields of a line |
+| `sed` only replaces the first character | the `g` option is missing | `s/old/new/g` |
+| `tr: extra operand` | `tr` does not read a file name | send the file with `<` |

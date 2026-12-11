@@ -1,41 +1,52 @@
-# Transformer un fichier brut en faits
+# Transformer et agréger du texte avec cut, sort, uniq, sed et awk
 
 ## La situation
 
-Tu as `ventes.csv`, huit enregistrements séparés par `;` de la forme
-`date;region;produit;montant`. Avec la seule boîte à outils texte du shell,
-transforme-le en quatre artefacts précis : les régions distinctes, le nombre de
-ventes par région, le total général, et une version séparée par des virgules.
+Chaque outil texte du shell fait une seule chose : `cut` découpe une colonne,
+`sort` trie, `uniq` compte, `awk` calcule, `tr` et `sed` remplacent. Ce lab vous
+fait tirer quatre faits d'un fichier de ventes en choisissant le bon outil pour
+chaque question.
 
-L'idée : chaque outil de la chaîne ne sait faire qu'une chose. Toute la
-difficulté est de choisir le bon pour chaque question, et de les enchaîner dans
-le bon ordre.
+La validation lit le contenu des fichiers produits.
 
-Méthode dans les guides compagnons :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/filtrer-texte/
 
-## Ce qui est demandé
+## Mission
 
-### Mission
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
-À partir de `ventes.csv` (dans `challenge/work/`, format `date;region;produit;montant`),
-produis quatre fichiers avec `cut`, `sort`, `uniq`, `awk` et `sed`.
+```bash
+dsoxlab run l1-text-processing
+```
 
-### Objectif (fichiers à produire)
+Ce dossier contient `ventes.csv`, huit lignes de la forme
+`date;region;produit;montant`, par exemple `2026-01-05;nord;clavier;45`.
+Produisez quatre fichiers :
 
-1. `regions.txt` — les régions **distinctes**, triées.
-2. `nb-par-region.txt` — le **nombre de ventes par région**.
-3. `total.txt` — la **somme** de la colonne montant.
-4. `en-csv.txt` — le fichier avec `;` remplacé par `,`.
+1. `regions.txt` : les régions, une par ligne, chacune une seule fois, triées.
+2. `nb-par-region.txt` : le nombre de ventes de chaque région, une ligne par
+   région de la forme `<nombre> <region>`, par exemple `4 ouest`. Les espaces
+   en début de ligne sont acceptées.
+3. `total.txt` : la somme de la colonne `montant`, seule dans le fichier.
+4. `en-csv.txt` : `ventes.csv` ligne à ligne, avec chaque `;` remplacé par `,`.
 
-### Contraintes
+## Contraintes
 
-- Uniquement les outils texte : pas d'éditeur, pas de tableur.
-- La validation lit le **contenu réel** des fichiers et recalcule chaque attendu
-  depuis `ventes.csv`.
+- Ne modifiez pas `ventes.csv` : vos résultats vont dans de nouveaux fichiers.
+- Aucun éditeur ni tableur : les outils texte et les redirections. Vous
+  pouvez passer par des fichiers intermédiaires.
 
-### Validation
+Si vous abîmez `ventes.csv`, `dsoxlab reset l1-text-processing` vous rend le
+fichier de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-text-processing
 ```
+
+Bloqué ? `dsoxlab hint l1-text-processing` donne un indice, qui coûte des
+points.
