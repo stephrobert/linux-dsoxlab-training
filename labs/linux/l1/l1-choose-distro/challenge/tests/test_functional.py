@@ -1,11 +1,9 @@
-"""test_functional.py — l1-choose-distro (refonte : écosystème réel)
+"""test_functional.py : l1-choose-distro, reconnaître la famille de sa distribution
 
-Avant : l'apprenant « choisissait » une distribution et justifiait en prose —
-une décision, rien à prouver sur un système. Après : il identifie l'ÉCOSYSTÈME
-RÉEL de sa machine (famille, gestionnaire de paquets, commande d'installation),
-chaque réponse comparée à ce que la machine expose vraiment. Comprendre en quoi
-les familles diffèrent reste l'objet du cours ; le lab prouve que l'apprenant
-sait reconnaître la sienne.
+L'apprenant relève sur sa machine la famille de sa distribution, le
+gestionnaire de paquets installé et la commande qui installe un paquet avec
+lui. Chaque réponse est comparée à ce que la machine expose. Les messages
+disent ce qui ne va pas sans donner la valeur attendue.
 """
 from __future__ import annotations
 
@@ -32,14 +30,14 @@ FAMILY_MANAGERS = {
 def _read() -> str:
     assert ANSWER_FILE.exists(), message(
         en="choix-distro.txt cannot be found. Run: dsoxlab run l1-choose-distro",
-        fr="choix-distro.txt introuvable — lance : dsoxlab run l1-choose-distro",
+        fr="choix-distro.txt introuvable. Lancez : dsoxlab run l1-choose-distro",
     )
     return ANSWER_FILE.read_text(encoding="utf-8")
 
 
 def _field(text: str, key: str) -> str:
     m = re.search(rf"^{re.escape(key)}:\s*(.+)$", text, re.MULTILINE)
-    return m.group(1).strip() if m else ""
+    return m.group(1).strip().strip('"').strip("'") if m else ""
 
 
 def _osr() -> dict[str, str]:
@@ -69,84 +67,94 @@ def _real_family() -> str:
     return ""
 
 
-def _real_manager() -> str:
-    for mgr in ("apt", "dnf", "yum", "zypper", "pacman", "apk"):
-        if shutil.which(mgr):
-            return mgr
-    return ""
+def _managers_of_real_family() -> set[str]:
+    """Les gestionnaires de la famille réelle qui sont installés sur la machine."""
+    return {m for m in FAMILY_MANAGERS.get(_real_family(), set()) if shutil.which(m)}
 
 
 # ── Présence & complétude ─────────────────────────────────────────────────────
 
 def test_no_placeholder() -> None:
     assert PLACEHOLDER not in _read(), message(
-        en=f"The file still contains '{PLACEHOLDER}'. Fill in the 3 fields "
-        "with what your machine actually exposes.",
-        fr=f"Le fichier contient encore '{PLACEHOLDER}'. Renseigne les 3 champs "
-        "avec ce que ta machine expose réellement.",
+        en=f"The file still contains '{PLACEHOLDER}'. Replace each one with what "
+        "you read on your machine, then save the file.",
+        fr=f"Le fichier contient encore '{PLACEHOLDER}'. Remplacez chacun par ce "
+        "que vous avez relevé sur votre machine, puis enregistrez le fichier.",
     )
 
 
 # ── Validation contre l'état RÉEL du système ──────────────────────────────────
 
 def test_family_matches_real() -> None:
-    """FAMILY doit être la famille réelle de ta distribution (via /etc/os-release)."""
+    """FAMILY doit être la famille réelle de la distribution (via /etc/os-release)."""
     value = _field(_read(), "FAMILY").lower()
     real = _real_family()
     assert value, message(
-        en="FAMILY field empty. Run: grep -E '^ID=|^ID_LIKE=' /etc/os-release",
-        fr="Champ FAMILY vide. Lance : grep -E '^ID=|^ID_LIKE=' /etc/os-release",
+        en="FAMILY field empty: write the family of your distribution "
+        "(debian, rhel, suse, arch or alpine).",
+        fr="Champ FAMILY vide : écrivez la famille de votre distribution "
+        "(debian, rhel, suse, arch ou alpine).",
     )
     assert real, message(
         en="/etc/os-release cannot be read (a rare case).",
         fr="/etc/os-release illisible (cas rare).",
     )
     assert value == real, message(
-        en=f"FAMILY is '{value}' but your machine belongs to the '{real}' family. "
-        "Derive it from ID / ID_LIKE in /etc/os-release.",
-        fr=f"FAMILY vaut '{value}' mais ta machine est de la famille '{real}'. "
-        "Déduis-la de ID / ID_LIKE dans /etc/os-release.",
+        en=f"FAMILY is '{value}', which is not the family of this machine. Read "
+        "the ID and ID_LIKE lines of /etc/os-release again, as in exercise 1 of "
+        "the course.",
+        fr=f"FAMILY vaut '{value}', ce n'est pas la famille de cette machine. "
+        "Relisez les lignes ID et ID_LIKE de /etc/os-release, comme à "
+        "l'exercice 1 du cours.",
     )
 
 
 def test_package_manager_is_real() -> None:
-    """PACKAGE_MANAGER doit être un gestionnaire réellement présent sur la machine."""
+    """PACKAGE_MANAGER doit être un gestionnaire de la famille réelle, installé."""
     value = _field(_read(), "PACKAGE_MANAGER").lower()
     assert value, message(
-        en="PACKAGE_MANAGER field empty. Look for apt, dnf, zypper, pacman, apk…",
-        fr="Champ PACKAGE_MANAGER vide. Cherche apt, dnf, zypper, pacman, apk…",
+        en="PACKAGE_MANAGER field empty: write the name of the package manager "
+        "installed on this machine.",
+        fr="Champ PACKAGE_MANAGER vide : écrivez le nom du gestionnaire de "
+        "paquets installé sur cette machine.",
     )
     assert value in KNOWN_MANAGERS, message(
-        en=f"'{value}' is not a known package manager. "
-        f"Expected: {', '.join(sorted(KNOWN_MANAGERS))}.",
-        fr=f"'{value}' n'est pas un gestionnaire de paquets connu. "
-        f"Attendus : {', '.join(sorted(KNOWN_MANAGERS))}.",
+        en=f"'{value}' is not a package manager. Write only the command name, "
+        "with nothing else.",
+        fr=f"'{value}' n'est pas un gestionnaire de paquets. Écrivez seulement le "
+        "nom de la commande, sans rien d'autre.",
     )
     assert shutil.which(value), message(
-        en=f"'{value}' is not installed on this machine. Name the one that actually "
-        "exists here (test with `which apt`, `which dnf`…).",
-        fr=f"'{value}' n'est pas installé sur cette machine. Cite celui qui existe "
-        "réellement ici (teste avec `which apt`, `which dnf`…).",
+        en=f"'{value}' is not installed on this machine. Check which manager "
+        "exists here, with the move seen in exercise 3 of the course.",
+        fr=f"'{value}' n'est pas installé sur cette machine. Vérifiez quel "
+        "gestionnaire existe ici, avec le geste vu à l'exercice 3 du cours.",
+    )
+    assert value in FAMILY_MANAGERS.get(_real_family(), KNOWN_MANAGERS), message(
+        en=f"'{value}' does not belong to the family of this machine.",
+        fr=f"'{value}' n'appartient pas à la famille de cette machine.",
     )
 
 
 def test_install_cmd_uses_real_manager() -> None:
-    """INSTALL_CMD doit utiliser le gestionnaire réel de la machine."""
+    """INSTALL_CMD doit employer un gestionnaire installé de la bonne famille."""
     value = _field(_read(), "INSTALL_CMD").lower()
-    real_mgr = _real_manager()
     assert value, message(
-        en="INSTALL_CMD field empty. Write the command that installs a package "
-        "with your machine's manager.",
-        fr="Champ INSTALL_CMD vide. Écris la commande d'installation d'un paquet "
-        "avec le gestionnaire de ta machine.",
+        en="INSTALL_CMD field empty: write the command that installs a package "
+        "with this machine's manager.",
+        fr="Champ INSTALL_CMD vide : écrivez la commande qui installe un paquet "
+        "avec le gestionnaire de cette machine.",
     )
-    assert real_mgr and real_mgr in value, message(
-        en=f"INSTALL_CMD ('{value}') must use this machine's real manager: "
-        f"'{real_mgr}'. For example: {real_mgr} install <package>.",
-        fr=f"INSTALL_CMD ('{value}') doit utiliser le gestionnaire réel de cette "
-        f"machine : '{real_mgr}'. Ex. : {real_mgr} install <paquet>.",
+    mots = set(value.split())
+    assert mots & _managers_of_real_family(), message(
+        en=f"INSTALL_CMD ('{value}') does not use the package manager installed "
+        "on this machine.",
+        fr=f"INSTALL_CMD ('{value}') n'emploie pas le gestionnaire de paquets "
+        "installé sur cette machine.",
     )
-    assert re.search(r"install|add|-s\b", value), message(
-        en="INSTALL_CMD must be an INSTALL command (install / add / -S).",
-        fr="INSTALL_CMD doit être une commande d'INSTALLATION (install / add / -S).",
+    assert re.search(r"\binstall\b|\badd\b|-s\b", value), message(
+        en="INSTALL_CMD must be an install command: the manager, then the word "
+        "that installs, then a package name.",
+        fr="INSTALL_CMD doit être une commande d'installation : le gestionnaire, "
+        "puis le mot qui installe, puis un nom de paquet.",
     )
