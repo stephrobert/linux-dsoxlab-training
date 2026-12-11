@@ -17,8 +17,12 @@
         [ -f /root/part-disk.env ] || exit 0
         . /root/part-disk.env
         umount "${DISK}"* 2>/dev/null || true
+        # Partitions d'abord : une signature restée dans une partition
+        # reviendrait dès qu'une nouvelle partition la recouvre.
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
+        done
         wipefs -a "$DISK" 2>/dev/null || true
-        sgdisk --zap-all "$DISK" 2>/dev/null || true
         partprobe "$DISK" 2>/dev/null || true
         rm -f /root/part-disk.env
       changed_when: false

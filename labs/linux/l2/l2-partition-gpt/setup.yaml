@@ -47,6 +47,4 @@
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Le disque additionnel est vierge (aucune table de partition). Objectif :
-          poser une table GPT et créer deux partitions — la 1re de 512 Mio, la 2e
-          de 1 Gio — puis faire relire la table au noyau (partprobe).
+          Le disque de réserve est vierge : aucune table de partitions.

@@ -1,349 +1,427 @@
-# Lab — partitionnement GPT avec parted
+# Créer des partitions GPT sur un disque avec parted
 
-## Rappel
+Un disque neuf n'a pas de table de partitions. Cette table est le sommaire du
+disque : elle dit où commence et où finit chaque partition. Sans elle, aucun
+système de fichiers, aucun volume LVM, aucun RAID. `parted` écrit la table
+(`mklabel`), puis découpe les partitions entre deux bornes (`mkpart`).
 
-[**Partitions sur le guide compagnon**](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/partitions/)
+Le cours découpe des partitions `essai1`, `essai2` et `essai3`, de 300, 700 et
+500 Mio. Le challenge vous demandera d'autres tailles.
 
-Un disque neuf n'a aucune table de partitions : il faut commencer par en poser
-une. `parted -s <disque> mklabel gpt` écrit une table GPT, `mkpart` y découpe
-une partition entre deux offsets. GPT lève les limites du vieux MBR. Après
-édition, le noyau doit relire la table (`partprobe <disque>`) pour que les
-périphériques `<disque>1`, `<disque>2` apparaissent ; `lsblk` les montre.
+Page associée : [Gérer les partitions sous Linux](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/partitions/).
 
-## Le cours
+## 🔧 Avant de commencer
 
-Les exemples ci-dessous découpent des partitions de démonstration nommées
-`demo1` et `demo2` : le challenge vous en demandera d'autres, d'autres tailles,
-à d'autres offsets. Apprenez la méthode, elle se transpose ; ne recopiez pas les
-chiffres.
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé. Sinon, lancez-le depuis votre poste :
 
-Toutes les sorties de cette page ont été produites sur une VM **AlmaLinux 10**
-(`parted` 3.6, `util-linux` 2.40.2), sur un disque de réserve de 2 Gio.
+```bash
+dsoxlab run l2-partition-gpt
+```
 
-### Repérer le disque, et ne pas se tromper de lettre
+Dans les deux cas, le terminal reste sur votre poste.
 
-C'est le seul geste de ce lab qui ne pardonne pas. Avant toute commande
-destructrice, regardez qui porte le système :
+## 📚 1. Où taper
+
+`dsoxlab` tourne sur votre poste, mais les partitions se créent sur la machine
+du lab. Relevez d'abord le nom de votre poste :
+
+```bash
+hostname
+```
+
+Entrez ensuite sur la machine du lab, puis relevez son nom :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
+```
+
+```text
+alma-rhcsa-1.lab
+```
+
+L'invite affiche maintenant `alma-rhcsa-1`. Tout ce qui suit se tape **là**,
+jamais sur votre poste : les commandes de ce cours effacent un disque sans
+poser de question. Sur votre poste, elles effaceraient le vôtre.
+
+Repérez maintenant le disque à découper :
 
 ```bash
 lsblk -o NAME,SIZE,TYPE,MOUNTPOINTS
 ```
 
+Question : quel disque porte le système ? Lequel n'a ni partition ni point de
+montage ?
+
+**Réponse :**
+
 ```text
 NAME    SIZE TYPE MOUNTPOINTS
-vda      10G disk
+sr0      48K rom
+vda      20G disk
 ├─vda1    1M part
 ├─vda2  200M part /boot/efi
 ├─vda3    1G part /boot
-└─vda4  8.8G part /
-vdb       2G disk
+└─vda4 18.8G part /
+vdb      10G disk
 ```
 
-`vda` porte `/`, `/boot` et `/boot/efi` : on n'y touche pas. `vdb` n'a aucune
-partition et aucun point de montage, c'est le disque de réserve. Sur votre VM la
-lettre peut différer : **vérifiez, ne supposez pas**, et nommez la cible
-explicitement dans chaque commande.
+`vda` porte `/`, `/boot` et `/boot/efi` : on n'y touche pas. `vdb`, 10 Gio,
+sans partition, est le disque de réserve. C'est lui, et lui seul, que vous
+allez découper et effacer. Il sert aussi aux autres labs de stockage, qui le
+remettent en état à leur lancement. Sur une autre machine, il peut s'appeler
+`sdb` : lisez la sortie, ne supposez pas.
 
-Un disque vierge se reconnaît à deux sorties. `blkid` ne renvoie rien et sort en
-erreur, `parted` annonce qu'il ne reconnaît pas d'étiquette :
+## 📚 2. Lire un disque vierge
+
+Prédisez : que va dire `parted` d'un disque qui n'a pas de table ?
 
 ```bash
-sudo blkid /dev/vdb          # aucune sortie, code retour 2
 sudo parted -s /dev/vdb print
 ```
+
+**Réponse :**
 
 ```text
 Error: /dev/vdb: unrecognised disk label
 Model: Virtio Block Device (virtblk)
-Disk /dev/vdb: 2147MB
+Disk /dev/vdb: 10.7GB
 Sector size (logical/physical): 512B/512B
 Partition Table: unknown
+Disk Flags:
 ```
 
-La ligne **`Partition Table:`** est celle à surveiller tout au long du lab :
-`unknown`, puis `msdos` ou `gpt`.
+`unrecognised disk label` : aucune table. Repérez la ligne
+`Partition Table:`. Vous la relirez à chaque étape : `unknown`, puis `msdos`,
+puis `gpt`. L'option `-s` fait travailler `parted` sans poser de question.
 
-### MBR ou GPT : les deux limites, démontrées
+## 📚 3. La limite du MBR
 
-Le guide résume le choix ainsi :
-
-| Caractéristique | MBR (`msdos`) | GPT |
-|---|---|---|
-| Partitions primaires | **4** maximum | **128** en usage courant |
-| Taille de disque gérée | **2 Tio** | très au-delà |
-| Firmware | BIOS hérité | **UEFI** (et BIOS) |
-| Table de secours | non | **oui** |
-
-Ces deux limites ne sont pas théoriques, on les touche du doigt. En `msdos`, la
-cinquième partition primaire est refusée :
+Le MBR, l'ancien format de table, s'appelle `msdos` dans `parted`. Posez-en
+un, puis créez une première partition de 100 Mio :
 
 ```bash
 sudo parted -s /dev/vdb mklabel msdos
-sudo parted -s /dev/vdb mkpart primary 1MiB   101MiB
+sudo parted -s /dev/vdb mkpart primary 1MiB 101MiB
+```
+
+En `msdos`, le mot après `mkpart` est le type de la partition : `primary`,
+une partition principale. La partition va de la borne de début à la borne de
+fin, et on commence à `1MiB` pour bien aligner les données sur le disque.
+
+À vous : créez trois autres partitions de 100 Mio, à la suite. Écrivez leurs
+bornes.
+
+**Réponse :**
+
+```bash
 sudo parted -s /dev/vdb mkpart primary 101MiB 201MiB
 sudo parted -s /dev/vdb mkpart primary 201MiB 301MiB
 sudo parted -s /dev/vdb mkpart primary 301MiB 401MiB
-sudo parted -s /dev/vdb mkpart primary 401MiB 501MiB    # la cinquième
 ```
+
+Prédisez : `parted` accepte-t-il une cinquième partition, de `401MiB` à
+`501MiB` ?
+
+**Réponse :**
 
 ```text
 Error: Can't create any more partitions.
 ```
 
-La limite des 2 Tio se montre sur un fichier creux de 3 Tio (il n'occupe rien
-sur le disque tant qu'on n'y écrit pas) exposé en périphérique bloc :
-
-```bash
-sudo truncate -s 3T /var/tmp/gros.img     # « du » renvoie 0 : rien d'alloué
-LOOP=$(sudo losetup --find --show /var/tmp/gros.img)
-sudo parted -s $LOOP mklabel msdos
-sudo parted -s $LOOP mkpart primary 1MiB 100%
-```
+Un MBR ne décrit que quatre partitions principales. Sa seconde limite est la
+taille. Sur un disque de 3 Tio, `parted` refuse une partition qui prend tout
+le disque :
 
 ```text
 Error: partition length of 6442448896 sectors exceeds the
 msdos-partition-table-imposed maximum of 4294967295
 ```
 
-Le message donne le chiffre exact : 4 294 967 295 secteurs de 512 octets, soit
-2 Tio pile. Le même disque en GPT accepte la partition entière :
+Question : sachant qu'un secteur fait 512 octets, quelle est la plus grande
+partition qu'un MBR peut décrire ?
+
+**Réponse :**
+
+4 294 967 295 × 512 octets, soit environ 2 199 milliards d'octets : 2 Tio. GPT
+n'a ni l'une ni l'autre de ces limites.
+
+## 📚 4. `mklabel gpt` efface tout
+
+Prédisez : après la commande suivante, que restera-t-il des quatre
+partitions ? `parted` va-t-il demander une confirmation ?
 
 ```bash
-sudo parted -s $LOOP mklabel gpt
-sudo parted -s $LOOP mkpart data 1MiB 100%
-sudo parted -s $LOOP print
-```
-
-```text
-Partition Table: gpt
-
-Number  Start   End     Size    File system  Name  Flags
- 1      1049kB  3299GB  3299GB               data
-```
-
-Ne laissez pas traîner le montage de test : `sudo losetup -d $LOOP` puis
-`sudo rm -f /var/tmp/gros.img`.
-
-### Poser la table : `mklabel` efface tout, sans un mot
-
-Retour sur le disque de réserve, qui portait à ce stade quatre partitions
-`msdos`. Une seule commande, aucun avertissement, aucune question :
-
-```bash
-sudo parted -s /dev/vdb mklabel gpt      # code retour 0
+sudo parted -s /dev/vdb mklabel gpt
 sudo parted -s /dev/vdb print
 ```
 
+**Réponse :**
+
 ```text
+Model: Virtio Block Device (virtblk)
+Disk /dev/vdb: 10.7GB
+Sector size (logical/physical): 512B/512B
 Partition Table: gpt
+Disk Flags:
 
 Number  Start  End  Size  File system  Name  Flags
 ```
 
-Les quatre partitions ont disparu. `mklabel` ne convertit pas une table, il en
-écrit une neuve par-dessus : **tout ce qui était décrit dedans est perdu**.
+Plus aucune partition, et aucune question : `mklabel` écrit une table neuve
+par-dessus l'ancienne. C'est pour cela qu'on relit `lsblk` avant, à chaque
+fois.
 
-> Le mode `-s` (script) supprime les confirmations, c'est ce qui le rend
-> utilisable dans un playbook. Il ne dit pas « oui » à tout pour autant : sur
-> une opération jugée dangereuse par `parted`, il répond « non » et abandonne
-> (voir le dépannage plus bas). Sur `mklabel`, il n'y a simplement aucune
-> question posée.
+## 📚 5. Deux partitions à la suite
 
-### Découper avec `mkpart`
+En GPT, le mot après `mkpart` change de rôle : c'est le **nom** de la
+partition. Sa taille est l'écart entre ses deux bornes.
 
-`mkpart` prend un nom, éventuellement un type de système de fichiers
-(simple indication, aucun formatage n'a lieu), puis les bornes de début et de
-fin :
+À vous : créez `essai1` de 300 Mio, à partir de `1MiB`, puis `essai2` de
+700 Mio juste après, sans trou. Vérifiez ensuite avec `print`, puis avec
+`lsblk /dev/vdb`.
 
-```bash
-sudo parted -s /dev/vdb mkpart demo1 1MiB 257MiB     # 256 Mio
-sudo parted -s /dev/vdb mkpart demo2 257MiB 897MiB   # 640 Mio
-```
-
-La taille d'une partition est la **différence** entre les deux bornes, pas la
-seconde borne : `1MiB 257MiB` donne 256 Mio, et la suivante repart exactement où
-la précédente s'arrête pour ne pas laisser de trou. Le premier offset est `1MiB`
-et non `0` : cet alignement sur 1 Mio est la convention qui garantit de bonnes
-performances, `parted` l'applique automatiquement.
-
-`parted print` affiche en méga-octets décimaux, `lsblk` en unités binaires
-arrondies : 268 Mo et 256 Mio désignent la même chose.
+**Réponse :**
 
 ```bash
+sudo parted -s /dev/vdb mkpart essai1 1MiB 301MiB
+sudo parted -s /dev/vdb mkpart essai2 301MiB 1001MiB
 sudo parted -s /dev/vdb print
 ```
 
 ```text
-Number  Start   End    Size   File system  Name   Flags
- 1      1049kB  269MB  268MB               demo1
- 2      269MB   941MB  671MB               demo2
+Number  Start   End     Size   File system  Name    Flags
+ 1      1049kB  316MB   315MB               essai1
+ 2      316MB   1050MB  734MB               essai2
 ```
 
-La colonne **File system** vide est normale : les partitions existent, elles ne
-sont pas formatées. C'est l'étape suivante, avec `mkfs.ext4` ou `mkfs.xfs`.
+```text
+NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+vdb    252:16   0   10G  0 disk
+├─vdb1 252:17   0  300M  0 part
+└─vdb2 252:18   0  700M  0 part
+```
 
-### Le noyau, `/dev`, `partprobe` et `udevadm settle`
+Les deux disent la même taille dans deux unités. `parted` affiche des
+mégaoctets (1 MB = 1 000 000 octets), `lsblk` des mébioctets
+(1 Mio = 1 048 576 octets) : 300 Mio font 315 MB.
 
-Trois vues coexistent, et elles ne se mettent pas à jour ensemble. Juste après
-les deux `mkpart` ci-dessus :
+## 📚 6. Le noyau et `/dev`
+
+Juste après `mkpart`, regardez ce que le noyau connaît, puis les fichiers de
+`/dev` :
 
 ```bash
-ls -l /dev/vdb*                 # brw-rw----. 1 root disk 252, 16 /dev/vdb
 grep vdb /proc/partitions
+ls -l /dev/vdb1 /dev/vdb2
 ```
 
 ```text
- 252       16    2097152 vdb
- 252       17     262144 vdb1
- 252       18     655360 vdb2
+ 252       16   10485760 vdb
+ 252       17     307200 vdb1
+ 252       18     716800 vdb2
 ```
-
-Le noyau connaît déjà les partitions (`/proc/partitions`, et `lsblk` qui lit
-sysfs), mais les fichiers `/dev/vdb1` et `/dev/vdb2` n'existent pas encore :
-c'est **udev** qui les crée, de façon asynchrone. Toute commande qui vise ce
-chemin (`mkfs`, `pvcreate`, `mount`) échoue tant qu'il n'existe pas.
-
-La fenêtre est courte et irrégulière. Le même `mkpart` suivi immédiatement d'un
-`test -e`, joué trois fois de suite, a donné :
 
 ```text
-run 1: node ABSENT immediatement
-run 2: node present immediatement
-run 3: node present immediatement
+brw-rw----. 1 root disk 252, 17 Dec 11 16:48 /dev/vdb1
+brw-rw----. 1 root disk 252, 18 Dec 11 16:48 /dev/vdb2
 ```
 
-D'où le réflexe, dans un script comme à la main, avant d'enchaîner sur un
-`mkfs` ou un `pvcreate` :
+Question : le noyau voit-il déjà les partitions ?
+
+**Réponse :**
+
+Oui : `parted` l'a prévenu lui-même. Les fichiers `/dev/vdb1` et `/dev/vdb2`,
+eux, sont créés par udev, le service qui gère `/dev`, parfois avec un léger
+retard : juste après `mkpart`, il arrive que `/dev/vdb1` n'existe pas encore.
+Deux commandes règlent ces cas :
 
 ```bash
-sudo partprobe /dev/vdb        # demande au noyau de relire la table
-sudo udevadm settle            # attend que udev ait fini de peupler /dev
+sudo partprobe /dev/vdb
+sudo udevadm settle
 ```
 
-Les deux ne font pas la même chose : `partprobe` s'adresse au **noyau**,
-`udevadm settle` attend **udev**. C'est le second qui règle le problème
-ci-dessus ; le premier sert quand le noyau, lui, n'a pas pris la nouvelle table.
+`partprobe` demande au noyau de relire la table, utile quand un autre outil
+l'a modifiée sans le prévenir. `udevadm settle` attend qu'udev ait fini. Avant
+de formater une partition toute neuve, lancez le second.
 
-### Le type de partition : flag `parted` ou code `sgdisk`
+## 📚 7. Des bornes qui se chevauchent
 
-Le type dit à quoi la partition est destinée (LVM, RAID, swap, EFI). Il ne
-change rien au contenu, mais `pvcreate`, `mdadm` et les installateurs s'y fient.
-Deux chemins mènent au même octet sur le disque. Par `parted`, c'est un flag :
+Créez une troisième partition qui commence à 900 Mio :
+
+```bash
+sudo parted -s /dev/vdb mkpart essai3 900MiB 1400MiB
+```
+
+```text
+Error: You requested a partition from 944MB to 1468MB (sectors 1843200..2867199).
+The closest location we can manage is 1050MB to 1468MB (sectors 2050048..2867199).
+```
+
+À vous : trouvez où commence l'espace libre avec
+`sudo parted -s /dev/vdb print free`, puis créez `essai3` de 500 Mio à cet
+endroit.
+
+**Réponse :**
+
+```text
+Number  Start   End     Size    File system  Name    Flags
+        17.4kB  1049kB  1031kB  Free Space
+ 1      1049kB  316MB   315MB                essai1
+ 2      316MB   1050MB  734MB                essai2
+        1050MB  10.7GB  9688MB  Free Space
+```
+
+900 Mio tombe au milieu d'`essai2`. L'espace libre commence à la fin
+d'`essai2`, `1001MiB` :
+
+```bash
+sudo parted -s /dev/vdb mkpart essai3 1001MiB 1501MiB
+```
+
+## 📚 8. Le type d'une partition
+
+Une partition porte aussi un type, qui dit à quoi elle sert. Une partition
+destinée à LVM se marque avec le drapeau `lvm` :
 
 ```bash
 sudo parted -s /dev/vdb set 1 lvm on
+sudo parted -s /dev/vdb print
 ```
 
-Par `sgdisk`, c'est un code à quatre chiffres hexadécimaux (`8300` Linux
-filesystem, `8e00` LVM, `fd00` RAID, `ef00` EFI) :
+Question : où voyez-vous le changement ?
 
-```bash
-sudo sgdisk -t 2:8e00 /dev/vdb
-```
-
-`sgdisk -p` montre le résultat des deux, dans la colonne `Code` :
+**Réponse :**
 
 ```text
-Number  Start (sector)    End (sector)  Size       Code  Name
-   1            2048          526335   256.0 MiB   8E00  demo1
-   2          526336         1837055   640.0 MiB   8E00  demo2
+Number  Start   End     Size   File system  Name    Flags
+ 1      1049kB  316MB   315MB               essai1  lvm
+ 2      316MB   1050MB  734MB               essai2
+ 3      1050MB  1574MB  524MB               essai3
 ```
 
-Et `parted print` affiche le même état sous forme de flag `lvm` sur les deux
-partitions. Le code à quatre chiffres est un raccourci de `sgdisk` ; ce qui est
-réellement écrit dans la table est un GUID de 128 bits, que `sgdisk -i` révèle :
+Dans la colonne `Flags` de la partition 1. Le chiffre après `set` est le
+numéro de la partition.
+
+## 📚 9. Sauvegarder et restaurer la table
+
+Une table effacée par erreur se restaure, à condition d'en avoir une copie.
+`sfdisk --dump` l'écrit en texte. Enregistrez-la dans votre répertoire :
 
 ```bash
-sudo sgdisk -i 1 /dev/vdb
+sudo sfdisk --dump /dev/vdb > ~/table-vdb.txt
+cat ~/table-vdb.txt
 ```
 
 ```text
-Partition GUID code: E6D6D379-F507-44C2-A23C-238F2A3DF928 (Linux LVM)
-Partition unique GUID: 8679E621-F137-4C28-87D7-31EB3BC8B89B
-First sector: 2048 (at 1024.0 KiB)
-Partition size: 524288 sectors (256.0 MiB)
-Partition name: 'demo1'
+label: gpt
+label-id: 335D050E-293F-4A62-B282-1139F9DC0224
+device: /dev/vdb
+unit: sectors
+first-lba: 34
+last-lba: 20971486
+sector-size: 512
+
+/dev/vdb1 : start=        2048, size=      614400, type=E6D6D379-F507-44C2-A23C-238F2A3DF928, uuid=AEE550BF-7068-4026-8153-ED84120A212A, name="essai1"
+/dev/vdb2 : start=      616448, size=     1433600, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=6EA6F85D-0BBC-49D5-9F6E-FBD736EC4FFD, name="essai2"
+/dev/vdb3 : start=     2050048, size=     1024000, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=7E9C4479-625D-45B0-AB29-A9405A5D9CF5, name="essai3"
 ```
 
-Deux GUID différents : celui du **type** est le même sur toutes les partitions
-LVM du monde, celui de la partition est unique et sert de `PARTUUID` dans
-`/etc/fstab`.
+Chaque partition y figure avec son début, sa taille, son type et son nom. Le
+type de `essai1` n'est pas celui des deux autres : c'est le drapeau `lvm`.
 
-> `sgdisk` et `gdisk` ne sont **pas installés** sur AlmaLinux 10, et le paquet
-> `gdisk` n'est pas dans les dépôts de base : il vient d'EPEL
-> (`sudo dnf install epel-release && sudo dnf install gdisk`). `parted` et
-> `fdisk`, eux, sont là par défaut. Ne comptez pas sur `sgdisk` sur une machine
-> que vous ne maîtrisez pas.
-
-### Sauvegarder la table, dépanner, rendre le disque nu
-
-Une table GPT tient dans quelques dizaines de kilo-octets et se sauvegarde en
-une commande. C'est plus utile qu'un long discours sur la prudence :
+Effacez la table, puis constatez :
 
 ```bash
-sudo sgdisk --backup=/root/vdb-gpt.bak /dev/vdb   # 17920 octets ici
-sudo sgdisk --zap-all /dev/vdb                    # tout est détruit
-sudo sgdisk --load-backup=/root/vdb-gpt.bak /dev/vdb
-sudo partprobe /dev/vdb && sudo udevadm settle
-```
-
-Après restauration, `parted print` retrouve les partitions, leurs noms et leurs
-flags à l'identique. Attention : c'est la **table** qui est sauvegardée, pas les
-données ; en revanche, restaurer la table suffit à retrouver des données
-devenues invisibles après un mauvais `mklabel`.
-
-GPT porte de plus une **copie de secours** en fin de disque. En écrasant
-l'en-tête primaire (secteurs 1 à 33) et en relisant, `sgdisk` bascule seul :
-
-```text
-Caution: invalid main GPT header, but valid backup; regenerating main header
-from backup!
-Main header: ERROR
-Backup header: OK
-```
-
-C'est la redondance annoncée dans le tableau MBR/GPT, vue en vrai. `sgdisk
---verify /dev/vdb` diagnostique, et un `--load-backup` répare (« No problems
-found »).
-
-| Symptôme | Cause probable |
-|---|---|
-| `Error: unrecognised disk label` | aucune table sur le disque : commencez par `mklabel` |
-| `Error: Can't create any more partitions.` | table `msdos` et 4 partitions primaires : refaites la table en `gpt` |
-| `/dev/<disque>N` introuvable juste après `mkpart` | udev n'a pas fini de peupler `/dev` : `sudo udevadm settle` |
-| `Warning: Partition /dev/... is being used.` et code retour 1 | une partition du disque est montée ; `parted -s` refuse et abandonne. Démontez d'abord |
-| Une partition neuve affiche un `FSTYPE` que vous n'avez pas créé | signature d'un ancien système de fichiers, restée en place ; `wipefs -a` sur la partition |
-
-Ce dernier cas mérite un mot : `wipefs -a` sur le **disque** n'efface que les
-signatures situées au début du disque. Une signature XFS ou ext4 enfouie plus
-loin survit, et refait surface dès qu'une nouvelle partition recouvre sa
-position. Pour rendre un disque réellement nu, il faut donc les deux passes,
-partitions d'abord :
-
-```bash
-for p in /dev/vdb[0-9]*; do sudo wipefs -a "$p"; done
 sudo wipefs -a /dev/vdb
+lsblk /dev/vdb
 ```
 
 ```text
-/dev/vdb2: 4 bytes were erased at offset 0x00000000 (xfs): 58 46 53 42
 /dev/vdb: 8 bytes were erased at offset 0x00000200 (gpt): 45 46 49 20 50 41 52 54
-/dev/vdb: 8 bytes were erased at offset 0x7ffffe00 (gpt): 45 46 49 20 50 41 52 54
+/dev/vdb: 8 bytes were erased at offset 0x27ffffe00 (gpt): 45 46 49 20 50 41 52 54
 /dev/vdb: 2 bytes were erased at offset 0x000001fe (PMBR): 55 aa
 /dev/vdb: calling ioctl to re-read partition table: Success
 ```
 
-`wipefs` retire bien les **deux** copies GPT (début et fin de disque) ainsi que
-le MBR de protection. La preuve du retour à zéro :
+`wipefs` efface les signatures, les quelques octets qui disent ce qu'il y a
+sur un disque : la table GPT au début du disque, sa copie de secours à la fin
+(l'offset est la position, comptée depuis le début du disque), et le MBR de
+protection. `lsblk` ne montre plus que `vdb`.
+
+À vous : restaurez la table avec `sfdisk`, qui lit le fichier sur son entrée,
+puis vérifiez avec `print`.
+
+**Réponse :**
+
+```bash
+sudo sfdisk /dev/vdb < ~/table-vdb.txt
+sudo parted -s /dev/vdb print
+```
+
+`sfdisk` termine par `The partition table has been altered.`, et `print`
+montre les trois partitions, avec leurs noms et le drapeau `lvm`.
+
+## 📚 10. La signature qui revient, puis le nettoyage
+
+Formatez `essai1`, puis effacez seulement la table du disque et recréez une
+partition au même endroit :
+
+```bash
+sudo mkfs.xfs -f /dev/vdb1
+sudo wipefs -a /dev/vdb
+sudo parted -s /dev/vdb mklabel gpt
+sudo parted -s /dev/vdb mkpart essai1 1MiB 301MiB
+```
+
+Prédisez : la nouvelle partition est-elle vierge ? Vérifiez :
 
 ```bash
 sudo lsblk -f /dev/vdb
 ```
 
+**Réponse :**
+
 ```text
-NAME FSTYPE FSVER LABEL UUID FSAVAIL FSUSE% MOUNTPOINTS
+NAME   FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
 vdb
+└─vdb1 xfs                d6320494-df02-475f-bfec-9bfadedd8054
 ```
 
-Plus aucune partition, plus aucune signature : le disque est prêt à être
-repartitionné.
+Non : le système de fichiers XFS est revenu. Effacer la table du disque n'a
+pas touché la signature XFS, écrite au début de la partition. Dès qu'une
+partition recouvre à nouveau cet endroit, elle réapparaît. D'où l'ordre du
+nettoyage : les partitions d'abord, le disque ensuite.
+
+Nettoyez :
+
+```bash
+sudo wipefs -a /dev/vdb1
+sudo wipefs -a /dev/vdb
+sudo lsblk -f /dev/vdb
+rm ~/table-vdb.txt
+```
+
+`lsblk -f` ne montre plus que `vdb`, sans partition ni signature : le disque
+est dans l'état de départ du challenge.
+
+## 🎯 Le challenge
+
+Restez sur `alma-rhcsa-1.lab` et suivez l'énoncé du challenge
+(`dsoxlab challenge`, à lancer depuis votre poste). Quand vous avez fini,
+revenez sur votre poste avec `exit`, puis cliquez sur **4 Valider** dans
+l'espace de formation, ou lancez `dsoxlab check l2-partition-gpt`.
+`dsoxlab reset l2-partition-gpt` remet le disque dans son état de départ.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
+|---|---|---|
+| `lsblk` montre d'autres disques que `vda` et `vdb` | les commandes sont tapées sur votre poste | `hostname`, puis `dsoxlab ssh alma-rhcsa-1` |
+| `unrecognised disk label` | le disque n'a pas de table | `mklabel gpt` |
+| `Can't create any more partitions.` | table `msdos` et quatre partitions principales | passez en `gpt` |
+| `The closest location we can manage is ...` | les bornes chevauchent une partition existante | `print free`, puis repartez de la fin de la dernière partition |
+| une partition a une taille inattendue | bornes mal calculées | taille = borne de fin moins borne de début |
+| `/dev/vdb1` n'existe pas juste après `mkpart` | udev n'a pas fini | `sudo udevadm settle` |
+| un ancien système de fichiers réapparaît | signature restée dans une partition | `wipefs -a` sur les partitions, puis sur le disque |

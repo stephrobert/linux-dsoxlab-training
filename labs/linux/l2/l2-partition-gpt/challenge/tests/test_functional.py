@@ -1,9 +1,9 @@
 """Tests pytest+testinfra — l2-partition-gpt.
 
-La fixture autouse `_apply_lab_state` (conftest.py racine) joue le
-`solution.yaml` du formateur sur la VM avant les tests (mode CI). En
-`dsoxlab check`, elle est désactivée (LAB_NO_REPLAY=1) pour tester le
-travail manuel de l'apprenant.
+La fixture autouse `_apply_lab_state` (conftest.py racine) joue
+solution/linux/l2/l2-partition-gpt/solution.yaml sur la VM avant les tests
+(mode formateur). En `dsoxlab check`, elle est désactivée (LAB_NO_REPLAY=1)
+pour tester le travail de l'apprenant.
 
 On prouve l'ÉTAT du disque : table GPT réelle, deux partitions, et leurs
 tailles — lues via lsblk/blkid, pas la commande tapée.
@@ -46,21 +46,17 @@ def test_gpt_label(host, disk):
     """Le disque doit porter une table de partition GPT."""
     pttype = host.check_output("blkid -s PTTYPE -o value %s || true", disk)
     assert pttype == "gpt", message(
-        en=f"{disk} must have a GPT table (seen: {pttype!r}). "
-        f"Use: parted -s {disk} mklabel gpt",
-        fr=f"{disk} doit avoir une table GPT (vu : {pttype!r}). "
-        f"Utilise : parted -s {disk} mklabel gpt",
+        en=f"{disk} must have a GPT partition table (seen: {pttype!r}).",
+        fr=f"{disk} doit porter une table de partitions GPT (vu : {pttype!r}).",
     )
 
 
 def test_two_partitions(host, disk):
-    """Le disque doit avoir au moins deux partitions."""
+    """Le disque doit avoir exactement deux partitions, vues par le noyau."""
     parts = _partitions(host, disk)
-    assert len(parts) >= 2, message(
-        en=f"The disk must have 2 partitions, found {len(parts)}: {parts}. "
-        "Create them with parted mkpart, then partprobe.",
-        fr=f"Le disque doit avoir 2 partitions, trouvé {len(parts)} : {parts}. "
-        "Crée-les avec parted mkpart, puis partprobe.",
+    assert len(parts) == 2, message(
+        en=f"The disk must have exactly 2 partitions, the kernel sees {len(parts)}: {parts}.",
+        fr=f"Le disque doit avoir exactement 2 partitions, le noyau en voit {len(parts)} : {parts}.",
     )
 
 
@@ -73,10 +69,10 @@ def test_partition1_is_512mib(host, disk):
     )
     size = int(host.check_output("lsblk -bno SIZE /dev/%s", parts[0]))
     assert 509 * MIB <= size <= 515 * MIB, message(
-        en=f"The 1st partition must be about 512 MiB (seen: {size // MIB} MiB). "
-        f"parted -s {disk} mkpart primary 1MiB 513MiB",
-        fr=f"La 1re partition doit faire ~512 Mio (vue : {size // MIB} Mio). "
-        f"parted -s {disk} mkpart primary 1MiB 513MiB",
+        en=f"The 1st partition must be 512 MiB (seen: {size // MIB} MiB). "
+        "Its size is the gap between its two boundaries.",
+        fr=f"La 1re partition doit faire 512 Mio (vu : {size // MIB} Mio). "
+        "Sa taille est l'écart entre ses deux bornes.",
     )
 
 
@@ -89,8 +85,8 @@ def test_partition2_is_1gib(host, disk):
     )
     size = int(host.check_output("lsblk -bno SIZE /dev/%s", parts[1]))
     assert 1021 * MIB <= size <= 1027 * MIB, message(
-        en=f"The 2nd partition must be about 1 GiB (seen: {size // MIB} MiB). "
-        f"parted -s {disk} mkpart primary 513MiB 1537MiB",
-        fr=f"La 2e partition doit faire ~1 Gio (vue : {size // MIB} Mio). "
-        f"parted -s {disk} mkpart primary 513MiB 1537MiB",
+        en=f"The 2nd partition must be 1 GiB (seen: {size // MIB} MiB). "
+        "Its size is the gap between its two boundaries.",
+        fr=f"La 2e partition doit faire 1 Gio (vu : {size // MIB} Mio). "
+        "Sa taille est l'écart entre ses deux bornes.",
     )
