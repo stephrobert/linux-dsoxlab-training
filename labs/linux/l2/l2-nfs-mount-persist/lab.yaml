@@ -1,6 +1,6 @@
 id: l2-nfs-mount-persist
 title: "Mount an NFS export persistently from a server"
-description: "A second host exports an NFS share. Mount it on the client at /mnt/nfs, make it persistent in /etc/fstab with _netdev so it survives a reboot."
+description: "A second host exports an NFS share. Mount it on the client at /mnt/nfs and declare it in /etc/fstab with nofail, so it comes back at boot without blocking it when the server is missing."
 section: l2
 lab_type: lab
 level: l2
@@ -12,7 +12,7 @@ skills:
   - fstab
   - network-storage
 difficulty: intermediate
-estimated_time: 30m
+estimated_time: 45m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -30,7 +30,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/services/stockage/nfs/
 validation:
   functional: true
