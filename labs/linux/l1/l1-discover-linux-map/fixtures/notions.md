@@ -9,8 +9,8 @@ KERNEL: <value>
 # Identifiant de la distribution / Distribution identifier
 DISTRO_ID: <value>
 
-# Nom d'un fichier présent dans /etc / Name of a file in /etc
+# Nom d'un fichier ordinaire présent dans /etc / Name of a regular file in /etc
 ETC_FILE: <value>
 
-# Nom d'un fichier présent dans /var/log / Name of a file in /var/log
+# Nom d'un fichier ordinaire présent dans /var/log / Name of a regular file in /var/log
 LOG_FILE: <value>
