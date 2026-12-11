@@ -1,509 +1,424 @@
-# Lab — récupérer un filesystem plein
+# Diagnostiquer un système de fichiers plein et récupérer de l'espace
 
-## Rappel
+Quand un disque se remplit, les écritures échouent avec
+`No space left on device`. `df` dit quel système de fichiers est plein, `du`
+dit quel dossier occupe la place. Trois cas ne se voient pas avec `df -h`
+seul : les inodes épuisés, un fichier supprimé qu'un processus garde ouvert,
+et la réserve d'ext4 destinée à `root`.
 
-[**Espace disque sur le guide compagnon**](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/espace-disque/)
+Le cours travaille sur deux petits systèmes de fichiers préparés par le lab,
+`/mnt/demo` et `/mnt/demo-inodes`, et sur un service de démonstration,
+`demo-ecrivain`. Le challenge porte sur `/srv/data` : n'y touchez pas pendant
+le cours.
 
-`df -h` liste les filesystems et leur occupation ; `du -h --max-depth=1 <dir>`
-montre ce que pèse chaque sous-répertoire, pour descendre jusqu'au coupable. Si
-`df` dit plein mais `du` n'est pas d'accord, `lsof +L1` trouve un fichier
-supprimé mais encore ouvert, tenu par un processus.
+Page associée : [Contrôler capacité et quotas disque](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/espace-disque/).
 
-## Le cours
+## 🔧 Avant de commencer
 
-Les exemples ci-dessous travaillent sur `/mnt/space-demo`, un petit conteneur de
-démonstration monté en loopback : le challenge, lui, portera sur un autre point
-de montage, d'autres fichiers et d'autres seuils. Le but est d'apprendre la
-méthode, pas de recopier une ligne. Toutes les sorties affichées ont été
-capturées sur la VM du lab (AlmaLinux 10).
-
-### Le décor de démonstration
-
-Saturer un vrai filesystem est risqué. On s'en fabrique donc un jetable de
-64 Mio, dans un simple fichier attaché à un périphérique loop :
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé. Sinon, lancez-le depuis votre poste :
 
 ```bash
-sudo dd if=/dev/zero of=/root/space-demo.img bs=1M count=64 status=none
-sudo losetup --find --show /root/space-demo.img    # affiche le loop attribué
-sudo mkfs.ext4 -q -F -L space-demo /dev/loop1
-sudo mkdir -p /mnt/space-demo
-sudo mount /dev/loop1 /mnt/space-demo
+dsoxlab run l2-disk-space-troubleshoot
 ```
 
-`losetup --find --show` choisit le premier `/dev/loopN` libre et l'affiche :
-reprenez **la valeur qu'il vous rend**, elle n'est pas forcément `loop1`.
+Dans les deux cas, le terminal reste sur votre poste.
 
-> **Pourquoi ext4 et pas XFS ici.** Sur cette VM, `mkfs.xfs` refuse un conteneur
-> de cette taille : `Filesystem must be larger than 300MB.` XFS impose un
-> plancher que 64 Mio ne franchissent pas. Les commandes de diagnostic qui
-> suivent (`df`, `du`, `lsof`) sont identiques quel que soit le système de
-> fichiers ; seules les commandes d'agrandissement diffèrent.
+## 📚 1. Où taper
 
-On y pose de quoi travailler : trois petits rapports, une archive, et un gros
-journal applicatif.
+Les commandes de ce cours tournent avec `sudo` : elles doivent partir sur la
+machine du lab, jamais sur votre poste. Relevez d'abord le nom de votre poste :
 
 ```bash
-sudo mkdir -p /mnt/space-demo/{rapports,exports/2026-07,archives}
-for i in 1 2 3; do
-  sudo dd if=/dev/zero of=/mnt/space-demo/rapports/rapport-$i.pdf bs=1M count=1 status=none
-done
-sudo dd if=/dev/zero of=/mnt/space-demo/archives/2026-06.tar bs=1M count=8 status=none
-sudo dd if=/dev/zero of=/mnt/space-demo/exports/2026-07/extraction.log bs=1M count=30 status=none
-sudo sync
+hostname
 ```
 
-### Voir l'occupation avec df
+Entrez ensuite sur la machine du lab, puis relevez son nom :
 
-`df` (*disk free*) résume l'occupation de chaque filesystem monté. `-h` rend les
-tailles lisibles, `-T` ajoute le type, et exclure `tmpfs` et `devtmpfs` retire le
-bruit des filesystems virtuels :
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
+```
+
+```text
+alma-rhcsa-1.lab
+```
+
+L'invite affiche maintenant `alma-rhcsa-1`. Tout ce qui suit se tape **là**.
+
+Regardez les deux montages :
+
+```bash
+findmnt /srv/data
+findmnt /mnt/demo
+```
+
+```text
+TARGET    SOURCE    FSTYPE OPTIONS
+/srv/data /dev/vdb1 xfs    rw,relatime,seclabel,attr2,inode64,logbufs=8,logbsize=32k,noquota
+```
+
+```text
+TARGET    SOURCE    FSTYPE OPTIONS
+/mnt/demo /dev/vdb2 ext4   rw,relatime,seclabel
+```
+
+`/srv/data` est celui du challenge : vous n'y touchez pas. `/mnt/demo` et
+`/mnt/demo-inodes` sont à vous.
+
+## 📚 2. Lire `df`
 
 ```bash
 df -hT -x tmpfs -x devtmpfs
 ```
 
+`-h` affiche des tailles lisibles, `-T` le type, et `-x` cache les systèmes
+de fichiers en mémoire, qui encombrent la liste.
+
 ```text
 Filesystem     Type      Size  Used Avail Use% Mounted on
-/dev/vda4      xfs        19G  1.9G   17G  10% /
-efivarfs       efivarfs  256K   17K  235K   7% /sys/firmware/efi/efivars
-/dev/vda3      xfs       960M  237M  724M  25% /boot
+/dev/vda4      xfs        19G  1.3G   18G   7% /
+efivarfs       efivarfs  256K   26K  226K  11% /sys/firmware/efi/efivars
+/dev/vda3      xfs       960M  140M  821M  15% /boot
 /dev/vda2      vfat      200M  9.1M  191M   5% /boot/efi
-/dev/loop1     ext4       55M   42M  9.3M  82% /mnt/space-demo
+/dev/vdb1      xfs       336M  329M  7.3M  98% /srv/data
+/dev/vdb2      ext4       55M   40M   12M  78% /mnt/demo
+/dev/vdb3      ext4       15M   15K   14M   1% /mnt/demo-inodes
 ```
 
-La colonne **`Use%`** repère d'un coup d'oeil le volume proche de la saturation.
-C'est la première commande à lancer quand une alerte « disque plein » tombe. Ici
-`/mnt/space-demo` est à 82 %, tout le reste est tranquille.
+Questions : hors `/srv/data`, quel système de fichiers est le plus plein ?
+Additionnez `Used` et `Avail` de `/mnt/demo` : retrouvez-vous `Size` ?
 
-Notez déjà deux chiffres qui ne tombent pas juste : le conteneur fait 64 Mio mais
-`Size` annonce 55M, et `Used` + `Avail` (42 + 9,3 = 51,3M) ne redonne pas `Size`.
-Rien d'anormal : la différence part dans les métadonnées du filesystem d'un côté,
-et dans une **réserve** de l'autre. Nous y revenons plus bas, parce que cette
-réserve explique des « No space left on device » déroutants.
+**Réponse :**
 
-### Le disque « plein » qui a pourtant de la place : les inodes
+`/mnt/demo`, à 78 %. 40M plus 12M font 52M, pas 55M. L'écart, environ 5 %,
+est la réserve de `root`, que vous verrez à l'étape 9.
 
-Un filesystem peut afficher de l'espace libre et refuser malgré tout d'écrire :
-il a épuisé ses **inodes**, les structures qui décrivent chaque fichier. Sur
-ext4, leur nombre est **fixé à la création** et ne bouge plus. Des millions de
-petits fichiers (sessions applicatives, caches, mails) peuvent les saturer bien
-avant l'espace.
+## 📚 3. Descendre avec `du`
 
-Fabriquons le cas, avec un second conteneur volontairement pauvre en inodes
-(`-N 512`) :
+`du` additionne la taille des fichiers, dossier par dossier.
+`--max-depth=1` s'arrête au premier niveau, et `sort -h` range les tailles
+lisibles de la plus petite à la plus grande :
 
 ```bash
-sudo dd if=/dev/zero of=/root/space-demo-inodes.img bs=1M count=64 status=none
-sudo losetup --find --show /root/space-demo-inodes.img
-sudo mkfs.ext4 -q -F -N 512 -L space-demo-i /dev/loop2
-sudo mkdir -p /mnt/space-demo-inodes
-sudo mount /dev/loop2 /mnt/space-demo-inodes
-df -i /mnt/space-demo-inodes
+sudo du -h --max-depth=1 /mnt/demo | sort -h
 ```
 
 ```text
-Filesystem     Inodes IUsed IFree IUse% Mounted on
-/dev/loop2        512    11   501    3% /mnt/space-demo-inodes
+1.0K	/mnt/demo/bac-a-sable
+12K	/mnt/demo/lost+found
+3.1M	/mnt/demo/rapports
+6.1M	/mnt/demo/archives
+11M	/mnt/demo/journal
+21M	/mnt/demo/exports
+40M	/mnt/demo
 ```
 
-On crée ensuite des fichiers minuscules, un octet chacun, jusqu'au refus :
+La dernière ligne est le total. À vous : descendez d'un étage dans le dossier
+le plus lourd, jusqu'au fichier qui occupe la place, puis listez-le avec
+`ls -lh`.
+
+**Réponse :**
 
 ```bash
-sudo sh -c 'mkdir -p /mnt/space-demo-inodes/sessions
-            for i in $(seq 1 2000); do echo x > /mnt/space-demo-inodes/sessions/sess-$i; done'
+sudo du -h --max-depth=1 /mnt/demo/exports
+ls -lh /mnt/demo/exports/2026-07
 ```
 
 ```text
-sh: line 1: /mnt/space-demo-inodes/sessions/sess-501: No space left on device
+-rw-r--r--. 1 root root 20M Dec 11 17:16 extraction.log
 ```
 
-Le message accuse le manque de place. `df -h` le dément :
+On ne fouille pas au hasard : on suit la ligne la plus lourde. Supprimez ce
+fichier, puis relisez `df` :
 
 ```bash
-df -h /mnt/space-demo-inodes
-df -i /mnt/space-demo-inodes
-```
-
-```text
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/loop2       59M  526K   54M   1% /mnt/space-demo-inodes
-
-Filesystem     Inodes IUsed IFree IUse% Mounted on
-/dev/loop2        512   512     0  100% /mnt/space-demo-inodes
-```
-
-**1 % d'espace occupé, 100 % d'inodes.** Voilà le réflexe à acquérir : devant un
-« No space left on device » que `df -h` ne confirme pas, lancez `df -i`. La
-sortie n'a plus rien d'ambigu, et le remède est de supprimer les petits fichiers
-en cause, ou de recréer le filesystem avec davantage d'inodes.
-
-Deux précisions utiles, vérifiées sur cette VM :
-
-```bash
-df -i /            # racine en XFS
-df -i /boot/efi    # partition EFI en vfat
-```
-
-```text
-Filesystem      Inodes IUsed   IFree IUse% Mounted on
-/dev/vda4      9858032 34497 9823535    1% /
-
-Filesystem     Inodes IUsed IFree IUse% Mounted on
-/dev/vda2           0     0     0     - /boot/efi
-```
-
-La racine est en **XFS**, qui alloue ses inodes dynamiquement : la pénurie y est
-bien plus improbable que sur ext4. Et `vfat` n'a pas de notion d'inode du tout,
-d'où les zéros et le tiret dans `IUse%` : sur ce type de filesystem, `df -i` ne
-vous apprendra rien.
-
-### Localiser ce qui occupe la place avec du
-
-`df` dit **combien**, `du` (*disk usage*) dit **où**. La forme à retenir liste un
-seul niveau et trie du plus petit au plus gros :
-
-```bash
-sudo du -h --max-depth=1 /usr | sort -h
-```
-
-```text
-0	/usr/games
-0	/usr/src
-4.0K	/usr/local
-56K	/usr/include
-7.0M	/usr/libexec
-38M	/usr/sbin
-62M	/usr/bin
-171M	/usr/share
-181M	/usr/lib64
-312M	/usr/lib
-769M	/usr
-```
-
-`sort -h` (*human-numeric*) comprend les suffixes `K`, `M` et `G` et place les
-plus gros en bas, donc juste au-dessus de votre invite. La dernière ligne est le
-total du répertoire interrogé. Pour ce seul total, `du -sh` suffit :
-
-```bash
-sudo du -sh /usr/share
-```
-
-```text
-171M	/usr/share
-```
-
-Le `sudo` n'est pas décoratif. Sans lui, `du` se heurte aux répertoires qu'il ne
-peut pas lire et **sous-estime le total**, en signalant certes les refus, mais
-sur la sortie d'erreur que la plupart des gens redirigent vers `/dev/null` :
-
-```bash
-du -sh /var 2>/dev/null       # 50M
-sudo du -sh /var              # 71M
-du -sh /var 2>&1 | grep -c 'Permission denied'   # 31
-```
-
-Vingt et un mégaoctets manquaient, répartis dans 31 répertoires illisibles. Un
-diagnostic mené sans privilèges peut donc innocenter le vrai coupable.
-
-Appliquons la méthode au conteneur saturé. Premier niveau :
-
-```bash
-sudo du -h --max-depth=1 /mnt/space-demo | sort -h
-```
-
-```text
-12K	/mnt/space-demo/lost+found
-3.1M	/mnt/space-demo/rapports
-8.1M	/mnt/space-demo/archives
-31M	/mnt/space-demo/exports
-42M	/mnt/space-demo
-```
-
-`exports` pèse 31M sur les 42M du total. On y descend :
-
-```bash
-sudo du -h --max-depth=1 /mnt/space-demo/exports | sort -h
-ls -lh /mnt/space-demo/exports/2026-07/
-```
-
-```text
-31M	/mnt/space-demo/exports
-31M	/mnt/space-demo/exports/2026-07
-
-total 31M
--rw-r--r--. 1 root root 31M Jul 22 13:03 extraction.log
-```
-
-Deux `du` et un `ls` ont suffi. C'est toute la méthode : **on ne fouille pas, on
-descend**, en suivant à chaque étage la ligne la plus lourde.
-
-> **`ncdu` fait la même chose en interactif.** Le guide compagnon le recommande
-> pour aller plus vite : tailles triées, navigation aux flèches, suppression par
-> la touche `d`. Il n'est **pas installé** sur cette VM (`command -v ncdu`
-> n'affiche rien et sort en code 1) ; il s'installe par `sudo dnf install ncdu`
-> sur AlmaLinux, `sudo apt install ncdu` sur Debian et Ubuntu.
-
-### Le piège du fichier supprimé mais encore ouvert
-
-C'est le symptôme qui déroute, et celui que les examens aiment : vous supprimez
-le gros fichier trouvé par `du`, et `df` ne bouge pas d'un pouce.
-
-Mettons un processus en train d'écrire dans ce journal. Le `exec >>` ouvre le
-fichier **une seule fois**, au démarrage, et garde le descripteur :
-
-```bash
-sudo tee /root/space-demo-writer.sh >/dev/null <<'EOF'
-#!/bin/sh
-exec >> /mnt/space-demo/exports/2026-07/extraction.log
-while true; do echo "space-demo ligne"; sleep 5; done
-EOF
-sudo chmod +x /root/space-demo-writer.sh
-sudo setsid /root/space-demo-writer.sh </dev/null >/dev/null 2>&1 &
-```
-
-On supprime le coupable, puis on regarde :
-
-```bash
-sudo rm -f /mnt/space-demo/exports/2026-07/extraction.log
-sync
-df -h /mnt/space-demo
-sudo du -sh /mnt/space-demo
+sudo rm /mnt/demo/exports/2026-07/extraction.log
+df -h /mnt/demo
 ```
 
 ```text
 Filesystem      Size  Used Avail Use% Mounted on
-/dev/loop1       55M   42M  9.3M  82% /mnt/space-demo
-
-12M	/mnt/space-demo
+/dev/vdb2        55M   20M   32M  38% /mnt/demo
 ```
 
-**`df` dit 42M, `du` dit 12M.** Trente mégaoctets ont disparu du côté de `du`
-sans revenir du côté de `df`. La raison tient en une phrase : `rm` ne supprime
-pas un fichier, il supprime un **nom**. Les blocs ne sont rendus que lorsque plus
-personne ne tient l'inode, or notre processus le tient toujours par son
-descripteur ouvert. Le fichier n'a plus de nom, donc `du`, qui parcourt
-l'arborescence, ne le voit plus ; le filesystem, lui, le compte encore.
+## 📚 4. `du` sans `sudo`
 
-`lsof +L1` liste exactement ces fichiers, ceux dont le nombre de liens est
-tombé sous 1 :
+Prédisez : `du -sh /var` sans `sudo` affichera-t-il plus ou moins que la même
+commande avec `sudo` ? `-s` donne le seul total.
+
+```bash
+du -sh /var
+sudo du -sh /var
+```
+
+**Réponse :**
+
+Moins : 63M sans `sudo`, 87M avec. Sans `sudo`, `du` saute les dossiers qu'il
+ne peut pas lire, et le dit par des lignes comme celle-ci :
+
+```text
+du: cannot read directory '/var/tmp/systemd-private-9aebfdd50e5344e9b6782ab70fca917d-fwupd.service-6fmhvZ': Permission denied
+```
+
+Un diagnostic sans `sudo` peut passer à côté du vrai coupable.
+
+## 📚 5. Plein, avec de la place : les inodes
+
+Chaque fichier consomme un inode, la fiche qui décrit le fichier. Leur nombre
+est fixé à la création d'un ext4. Essayez de créer un fichier :
+
+```bash
+sudo touch /mnt/demo-inodes/test
+```
+
+```text
+touch: cannot touch '/mnt/demo-inodes/test': No space left on device
+```
+
+Lisez `df -h /mnt/demo-inodes` : il reste 14M libres, à 1 %. À vous : trouvez
+dans `df --help` l'option qui explique le refus, puis le dossier qui contient
+les fichiers en cause.
+
+**Réponse :**
+
+`-i` compte les inodes au lieu des octets :
+
+```bash
+df -i /mnt/demo-inodes
+```
+
+```text
+Filesystem     Inodes IUsed IFree IUse% Mounted on
+/dev/vdb3          64    64     0  100% /mnt/demo-inodes
+```
+
+Plus un seul inode libre. `du` a la même option, `--inodes`, qui compte les
+fichiers au lieu de les peser :
+
+```bash
+sudo du --inodes --max-depth=1 /mnt/demo-inodes
+```
+
+```text
+53	/mnt/demo-inodes/sessions
+1	/mnt/demo-inodes/lost+found
+55	/mnt/demo-inodes
+```
+
+Videz `sessions`, puis refaites le `touch` :
+
+```bash
+sudo rm -r /mnt/demo-inodes/sessions
+sudo touch /mnt/demo-inodes/test
+df -i /mnt/demo-inodes
+```
+
+Le `touch` passe, et `IUse%` tombe à 19 %. Lancez aussi `df -i /` : la racine,
+en XFS, annonce près de dix millions d'inodes. XFS les crée au fil des
+besoins.
+
+## 📚 6. Supprimer un fichier ouvert
+
+Le service `demo-ecrivain` écrit dans `/mnt/demo/journal/ecrivain.log`.
+Vérifiez qu'il tourne, puis relevez `df` et `du` :
+
+```bash
+systemctl status demo-ecrivain
+df -h /mnt/demo
+sudo du -sh /mnt/demo
+```
+
+`df` et `du` disent tous les deux 20M. Supprimez le journal du service.
+Prédisez : `df` va-t-il baisser ?
+
+```bash
+sudo rm /mnt/demo/journal/ecrivain.log
+df -h /mnt/demo
+sudo du -sh /mnt/demo
+```
+
+**Réponse :**
+
+`du` tombe à 9.1M, `df` reste à 20M. `rm` retire le nom du fichier, pas le
+fichier. Le service le tient encore par un descripteur, le numéro que le noyau
+lui a donné en l'ouvrant. Tant qu'un processus tient le fichier, le noyau
+garde ses blocs.
+
+## 📚 7. Trouver qui tient le fichier
+
+`lsof +L1` liste les fichiers ouverts qui n'ont plus de nom :
 
 ```bash
 sudo lsof +L1
 ```
 
+La liste porte aussi des lignes `memfd`, des zones de mémoire sans rapport
+avec le disque. À vous : trouvez dans la page associée l'option qui limite la
+liste à `/mnt/demo`.
+
+**Réponse :**
+
+`-a` combine les deux conditions : sans nom, et sur `/mnt/demo`.
+
+```bash
+sudo lsof -a +L1 /mnt/demo
+```
+
 ```text
 COMMAND     PID USER   FD   TYPE DEVICE SIZE/OFF NLINK NODE NAME
-space-dem 39645 root    1w   REG    7,1 31457314     0   14 /mnt/space-demo/exports/2026-07/extraction.log (deleted)
-sleep     39783 root    1w   REG    7,1 31457314     0   14 /mnt/space-demo/exports/2026-07/extraction.log (deleted)
+demo-ecri 31659 root    1w   REG 252,18 10485805     0   19 /mnt/demo/journal/ecrivain.log (deleted)
+demo-ecri 31659 root    2w   REG 252,18 10485805     0   19 /mnt/demo/journal/ecrivain.log (deleted)
+sleep     31671 root    1w   REG 252,18 10485805     0   19 /mnt/demo/journal/ecrivain.log (deleted)
+sleep     31671 root    2w   REG 252,18 10485805     0   19 /mnt/demo/journal/ecrivain.log (deleted)
 ```
 
-Quatre colonnes portent toute l'information : `PID` désigne le processus à
-traiter, `SIZE/OFF` chiffre l'espace retenu (31 457 314 octets, soit les 30 Mio
-manquants), `NLINK` vaut `0` parce que plus aucun nom ne pointe vers l'inode, et
-le suffixe `(deleted)` le confirme.
+`NLINK` à 0 : plus aucun nom. `(deleted)` : supprimé. `FD` donne le
+descripteur, `1w` étant le descripteur 1 ouvert en écriture. `sleep` est un
+enfant du script : il a hérité de ses descripteurs. Vos PID sont différents.
 
-Deux détails que cette sortie révèle et qu'il faut avoir vus une fois :
+Question : comment faire relâcher le fichier sans tuer de processus à la main ?
 
-- **Le descripteur s'hérite.** Le `sleep` de la boucle apparaît lui aussi, avec
-  le même numéro d'inode : un enfant reçoit une copie des descripteurs de son
-  parent. Tuer le seul parent ne libère donc pas toujours l'espace tout de suite.
-- **Passer un point de montage en argument ne filtre pas.** Sur cette VM,
-  `sudo lsof +L1 /mnt/space-demo` renvoie exactement la même liste que
-  `sudo lsof +L1`, entrées d'autres filesystems comprises. Pour cibler, filtrez
-  la sortie : `sudo lsof +L1 | grep /mnt/space-demo`.
+**Réponse :**
 
-La solution de référence est de **relancer proprement le service** qui écrit
-(`sudo systemctl restart <service>`) : il ferme son ancien descripteur et en
-rouvre un sur un fichier neuf. À défaut de service, on arrête le processus, en
-visant le `PID` lu dans `lsof` :
+On redémarre le service : systemd arrête tous ses processus, puis le relance,
+et il ouvre un journal neuf.
 
 ```bash
-sudo kill 39645
-sleep 7
-df -h /mnt/space-demo
-sudo du -sh /mnt/space-demo
+sudo systemctl restart demo-ecrivain
+df -h /mnt/demo
 ```
 
 ```text
 Filesystem      Size  Used Avail Use% Mounted on
-/dev/loop1       55M   12M   40M  22% /mnt/space-demo
-
-12M	/mnt/space-demo
+/dev/vdb2        55M  9.1M   42M  18% /mnt/demo
 ```
 
-L'espace est rendu et les deux commandes se réconcilient : 12M des deux côtés,
-82 % retombés à 22 %.
+`df` rejoint `du`, et `sudo lsof -a +L1 /mnt/demo` n'affiche plus rien.
 
-> **Tuez par PID, pas par motif.** `pkill -f space-demo-writer` semble plus
-> commode, mais le motif est comparé à la ligne de commande **complète** de tous
-> les processus. Sur cette VM, il a coupé la session SSH depuis laquelle il était
-> lancé, parce que cette ligne de commande contenait elle aussi le motif. Le
-> `PID` affiché par `lsof` ne présente pas ce risque.
+## 📚 8. Vider en urgence par le descripteur
 
-#### Libérer l'espace sans couper le service
-
-Quand redémarrer le service coûte trop cher, il existe une porte de sortie :
-vider le fichier **par son descripteur**, à travers `/proc/<PID>/fd/<FD>`. La
-colonne `FD` de `lsof` donne le numéro, ici `1w`, donc le descripteur 1 :
+Quand on ne peut pas redémarrer le service, on peut vider le fichier par son
+descripteur, sous `/proc/<PID>/fd/`. Supprimez de nouveau le journal, puis
+relevez le PID et le descripteur :
 
 ```bash
-sudo sh -c ': > /proc/39645/fd/1'
-df -h /mnt/space-demo
-ps -o pid,comm,etime -p 39645
-sudo lsof +L1 | grep extraction.log
+sudo rm /mnt/demo/journal/ecrivain.log
+sudo lsof -a +L1 /mnt/demo
+```
+
+À vous : complétez la commande avec le PID de la ligne `demo-ecri` et le
+numéro du descripteur, sans sa lettre. Vérifiez ensuite que le service tourne
+encore.
+
+```text
+sudo truncate -s 0 /proc/____/fd/__
+```
+
+**Réponse :**
+
+Par exemple, avec un PID de 31817 :
+
+```bash
+sudo truncate -s 0 /proc/31817/fd/1
+systemctl is-active demo-ecrivain
+sudo lsof -a +L1 /mnt/demo
+```
+
+Le service est toujours `active`, et `SIZE/OFF` vaut `0` dans `lsof`. Les
+blocs sont libérés, mais le fichier reste ouvert, et son contenu est perdu.
+Ce geste se réserve à un journal qu'on accepte de perdre. Redémarrez le
+service pour revenir à un état propre :
+
+```bash
+sudo systemctl restart demo-ecrivain
+```
+
+## 📚 9. La réserve d'ext4
+
+Un ext4 garde environ 5 % de ses blocs pour `root`. Remplissez le dossier
+`bac-a-sable` sans `sudo`, avec votre compte ordinaire. `dd` copie des zéros
+par blocs de 1 Mio jusqu'à ce que le disque refuse :
+
+```bash
+dd if=/dev/zero of=/mnt/demo/bac-a-sable/plein bs=1M
+df -h /mnt/demo
+```
+
+```text
+dd: error writing '/mnt/demo/bac-a-sable/plein': No space left on device
 ```
 
 ```text
 Filesystem      Size  Used Avail Use% Mounted on
-/dev/loop1       55M   12M   40M  22% /mnt/space-demo
-
-    PID COMMAND             ELAPSED
-  39645 space-demo-writ       00:23
-
-space-dem 39645 root    1w   REG    7,1        0     0   14 /mnt/space-demo/exports/2026-07/extraction.log (deleted)
-sleep     39961 root    1w   REG    7,1        0     0   14 /mnt/space-demo/exports/2026-07/extraction.log (deleted)
+/dev/vdb2        55M   51M  1.0K 100% /mnt/demo
 ```
 
-L'espace est libéré, le processus **tourne toujours**, et `lsof` continue de
-lister le fichier supprimé mais avec `SIZE/OFF` à `0` : il ne retient plus rien.
-Cette manoeuvre fait gagner du temps sur un serveur en alerte, mais elle ne
-dispense pas de traiter la cause (rotation de journaux absente, service à
-relancer).
-
-### La réserve d'ext4 : plein pour l'utilisateur, pas pour root
-
-Revenons au premier conteneur, redescendu à 22 %, et laissons un utilisateur
-ordinaire le remplir :
+Prédisez : `root` peut-il encore écrire ? Essayez :
 
 ```bash
-sudo mkdir -p /mnt/space-demo/bac-a-sable
-sudo chmod 0777 /mnt/space-demo/bac-a-sable
-sudo -u student dd if=/dev/zero of=/mnt/space-demo/bac-a-sable/space-demo-fill bs=1M count=100
-df -h /mnt/space-demo
+sudo dd if=/dev/zero of=/mnt/demo/bac-a-sable/root bs=1M
+```
+
+**Réponse :**
+
+Oui, environ 3 Mio de plus :
+
+```text
+3354624 bytes (3.4 MB, 3.2 MiB) copied, 0.00323788 s, 1.0 GB/s
+```
+
+C'est la réserve. Lisez-la dans les paramètres du système de fichiers :
+
+```bash
+sudo tune2fs -l /dev/vdb2 | grep -i reserved
 ```
 
 ```text
-dd: error writing '/mnt/space-demo/bac-a-sable/space-demo-fill': No space left on device
-40+0 records in
-
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/loop1       55M   51M  3.0K 100% /mnt/space-demo
-```
-
-`Use%` est à 100 %, `Avail` à 3 Ko. Et pourtant root écrit encore :
-
-```bash
-sudo dd if=/dev/zero of=/mnt/space-demo/bac-a-sable/space-demo-root.bin bs=1M count=3 status=none
-df -h /mnt/space-demo
-```
-
-```text
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/loop1       55M   54M     0 100% /mnt/space-demo
-```
-
-Trois mégaoctets de plus sont passés. `tune2fs` explique pourquoi :
-
-```bash
-sudo tune2fs -l /dev/loop1 | grep -Ei '^Block count|^Reserved block count|^Block size|^Reserved blocks uid'
-```
-
-```text
-Block count:              65536
 Reserved block count:     3276
-Block size:               1024
+Reserved GDT blocks:      256
 Reserved blocks uid:      0 (user root)
+Reserved blocks gid:      0 (group root)
 ```
 
-3 276 blocs de 1 Ko, soit environ 3,2 Mio (5 % du filesystem), sont **réservés à
-root**. Le but est de garder un système saturé administrable : les services
-système et les journaux ont encore de quoi écrire quand les applications n'en ont
-plus. Conséquence à connaître : sur un filesystem ext4 affiché à 100 %, un `sudo`
-réussira parfois là où l'application échoue. Ce n'est pas de la place retrouvée,
-c'est la réserve qui s'entame.
+3276 blocs de 1 Kio réservés à l'utilisateur 0, `root`. Un service qui tourne
+en `root` peut donc écrire sur un disque « plein » pour les autres : ce n'est
+pas de la place retrouvée, c'est la réserve qui s'entame. XFS n'a pas de
+réserve de ce genre.
 
-### Quand le nettoyage ne suffit plus : agrandir
+## 📚 10. Nettoyer et ouvrir le challenge
 
-Il arrive qu'il n'y ait plus rien à supprimer. Il faut alors élargir le volume,
-et la démarche dépend de la couche du dessous. Sur notre conteneur loopback en
-ext4, l'agrandissement se fait **à chaud**, filesystem monté :
+Supprimez les deux fichiers de remplissage, puis vérifiez :
 
 ```bash
-sudo rm -f /mnt/space-demo/bac-a-sable/space-demo-root.bin
-df -h /mnt/space-demo
-sudo truncate -s 128M /root/space-demo.img   # on agrandit le conteneur
-sudo losetup -c /dev/loop1                   # le loop relit sa capacité
-sudo resize2fs /dev/loop1                    # le filesystem prend la place
-df -h /mnt/space-demo
+sudo rm /mnt/demo/bac-a-sable/plein /mnt/demo/bac-a-sable/root
+df -h /mnt/demo
 ```
 
-```text
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/loop1       55M   51M  3.0K 100% /mnt/space-demo
+`/mnt/demo` revient à 18 %. Le cours n'a pas touché à `/srv/data` : le
+challenge vous attend tel quel. Si vous l'avez modifié par erreur, revenez
+sur votre poste avec `exit`, puis lancez
+`dsoxlab clean l2-disk-space-troubleshoot` et
+`dsoxlab run l2-disk-space-troubleshoot`.
 
-resize2fs 1.47.1 (20-May-2024)
-Filesystem at /dev/loop1 is mounted on /mnt/space-demo; on-line resizing required
-old_desc_blocks = 1, new_desc_blocks = 1
-The filesystem on /dev/loop1 is now 131072 (1k) blocks long.
+Pour aller plus loin, la page associée montre comment agrandir un système de
+fichiers et comment purger les journaux de systemd.
 
-Filesystem      Size  Used Avail Use% Mounted on
-/dev/loop1      115M   51M   58M  47% /mnt/space-demo
-```
+## 🎯 Le challenge
 
-L'ordre ne se néglige pas : **d'abord le contenant, ensuite le filesystem**.
-`resize2fs` sans argument de taille prend tout l'espace disponible. Selon la
-couche, le geste change :
+Restez sur `alma-rhcsa-1.lab` et suivez l'énoncé du challenge
+(`dsoxlab challenge`, à lancer depuis votre poste). Quand vous avez fini,
+revenez sur votre poste avec `exit`, puis cliquez sur **4 Valider** dans
+l'espace de formation, ou lancez `dsoxlab check l2-disk-space-troubleshoot`.
+`dsoxlab reset l2-disk-space-troubleshoot` remet la machine dans son état de
+départ.
 
-| Couche | Commande d'agrandissement |
-|---|---|
-| Volume logique LVM | `sudo lvextend -r -L +<taille> <vg>/<lv>` (`-r` enchaîne le redimensionnement du filesystem) |
-| Partition ext4 | agrandir la partition, puis `sudo resize2fs <partition>` |
-| Partition XFS | agrandir la partition, puis `sudo xfs_growfs <point-de-montage>` |
+## Dépannage
 
-Une règle à retenir de ce tableau : **XFS ne se réduit jamais**, il ne sait que
-grandir. Et pour limiter la consommation en amont plutôt que courir après, ce
-sont les quotas disque qu'il faut mettre en place.
-
-### Les journaux systemd
-
-Ils grossissent avec le temps et sont un coupable fréquent d'un `/var` qui gonfle
-sans raison apparente. Leur taille se lit directement :
-
-```bash
-journalctl --disk-usage
-```
-
-```text
-Archived and active journals take up 12.7M in the file system.
-```
-
-Deux commandes les réduisent sans rien casser : `sudo journalctl
---vacuum-size=200M` garde au plus 200 Mo, `sudo journalctl --vacuum-time=2weeks`
-garde au plus deux semaines.
-
-### Dépannage
-
-| Symptôme | Cause probable |
-|---|---|
-| « No space left on device » alors que `df -h` montre de la place | inodes épuisés : vérifier avec `df -i` |
-| `df` reste plein après un `rm`, mais `du` a bien baissé | fichier supprimé encore ouvert : `sudo lsof +L1`, puis relancer le service ou tuer le PID |
-| `df` reste plein même après avoir tué le processus | un enfant a hérité du descripteur ; relire `lsof +L1` et traiter les PID restants |
-| `du` renvoie un total plus petit que la réalité | lancé sans `sudo` : les répertoires illisibles sont ignorés |
-| L'application écrit « disque plein » mais `sudo` écrit encore | réserve root d'ext4 (5 % par défaut), visible par `sudo tune2fs -l` |
-| `mkfs.xfs` refuse : `Filesystem must be larger than 300MB` | conteneur trop petit pour XFS ; utiliser ext4 ou agrandir |
-| `resize2fs` ne voit pas la nouvelle taille | le périphérique loop n'a pas relu sa capacité : `sudo losetup -c /dev/loopN` |
-| `/var` grossit sans fichier évident | journaux systemd : `journalctl --disk-usage`, puis `--vacuum-size` |
-| Une session SSH se coupe pendant le nettoyage | un `pkill -f` a matché sa propre ligne de commande ; tuer par PID |
-
-Pour tout défaire et repartir de zéro :
-
-```bash
-sudo kill <PID-du-writer>                 # relu dans lsof +L1 au besoin
-sudo umount /mnt/space-demo /mnt/space-demo-inodes
-sudo losetup -d /dev/loop1 /dev/loop2
-sudo rm -f /root/space-demo.img /root/space-demo-inodes.img /root/space-demo-writer.sh
-sudo rmdir /mnt/space-demo /mnt/space-demo-inodes
-```
-
-Vérifiez que rien ne traîne : `losetup -a` ne doit plus mentionner vos images, et
-`df -h` ne doit plus lister vos points de montage.
+| Symptôme | Cause | Que faire |
+|---|---|---|
+| `findmnt /mnt/demo` ne rend rien | les commandes sont tapées sur votre poste | `hostname`, puis `dsoxlab ssh alma-rhcsa-1` |
+| `du` affiche des `Permission denied` | `du` lancé sans `sudo` | relancez avec `sudo` |
+| `No space left on device` alors que `df -h` montre de la place | inodes épuisés | `df -i`, puis `du --inodes` |
+| `df` ne baisse pas après un `rm` | un processus tient encore le fichier | `sudo lsof -a +L1 <point>`, puis redémarrez le service |
+| `root` écrit, les autres comptes non | réserve d'ext4 | ce n'est pas de la place libre : libérez de l'espace |

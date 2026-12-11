@@ -10,7 +10,7 @@ faulty line only shows at the next boot, unless you check it beforehand with
 The course works on a test XFS partition, mounted on `/mnt/essai`. The
 challenge will ask you for another partition, of another type, somewhere else.
 
-Related page: [Mount and make persistent](https://www.stephane-robert.info/en/docs/linux/storage/mount-persistence/).
+Related page: [Mount a file system and make it persistent](https://www.stephane-robert.info/en/docs/linux/storage/mount-persistence/).
 
 ## 🔧 Before you start
 

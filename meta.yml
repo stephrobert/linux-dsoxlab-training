@@ -113,12 +113,11 @@ sections:
     title: "Fundamentals (l1)"
     description: "Discover Linux, the shell and files. Runtime: shell."
     labs:
-      # l1-first-terminal ouvre la formation : c'est le seul lab qui enseigne
-      # l'invite, le shell et l'édition d'un fichier. Les trois labs suivants
-      # demandent tous de compléter un fichier de réponses, et le challenge de
-      # l1-first-terminal interdit même la redirection. Le placer en quatrième
-      # position obligeait donc le débutant à sortir de la formation pour
-      # apprendre nano ou vi.
+      # L'ordre suit le parcours du site (src/data/parcours/linux.yaml), qui
+      # fait foi : LINUX-03-02 à 03-05 jouent discover-linux-map,
+      # choose-distro, prepare-vm puis first-terminal. Limite connue : les
+      # trois premiers font compléter un fichier de réponses dans un éditeur,
+      # alors que first-terminal est le lab qui enseigne l'édition.
       - linux/l1/l1-discover-linux-map
       - linux/l1/l1-choose-distro
       - linux/l1/l1-prepare-vm

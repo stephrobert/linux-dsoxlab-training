@@ -61,8 +61,35 @@
         set -e
         DISK="{{ disque.stdout }}"
         # Un autre lab a pu monter ce disque ou une de ses partitions ailleurs.
-        for p in $(lsblk -rno PATH "$DISK" | tail -n +2); do umount "$p" 2>/dev/null || true; done
-        umount "$DISK" 2>/dev/null || true
+        # Le disque sert à tous les labs de stockage : un processus laissé par un
+        # autre lab peut tenir un de ses montages. On arrête ce processus, puis on démonte.
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
+        done
+        # Lignes de /etc/fstab qui désignent un système de fichiers de ce disque : elles
+        # ne désigneraient plus rien après effacement. On les retire tant que leur
+        # source se résout encore.
+        sur_disque=$(lsblk -lnpo NAME "$DISK" | xargs -n1 realpath)
+        for cible in $(awk '$1 !~ /^#/ && NF >= 2 {print $1 "|" $2}' /etc/fstab); do
+          src=${cible%%|*}
+          pt=${cible#*|}
+          dev=$(findfs "$src" 2>/dev/null || true)
+          [ -n "$dev" ] || continue
+          if echo "$sur_disque" | grep -qx "$(realpath "$dev")"; then
+            awk -v p="$pt" '$1 ~ /^#/ || $2 != p' /etc/fstab > /etc/fstab.tmp
+            cat /etc/fstab.tmp > /etc/fstab
+            rm -f /etc/fstab.tmp
+          fi
+        done
+        systemctl daemon-reload
+        # Groupes LVM dont un volume physique est sur ce disque, et seulement eux.
+        for vg in $(pvs --noheadings -o pv_name,vg_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 && $2 != "" {print $2}' | sort -u); do
+          vgremove -ff -y "$vg"
+        done
+        for pv in $(pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
+          pvremove -ff -y "$pv"
+        done
         for p in $(lsblk -rno PATH "$DISK" | tail -n +2); do wipefs -a "$p" || true; done
         wipefs -a "$DISK"
         parted -s "$DISK" mklabel gpt mkpart essai xfs 1MiB 1GiB mkpart donnees ext4 1GiB 100%

@@ -1,2 +1,2 @@
 title: "Étendre un volume logique et vérifier que le montage survit au reboot"
-description: "Étends un volume logique LVM, agrandis le filesystem XFS, et rends le montage persistant via /etc/fstab par UUID."
+description: "Vous étendez en ligne un volume logique LVM et son système de fichiers XFS, puis vous rendez le montage persistant dans /etc/fstab par UUID et le prouvez par un remontage."

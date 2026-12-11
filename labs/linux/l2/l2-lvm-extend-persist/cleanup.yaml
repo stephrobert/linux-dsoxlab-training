@@ -1,31 +1,63 @@
 ---
-# Remet à zéro pour que le lab soit rejouable : démonte /data, supprime le LV,
-# le VG, le PV, l'entrée fstab et les marqueurs.
+# Remise à zéro : démonte /data et /mnt/essai, retire leurs lignes de /etc/fstab,
+# retire vgdata et vgessai, efface le disque de réserve, puis vérifie qu'il ne
+# porte plus aucun volume physique. Joué par dsoxlab clean.
 - name: Cleanup lvm-extend-persist lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    # Le module shell rend le code de la DERNIERE commande, que `set +e` ne
-    # neutralise pas : un rmdir sur un /data absent suffisait a faire echouer
-    # tout le cleanup, donc tout `dsoxlab reset`. D ou le `exit 0` final.
-    # Ce commentaire reste HORS du bloc shell : une apostrophe a l interieur
-    # casse le parsing des arguments par Ansible (unbalanced quotes).
-    - name: Tear down the LVM stack (best-effort)
+    - name: Unmount /data and /mnt/essai
       ansible.builtin.shell: |
-        set +e
-        umount /data 2>/dev/null
-        lvremove -y vgdata/lvdata 2>/dev/null
-        vgremove -y vgdata 2>/dev/null
-        if [ -f /root/lvm-disk.env ]; then . /root/lvm-disk.env; pvremove -y "$DISK" 2>/dev/null; fi
-        rm -f /root/lvm-disk.env /root/.lvm-lab-ready
-        rmdir /data 2>/dev/null
-        exit 0
+        for m in /data /mnt/essai; do
+          mountpoint -q "$m" || continue
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
+        done
+        for m in /data /mnt/essai; do
+          if mountpoint -q "$m"; then echo "$m est encore monté" >&2; exit 1; fi
+        done
       changed_when: false
 
-    - name: Remove the /data fstab entry
+    - name: Remove the /data and /mnt/essai lines from /etc/fstab
       ansible.builtin.lineinfile:
         path: /etc/fstab
-        regexp: '\s/data\s+xfs'
+        regexp: '\s{{ item }}\s'
         state: absent
-      failed_when: false
+      loop:
+        - /data
+        - /mnt/essai
+
+    - name: Reload systemd after the fstab change
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Remove the volume groups of the lab and wipe the disk
+      ansible.builtin.shell: |
+        set -e
+        for vg in vgdata vgessai; do
+          if vgs "$vg" >/dev/null 2>&1; then vgremove -ff -y "$vg"; fi
+        done
+        [ -f /root/lvm-disk.env ] || exit 0
+        . /root/lvm-disk.env
+        for pv in $(pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
+          pvremove -ff -y "$pv"
+        done
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
+        done
+        wipefs -a "$DISK"
+        if pvs --noheadings -o pv_name 2>/dev/null | grep -q "$DISK"; then
+          echo "le disque $DISK porte encore un volume physique" >&2; exit 1
+        fi
+      changed_when: false
+
+    - name: Remove the mount points and the markers
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /data
+        - /mnt/essai
+        - /root/.lvm-lab-ready
+        - /root/lvm-disk.env

@@ -10,7 +10,7 @@ them `archives` then `depot`, and mounts them on `/mnt/essai`. The challenge
 will ask you for another label, somewhere else, on the partition the lab has
 prepared.
 
-Related page: [XFS](https://www.stephane-robert.info/en/docs/linux/storage/xfs/).
+Related page: [Administer an XFS file system](https://www.stephane-robert.info/en/docs/linux/storage/xfs/).
 
 ## 🔧 Before you start
 

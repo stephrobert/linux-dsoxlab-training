@@ -1,6 +1,6 @@
 id: l2-storage-performance
 title: "Tune a mount for performance with noatime (persistently)"
-description: "A read-heavy filesystem wastes I/O writing access times. Add the noatime mount option, make it active and persistent in /etc/fstab."
+description: "A read-heavy filesystem wastes writes on access times. Measure them, then apply the noatime mount option live and persistently in /etc/fstab."
 section: l2
 lab_type: lab
 level: l2
@@ -12,7 +12,7 @@ skills:
   - performance
   - fstab
 difficulty: intermediate
-estimated_time: 20m
+estimated_time: 40m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -28,7 +28,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/performances-disques/
 validation:
   functional: true

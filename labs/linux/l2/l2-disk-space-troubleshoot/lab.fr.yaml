@@ -1,3 +1,3 @@
 id: l2-disk-space-troubleshoot
 title: "Diagnostiquer un système de fichiers plein et récupérer de l'espace"
-description: "Un filesystem est plein. Trouve le coupable avec df/du, supprime le superflu sans effacer les données légitimes, et fais redescendre l'occupation."
+description: "Un système de fichiers est plein. Vous trouvez ce qui occupe la place avec df, du et lsof, y compris un fichier supprimé qu'un service tient encore, et vous faites redescendre l'occupation sans perdre de données ni arrêter le service."
