@@ -128,13 +128,13 @@ sections:
       - linux/l1/l1-linux-filesystem
       - linux/l1/l1-navigate-filesystem
       - linux/l1/l1-paths-absolute-relative
+      - linux/l1/l1-links-hard-sym
       - linux/l1/l1-redirections-pipes
       - linux/l1/l1-grep-regex
       - linux/l1/l1-text-processing
       - linux/l1/l1-find-files
       - linux/l1/l1-tar-archives
       - linux/l1/l1-permissions-ugo
-      - linux/l1/l1-links-hard-sym
       - linux/l1/l1-bash-script
       - linux/l1/l1-git-basics
       - linux/l1/l1-env-profiles
