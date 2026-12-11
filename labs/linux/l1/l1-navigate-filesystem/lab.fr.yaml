@@ -1,2 +1,2 @@
-title: "Naviguer dans le système de fichiers"
-description: "Utilisez cd, ls, mkdir, cp, mv, rm pour construire une arborescence cible de zéro."
+title: "Construire une arborescence de fichiers"
+description: "Construisez une arborescence cible avec mkdir et touch, rangez un fichier fourni avec mv et copiez-en un autre avec cp."

@@ -1,27 +1,29 @@
-# Building a directory tree by hand
+# Build a directory tree
 
 ## The situation
 
-A project that starts is first of all a directory structure: sources on one side,
-tests, documentation, configuration. Nobody builds it by clicking. You lay it
-down at the keyboard, in a handful of commands, then check that it matches
-exactly what was asked for.
+You are given the skeleton of a new project to prepare: folders, empty files,
+and two files already written that must go to the right place.
 
-This lab gives you the target tree and lets you build it in your work directory,
-with the shell alone. Validation checks every path: a file with the right name in
-the wrong place does not count, and neither does an extra file.
+Validation compares the tree you build with the target, file by file.
 
-Method in the companion guide:
+Companion lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/manage-files/
 
-## Build a directory tree
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in this folder. On the command line,
+start the lab, it puts you there:
 
-Build the following structure inside `challenge/work/` using only shell commands
-(`mkdir`, `touch`, `cp`, `mv`):
-
+```bash
+dsoxlab run l1-navigate-filesystem
 ```
+
+This folder holds two provided files, `brouillon.txt` and `modele.conf`. Build
+this tree in the work folder:
+
+```text
 projet/
 ├── src/
 │   ├── app.py
@@ -34,15 +36,22 @@ projet/
     └── settings.conf
 ```
 
-### Constraints
+- `app.py`, `utils.py` and `test_app.py` are empty files.
+- `README.txt` is the file `brouillon.txt`, moved and renamed.
+- `settings.conf` is a copy of `modele.conf`, which also stays in place.
 
-- Work only inside `challenge/work/`.
-- All five files must exist at their exact paths.
-- All four directories must exist.
-- Do not add extra files — only the required ones.
+## Constraints
 
-### Validation
+- Nothing else in `projet/`: no extra file, no extra folder.
+- Everything is done with shell commands.
+
+If you make a mistake, `dsoxlab reset l1-navigate-filesystem` gives you the
+starting folder back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-navigate-filesystem
 ```
+
+Stuck? `dsoxlab hint l1-navigate-filesystem` gives a hint, which costs points.

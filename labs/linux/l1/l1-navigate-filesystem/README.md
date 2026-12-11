@@ -1,349 +1,256 @@
-# Lab — navigating the filesystem
+# Build a directory tree
 
-## Reminder
+Preparing a project means creating folders and files, and putting the existing
+ones in place. This course has you build a small tree, run into the classic
+failures of `mkdir` and `touch`, then move, copy and remove files.
 
-[**Navigate and manage files under Linux**](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/manage-files/)
+Companion page: [Navigating and managing files](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/manage-files/).
 
-Three commands form the tripod of navigation: `pwd` says where you are, `cd`
-moves you, `ls` shows what is around. The guide draws a rule from it: after
-every operation, check the result. This lab therefore trains the eye as much as
-the movement: reading `ls -l` column by column, telling the content of a
-directory from the directory itself, and knowing what to ask `file` and `stat`
-when `ls` is no longer enough.
+## 🔧 Before you start
 
-Writing paths (`.`, `..`, `~`, absolute against relative) is covered in the
-neighbouring lab `l1-paths-absolute-relative`: it is not repeated here.
-
-## The course
-
-The examples below work in `/tmp/course-l1-navigate`, a small tree that you
-build yourself and that you will throw away at the end. The challenge itself
-will be about other directories and other files: the point is to learn to look,
-not to copy a line.
-
-Every output reproduced here was obtained on Ubuntu 24.04 with
-`GNU bash 5.2.21(1)`, `ls (GNU coreutils) 9.4` and `file-5.45`, without a single
-`sudo`: everything happens in `/tmp`, where your account can write. The machine
-is in a French locale, hence the dates of the form `juil. 22 17:48`; in English
-you will read `Jul 22 17:48`.
-
-### The demonstration setup
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
 ```bash
-mkdir -p /tmp/course-l1-navigate/library/{catalogue,loans,archives/2018}
-cd /tmp/course-l1-navigate/library
-printf 'title;author;year\nThe Horla;Maupassant;1887\n' > catalogue/inventory.csv
-printf 'short notes\n'                        > catalogue/memo.md
-head -c 120     /dev/urandom                  > catalogue/thumbnail.png
-head -c 74000   /dev/urandom                  > catalogue/poster.jpg
-head -c 2500000 /dev/urandom                  > loans/register.dat
-printf 'Reading room information sheet.\n'    > notice.md
-printf 'archive 2018\n'                       > archives/2018/summary.txt
-printf 'cache\n'                              > .opening-hours
-ln -s catalogue/inventory.csv latest-inventory
+dsoxlab run l1-navigate-filesystem
 ```
 
-To see the whole thing at once, the reflex is `tree`. It still has to be
-installed, which is not guaranteed: on the machine that produced this course, it
-was not. `command -v tree` printed no line there and returned the code 1, the
-proof that the command does not exist. `find` replaces it without installing
-anything, and it shows on top of that the hidden files, which `ls` without
-options passes over in silence.
+Print the path of the work folder with `pwd` and keep it in sight: you will
+come back to it for the challenge.
+
+## 📚 1. Create the practice folder and go into it
+
+`mkdir` and `touch` work in the folder you are in. Knowing where you are
+avoids building in the wrong place.
 
 ```bash
-cd /tmp/course-l1-navigate
-find library | sort
+mkdir /tmp/cours-arbo
+cd /tmp/cours-arbo
 ```
+
+Before running `pwd`, predict what it will print.
+
+**Answer:**
 
 ```text
-library
-library/archives
-library/archives/2018
-library/archives/2018/summary.txt
-[...]
-library/notice.md
-library/.opening-hours
+/tmp/cours-arbo
 ```
 
-`find library -type d` keeps only the directories, `-type f` only the files. The
-guide also mentions `ls -R`, which lists recursively.
-
-### `pwd` and `cd`: locating yourself, moving around
-
-`pwd` (print working directory) prints the current directory, `cd` (change
-directory) changes it. The guide gives the rule: after every `cd`, a `pwd`
-confirms the position.
+## 📚 2. Create a folder in a missing parent
 
 ```bash
-cd /tmp/course-l1-navigate/library/archives/2018 ; pwd
-cd                                               ; pwd
+mkdir site/pages
 ```
 
 ```text
-/tmp/course-l1-navigate/library/archives/2018
-/home/student
+mkdir: cannot create directory ‘site/pages’: No such file or directory
 ```
 
-`cd` with no argument brings you back to your home directory. On the machine
-that produced this output, the user is called `student`; on yours, `pwd` will print
-your own. One mistake comes back often, giving a file to `cd`: the answer is
-then `bash: cd: notice.md: Not a directory`, and the return code is 1.
+Question: why does `mkdir` refuse?
 
-### Reading `ls -l` column by column
+**Answer:**
 
-Without options, `ls` gives only names. In a terminal it spreads them over
-several columns; as soon as its output goes into a pipe or a file, it switches
-to one name per line. That is its default behaviour, not a setting.
+The parent folder `site` does not exist yet. `mkdir` only creates one folder
+at a time, in a parent that exists.
 
-`-l` (long format) is the option that does all the work:
+Your turn: find in `mkdir --help` the option that creates the missing parents,
+then run the command again with it.
+
+**Answer:**
+
+```text
+  -p, --parents     no error if existing, make parent directories as needed,
+```
+
+`mkdir -p site/pages` creates `site`, then `site/pages`.
+
+## 📚 3. Create several folders in one command
+
+`mkdir` accepts several paths on the same line.
+
+Your turn: create `site/images` and `site/styles` in a single command, then
+list `site`.
+
+**Answer:**
+
+`mkdir site/images site/styles`, then `ls site`:
+
+```text
+images  pages  styles
+```
+
+## 📚 4. Create empty files
+
+`touch` creates an empty file at the given path:
 
 ```bash
-cd /tmp/course-l1-navigate/library
-ls -l
+touch site/index.html
+ls -l site/index.html
 ```
 
 ```text
-total 16
-drwxrwxr-x 3 student student 4096 juil. 22 17:48 archives
-drwxrwxr-x 2 student student 4096 juil. 22 17:48 catalogue
-lrwxrwxrwx 1 student student   23 juil. 22 17:48 latest-inventory -> catalogue/inventory.csv
-drwxrwxr-x 2 student student 4096 juil. 22 17:48 loans
--rw-rw-r-- 1 student student   32 juil. 22 17:48 notice.md
+-rw-rw-r-- 1 student student 0 Dec 11 13:00 site/index.html
 ```
 
-Here is the last line, broken down column by column:
+The size is `0`: the file is empty.
+
+Your turn: create `site/pages/contact.html` and `site/styles/main.css` in a
+single command.
+
+Question: what does `touch site/menu/haut.html` do, while `site/menu` does not
+exist? Predict, then run it.
+
+**Answer:**
 
 ```text
--rw-rw-r--  1  student  student  32  juil. 22 17:48  notice.md
-│           │  │        │        │   │               │
-│           │  │        │        │   │               └─ name
-│           │  │        │        │   └─ date of last modification (mtime)
-│           │  │        │        └─ size in bytes
-│           │  │        └─ owning group
-│           │  └─ owning user
-│           └─ number of links
-└─ type and permissions
+touch: cannot touch 'site/menu/haut.html': No such file or directory
 ```
 
-The very first character gives the **type**, and it is not part of the
-permissions: `-` for an ordinary file, `d` for a directory, `l` for a symbolic
-link. All three cases appear above, and the link additionally shows its target
-after an arrow.
+`touch` does not create folders, and it has no `-p` option. Create `site/menu`
+first, then run `touch` again.
 
-Three values are read wrong. The **size** of a directory (4096 here) is that of
-the directory entry, not that of what it contains. The size of the link is 23:
-it is the length of the path it holds, `catalogue/inventory.csv`, exactly 23
-characters. And **`total 16`** is a total of disk blocks, not a number of files.
+## 📚 5. Check a tree
 
-### The `ls` options that change the view
-
-`-a` (all) adds the entries starting with a dot: `.` (the directory itself),
-`..` (its parent) and the configuration files.
-
-```text
-drwxrwxr-x 5 student student 4096 juil. 22 17:48 .              # ls -la
-drwxrwxr-x 3 student student 4096 juil. 22 17:48 ..
-[...]
--rw-rw-r-- 1 student student    6 juil. 22 17:48 .opening-hours
-```
-
-`-h` (human readable) turns bytes into readable units. The same line, without
-then with `-h`, shows that nothing else changes:
-
-```text
--rw-rw-r-- 1 student student 2500000 juil. 22 17:48 register.dat     # ls -l  loans
--rw-rw-r-- 1 student student    2,4M juil. 22 17:48 register.dat     # ls -lh loans
-```
-
-`-h` on its own is useless: it only applies to the sizes printed by `-l`. `-S`,
-for its part, sorts by decreasing size, and `-r` reverses any sort (`ls -lhSr`
-would give exactly the reverse order of the four lines below):
-
-```text
--rw-rw-r-- 1 student student 73K juil. 22 17:48 poster.jpg       # ls -lhS catalogue
--rw-rw-r-- 1 student student 120 juil. 22 17:48 thumbnail.png
--rw-rw-r-- 1 student student  44 juil. 22 17:48 inventory.csv
--rw-rw-r-- 1 student student  12 juil. 22 17:48 memo.md
-```
-
-`-t` sorts by modification date, the most recent first. Combined with `-r`, it
-gives `ls -ltr`, the most useful command of the lot: the file modified last
-lands right above your prompt. Change one, watch it move down:
+`mkdir` and `touch` say nothing when they succeed: checking is up to you.
+`ls -R` lists a folder and everything inside it:
 
 ```bash
-ls -ltr
-echo 'Exceptional closure on the 15th.' >> notice.md
-ls -ltr
+ls -R site
 ```
 
 ```text
-[...]
--rw-rw-r-- 1 student student   32 juil. 22 17:48 notice.md   <- before: 3rd line out of 5
-[...]
--rw-rw-r-- 1 student student   65 juil. 22 17:49 notice.md   <- after: last line
+site:
+images  index.html  menu  pages  styles
+
+site/images:
+
+site/menu:
+haut.html
+
+site/pages:
+contact.html
+
+site/styles:
+main.css
 ```
 
-### `ls -l` against `ls -ld`: the content or the directory itself
+Question: how many files do you see, and in which folders?
 
-This is the trap that confuses everybody. Give a directory to `ls -l`: it lists
-what is **inside**. Add `-d` (directory): it describes the directory
-**itself**.
+**Answer:**
+
+Four: `index.html` in `site`, `haut.html` in `site/menu`, `contact.html` in
+`site/pages`, `main.css` in `site/styles`. Each block starts with a folder
+name followed by `:`. The `tree` command draws a tree, but it is not installed
+everywhere.
+
+## 📚 6. Put away a file created in the wrong place
 
 ```bash
-ls -l  archives
-ls -ld archives
+cd site/pages
+touch logo.png
 ```
 
-```text
-total 4
-drwxrwxr-x 2 student student 4096 juil. 22 17:48 2018       <- the CONTENT of archives
-drwxrwxr-x 3 student student 4096 juil. 22 17:48 archives   <- archives ITSELF
-```
+Question: where is `logo.png`?
 
-So `ls -ld` is what you must use as soon as you want to check the permissions or
-the owner of a directory: without `-d`, you read those of its content and draw
-the opposite conclusion. The difference goes further than a display: listing the
-content requires the read permission on the directory, describing it requires
-nothing of it. On a directory set to `chmod 000`, the two commands therefore
-diverge:
+**Answer:**
 
-```text
-ls: cannot open directory 'reserve': Permission denied   # ls -l,  rc=2
-d--------- 2 student student 4096 juil. 22 17:51 reserve         # ls -ld, rc=0
-```
+In `site/pages`, the folder you were in: `pwd` confirms it. A file is created
+in the current folder.
 
-**The link counter of a directory is not a number of files.** It is 2 plus the
-number of subdirectories: 1 for its name in the parent, 1 for its own `.`, and 1
-per `..` of each subdirectory. Watch it climb:
+`mv` moves a file without recreating it:
 
 ```bash
-mkdir -p /tmp/course-l1-navigate/counter && cd /tmp/course-l1-navigate/counter
-ls -ld .
-mkdir room1 ; ls -ld .
-mkdir room2 ; ls -ld .
-touch file1 file2 ; ls -ld .
+cd /tmp/cours-arbo
+mv site/pages/logo.png site/images/
 ```
+
+Your turn: rename `site/pages/contact.html` to `site/pages/nous-contacter.html`.
+`mv` also renames.
+
+**Answer:**
+
+`mv site/pages/contact.html site/pages/nous-contacter.html`.
+
+## 📚 7. Copy a file without losing the original
+
+Your turn: make a copy of `site/index.html` named `site/pages/accueil.html`.
+
+Question: how many `index.html` files will remain?
+
+**Answer:**
+
+`cp site/index.html site/pages/accueil.html`. The original `site/index.html`
+stays in place: `cp` copies, `mv` moves.
 
 ```text
-drwxrwxr-x 2 student student 4096 juil. 22 17:51 .   <- empty
-drwxrwxr-x 3 student student 4096 juil. 22 17:51 .   <- 1 subdirectory
-drwxrwxr-x 4 student student 4096 juil. 22 17:51 .   <- 2 subdirectories
-drwxrwxr-x 4 student student 4096 juil. 22 17:51 .   <- + 2 files: unchanged
+site:
+images  index.html  menu  pages  styles
+
+site/images:
+logo.png
+
+site/menu:
+haut.html
+
+site/pages:
+accueil.html  nous-contacter.html
+
+site/styles:
+main.css
 ```
 
-It starts at 2, climbs with the subdirectories and does not move when you add
-ordinary files: a directory whose `ls -ld` prints 5 therefore contains 3
-subdirectories, whatever the number of files it carries.
+## 📚 8. Remove what is extra
 
-### `file` and `stat`: what a file really is
-
-`ls` only shows one view. `file` inspects the **content** and does not trust the
-name: copy a text file under an image extension, `ls` will believe you, `file`
-will not.
+The target of this site has no `menu` folder. It is extra.
 
 ```bash
-cd /tmp/course-l1-navigate/library/catalogue
-cp ../notice.md photo.png
-file photo.png poster.jpg /bin/ls ../latest-inventory
+rm site/menu
 ```
 
 ```text
-photo.png:           ASCII text
-poster.jpg:          data
-/bin/ls:             ELF 64-bit LSB pie executable, x86-64, [...] stripped
-../latest-inventory: symbolic link to catalogue/inventory.csv
+rm: cannot remove 'site/menu': Is a directory
 ```
 
-The file named `.png` is text; the one named `.jpg`, filled with random bytes,
-matches no known signature and `file` answers `data`.
+Question: how do you remove it?
 
-`stat` gives the complete **metadata**, the one that `ls -l` only summarises:
-type, permissions in octal **and** in symbolic form, owner with its numeric UID,
-inode, link counter and four dates.
+**Answer:**
+
+Remove the file first, then the empty folder:
 
 ```bash
-cd /tmp/course-l1-navigate/library
-stat catalogue
+rm site/menu/haut.html
+rmdir site/menu
 ```
 
-```text
-  File: catalogue
-  Size: 4096      	Blocks: 8          IO Block: 4096   directory
-Device: 252,0	Inode: 8558931     Links: 2
-Access: (0775/drwxrwxr-x)  Uid: ( 1000/ student)   Gid: ( 1000/ student)
-Access: 2026-07-22 17:48:20.420444140 +0200
-Modify: 2026-07-22 17:51:06.808771424 +0200
-Change: 2026-07-22 17:51:06.808771424 +0200
- Birth: 2026-07-22 17:48:20.389441849 +0200
-```
+`rmdir` only removes an empty folder. `rm -r site/menu` would have removed
+everything at once, without asking.
 
-`-c` extracts only what you ask for, which makes `stat` usable in a script:
-`stat -c '%n: %F, %s bytes, %A (%a), %U:%G, %h link(s)' catalogue` answers
-`catalogue: directory, 4096 bytes, drwxrwxr-x (775), student:student, 2 link(s)`.
-
-**The three timestamps do not measure the same thing**, and the only way to be
-convinced of it is to move them one by one:
+## 🧹 Cleanup
 
 ```bash
-F='mtime %y\nctime %z\natime %x\n'
-printf 'Monthly bulletin.\n' > bulletin.txt ; stat --printf="$F" bulletin.txt
-echo 'Open on Thursdays.' >> bulletin.txt   ; stat --printf="$F" bulletin.txt
-chmod 640 bulletin.txt                      ; stat --printf="$F" bulletin.txt
-cat bulletin.txt > /dev/null                ; stat --printf="$F" bulletin.txt
+cd
+rm -r /tmp/cours-arbo
 ```
 
-A `sleep 2` was slipped between each step so that the seconds can be read:
+## 🎯 The challenge
 
-```text
-mtime 2026-07-22 18:00:02.953754056 +0200   <- initial state
-ctime 2026-07-22 18:00:02.953754056 +0200
-atime 2026-07-22 18:00:02.953754056 +0200
-mtime 2026-07-22 18:00:04.955903833 +0200   <- the CONTENT changed
-ctime 2026-07-22 18:00:04.955903833 +0200
-atime 2026-07-22 18:00:02.953754056 +0200
-mtime 2026-07-22 18:00:04.955903833 +0200   <- the PERMISSIONS changed
-ctime 2026-07-22 18:00:06.958053611 +0200
-atime 2026-07-22 18:00:02.953754056 +0200
-mtime 2026-07-22 18:00:04.955903833 +0200   <- the file was READ
-ctime 2026-07-22 18:00:06.958053611 +0200
-atime 2026-07-22 18:00:08.963203616 +0200
+Go back to the lab's work folder: `cd`, a space, then the path you noted at the
+start with `pwd`. List its content:
+
+```bash
+ls
 ```
 
-| Timestamp | What makes it move | Observed above |
+You see the two provided files, `brouillon.txt` and `modele.conf`. Now follow
+the challenge statement (`dsoxlab challenge`). When you are done, click
+**4 Check** in the learning workspace, or run
+`dsoxlab check l1-navigate-filesystem`.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
 |---|---|---|
-| `mtime` (Modify) | the **content** changes | moves on the added line, not on the `chmod` |
-| `ctime` (Change) | the content **or** the metadata changes | moves on the addition **and** on the `chmod` |
-| `atime` (Access) | the file is **read** | moves only on the `cat` |
-
-It is `mtime` that `ls -l` prints, and therefore `mtime` that `ls -lt` sorts on.
-Checked on the test machine: after a `chmod 775 catalogue`, `ls -ltr` leaves
-`catalogue` in place with its 17:48 date, whereas `ls -ltr --time=ctime` moves it
-to last with 17:50.
-
-> **`atime` is not reliable for dating a read.** The root of the test machine is
-> mounted with `relatime` (`findmnt -no OPTIONS /` answers `rw,relatime`), a mode
-> where the kernel only writes `atime` if it is older than `mtime` or more than
-> 24 hours old; with `noatime`, it never moves. The fourth date, `Birth`, is that
-> of the creation of the inode: it only exists on the filesystems that store it.
-
-### Troubleshooting
-
-| Symptom | Likely cause | Check |
-|---|---|---|
-| `ls: cannot access 'x': No such file or directory` | typo or wrong directory | `pwd`, then complete with **Tab** |
-| `bash: cd: x: Not a directory` | you gave a file to `cd` | `file x` or `ls -ld x` |
-| `bash: cd: x: Permission denied` | traversal permission missing on the directory | `ls -ld x` |
-| `ls: cannot open directory 'x': Permission denied` | read permission missing, while `ls -ld x` works | `ls -ld x` |
-| `ls -l dir` does not print what you expected | it lists the content, not the directory | add `-d` |
-| `tree: command not found` | `tree` is not installed | `find . -type d` |
-| a file "missing" from `ls` | its name starts with a dot | `ls -a` |
-| `ls -lt` ignores a recent `chmod` | `-t` sorts on `mtime`, not on `ctime` | `stat <file>` |
-| the extension lies about the content | the name commits to nothing | `file <file>` |
-| `ls` prints a single column | the output goes into a pipe or a file | normal behaviour |
-
-To erase everything and start over, a single absolute path is enough:
-
-```bash
-cd ~
-rm -rf /tmp/course-l1-navigate
-```
+| `mkdir: cannot create directory … No such file or directory` | the parent does not exist | `mkdir -p` |
+| `touch: cannot touch … No such file or directory` | the folder does not exist | create the folder first |
+| a file is not where it should be | it was created in the current folder | `pwd`, then `mv` to the right folder |
+| `rm: cannot remove … Is a directory` | `rm` alone does not remove a folder | `rmdir` for an empty folder, `rm -r` otherwise |

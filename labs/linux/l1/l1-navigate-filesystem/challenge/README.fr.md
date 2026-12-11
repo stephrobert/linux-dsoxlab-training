@@ -1,28 +1,29 @@
-# Construire une arborescence à la main
+# Construire une arborescence de fichiers
 
 ## La situation
 
-Un projet qui démarre, c'est d'abord une structure de répertoires : les sources
-d'un côté, les tests, la documentation, la configuration. Personne ne la fabrique
-en cliquant. On la pose au clavier, en quelques commandes, et on vérifie ensuite
-qu'elle est exactement conforme à ce qui était demandé.
+On vous confie le squelette d'un nouveau projet à préparer : des dossiers, des
+fichiers vides, et deux fichiers déjà écrits à ranger au bon endroit.
 
-Ce lab te donne l'arborescence cible et te laisse la construire dans ton
-répertoire de travail, avec le shell seul. La validation vérifie chaque chemin :
-un fichier au bon nom mais au mauvais endroit ne compte pas, et un fichier en
-trop non plus.
+La validation compare l'arborescence obtenue à la cible, au fichier près.
 
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/navigation-fichiers/
 
-## Construire une arborescence
+## Mission
 
-### Mission
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
-Construis l'arborescence suivante dans `challenge/work/` en n'utilisant que des
-commandes shell (`mkdir`, `touch`, `cp`, `mv`) :
-
+```bash
+dsoxlab run l1-navigate-filesystem
 ```
+
+Ce dossier contient deux fichiers fournis, `brouillon.txt` et `modele.conf`.
+Construisez cette arborescence dans le dossier de travail :
+
+```text
 projet/
 ├── src/
 │   ├── app.py
@@ -35,15 +36,23 @@ projet/
     └── settings.conf
 ```
 
-### Contraintes
+- `app.py`, `utils.py` et `test_app.py` sont des fichiers vides.
+- `README.txt` est le fichier `brouillon.txt`, déplacé et renommé.
+- `settings.conf` est une copie de `modele.conf`, qui reste aussi à sa place.
 
-- Travaille uniquement dans `challenge/work/`.
-- Les cinq fichiers doivent exister à leur chemin exact.
-- Les quatre répertoires doivent exister.
-- N'ajoute pas de fichiers supplémentaires : seulement ceux demandés.
+## Contraintes
 
-### Validation
+- Rien d'autre dans `projet/` : ni fichier, ni dossier en plus.
+- Tout se fait avec des commandes du shell.
+
+Si vous vous trompez, `dsoxlab reset l1-navigate-filesystem` vous rend le
+dossier de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-navigate-filesystem
 ```
+
+Bloqué ? `dsoxlab hint l1-navigate-filesystem` donne un indice, qui coûte des
+points.
