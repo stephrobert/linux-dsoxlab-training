@@ -74,7 +74,7 @@ def _archive(nom: str, signature: bytes, compresseur: str) -> None:
             )
 
 
-def test_fichiers_de_depart_intacts() -> None:
+def _source_intacte() -> None:
     """Les trois fichiers de départ sont toujours là, inchangés."""
     for source in SOURCES:
         chemin = WORK / source
@@ -88,11 +88,13 @@ def test_fichiers_de_depart_intacts() -> None:
 
 def test_archive_gzip() -> None:
     """docs.tar.gz : vraie archive gzip des trois fichiers."""
+    _source_intacte()
     _archive("docs.tar.gz", GZIP, "gzip")
 
 
 def test_liste_correspond_a_l_archive() -> None:
     """liste.txt : le listing de docs.tar.gz, forme courte ou détaillée."""
+    _source_intacte()
     chemin = WORK / "liste.txt"
     assert chemin.is_file(), message(
         en="liste.txt is missing from the lab's work folder.",
@@ -119,6 +121,7 @@ def test_liste_correspond_a_l_archive() -> None:
 
 def test_extraction_selective() -> None:
     """extrait/rapport.txt seul, identique au rapport.txt de départ."""
+    _source_intacte()
     extrait = WORK / "extrait"
     assert extrait.is_dir(), message(
         en="The extrait folder is missing from the lab's work folder.",
@@ -139,4 +142,5 @@ def test_extraction_selective() -> None:
 
 def test_archive_xz() -> None:
     """docs.tar.xz : vraie archive xz des trois fichiers."""
+    _source_intacte()
     _archive("docs.tar.xz", XZ, "xz")

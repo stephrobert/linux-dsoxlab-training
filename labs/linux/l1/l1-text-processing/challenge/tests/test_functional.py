@@ -37,7 +37,7 @@ def _lire(nom: str) -> list[str]:
     return [ligne for ligne in chemin.read_text(encoding="utf-8").splitlines() if ligne.strip()]
 
 
-def test_ventes_csv_est_intact() -> None:
+def _source_intacte() -> None:
     """ventes.csv doit être resté tel que dsoxlab run l'a posé."""
     assert (WORK / "ventes.csv").is_file(), message(
         en="ventes.csv is gone. `dsoxlab reset l1-text-processing` gives it back.",
@@ -56,6 +56,7 @@ def test_ventes_csv_est_intact() -> None:
 
 def test_regions_distinctes() -> None:
     """regions.txt = chaque région une seule fois, triée."""
+    _source_intacte()
     obtenu = [ligne.strip() for ligne in _lire("regions.txt")]
     attendu = sorted({c[1] for c in _colonnes()})
     en: list[str] = []
@@ -82,6 +83,7 @@ def test_regions_distinctes() -> None:
 
 def test_nb_par_region() -> None:
     """nb-par-region.txt = une ligne « <nombre> <region> » par région."""
+    _source_intacte()
     obtenu: dict[str, int] = {}
     for ligne in _lire("nb-par-region.txt"):
         morceaux = ligne.split()
@@ -114,6 +116,7 @@ def test_nb_par_region() -> None:
 
 def test_total_montant() -> None:
     """total.txt = la somme de la colonne montant, seule dans le fichier."""
+    _source_intacte()
     lignes = _lire("total.txt")
     attendu = sum(int(c[3]) for c in _colonnes())
     assert len(lignes) == 1 and lignes[0].strip().isdigit(), message(
@@ -130,6 +133,7 @@ def test_total_montant() -> None:
 
 def test_en_csv() -> None:
     """en-csv.txt = ventes.csv ligne à ligne, chaque « ; » remplacé par « , »."""
+    _source_intacte()
     obtenu = _lire("en-csv.txt")
     attendu = [ligne.replace(";", ",") for ligne in _depart()]
     if any(";" in ligne for ligne in obtenu):

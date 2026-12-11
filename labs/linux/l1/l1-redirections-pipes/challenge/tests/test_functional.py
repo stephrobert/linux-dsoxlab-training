@@ -33,7 +33,7 @@ def _lire(nom: str) -> str:
     return chemin.read_text(encoding="utf-8")
 
 
-def test_journal_est_intact() -> None:
+def _source_intacte() -> None:
     """journal.log doit être resté tel que dsoxlab run l'a posé."""
     assert (WORK / "journal.log").is_file(), message(
         en="journal.log is gone. `dsoxlab reset l1-redirections-pipes` gives it back.",
@@ -52,6 +52,7 @@ def test_journal_est_intact() -> None:
 
 def test_nb_erreurs_par_un_tube() -> None:
     """nb-erreurs.txt contient le nombre de lignes ERROR de journal.log."""
+    _source_intacte()
     m = re.search(r"\d+", _lire("nb-erreurs.txt"))
     attendu = sum(1 for ligne in _depart() if "ERROR" in ligne)
     assert m and int(m.group()) == attendu, message(
@@ -66,6 +67,7 @@ def test_nb_erreurs_par_un_tube() -> None:
 
 def test_erreurs_contient_les_lignes_error() -> None:
     """erreurs.txt contient toutes les lignes ERROR, et elles seules, dans l'ordre."""
+    _source_intacte()
     lignes = [ligne for ligne in _lire("erreurs.txt").splitlines() if ligne]
     assert lignes == [ligne for ligne in _depart() if "ERROR" in ligne], message(
         en="erreurs.txt does not hold exactly the ERROR lines of journal.log, in "
@@ -77,6 +79,7 @@ def test_erreurs_contient_les_lignes_error() -> None:
 
 def test_stderr_contient_le_message_d_erreur() -> None:
     """stderr.txt contient le message d'erreur d'une commande qui lit inexistant.txt."""
+    _source_intacte()
     contenu = _lire("stderr.txt").strip()
     assert contenu and "inexistant" in contenu, message(
         en="stderr.txt does not hold the error message of a command that reads "
@@ -90,6 +93,7 @@ def test_stderr_contient_le_message_d_erreur() -> None:
 
 def test_tout_fusionne_sortie_et_erreur() -> None:
     """tout.txt contient la sortie (journal.log) ET l'erreur (inexistant.txt) d'une même commande."""
+    _source_intacte()
     contenu = _lire("tout.txt")
     assert "journal.log" in contenu and "inexistant" in contenu, message(
         en="tout.txt must hold both the output (journal.log) and the error "

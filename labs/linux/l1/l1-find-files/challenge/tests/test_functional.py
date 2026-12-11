@@ -69,7 +69,7 @@ def _comparer(nom: str, attendu: set[str], consigne_en: str, consigne_fr: str) -
     )
 
 
-def test_projet_est_intact() -> None:
+def _source_intacte() -> None:
     """projet/ doit garder les fichiers, tailles et modes posés par dsoxlab run."""
     assert (WORK / "projet").is_dir(), message(
         en="projet/ is gone. `dsoxlab reset l1-find-files` gives it back.",
@@ -95,6 +95,7 @@ def test_projet_est_intact() -> None:
 
 def test_logs() -> None:
     """logs.txt = les chemins des fichiers *.log sous projet/."""
+    _source_intacte()
     attendu = {_chemin(m.name) for m in _fichiers() if m.name.endswith(".log")}
     _comparer("logs.txt", attendu, "the .log files of projet/, at every depth",
               "les fichiers .log de projet/, à toutes les profondeurs")
@@ -102,6 +103,7 @@ def test_logs() -> None:
 
 def test_dossiers() -> None:
     """dossiers.txt = tous les dossiers de projet/, projet compris."""
+    _source_intacte()
     attendu = {_chemin(m.name) for m in _archive() if m.isdir()}
     _comparer("dossiers.txt", attendu, "every folder of projet/, projet included, and no file",
               "tous les dossiers de projet/, projet compris, et aucun fichier")
@@ -109,6 +111,7 @@ def test_dossiers() -> None:
 
 def test_gros() -> None:
     """gros.txt = les fichiers réguliers de plus de 1000 octets."""
+    _source_intacte()
     attendu = {_chemin(m.name) for m in _fichiers() if m.size > 1000}
     _comparer("gros.txt", attendu, "the regular files of projet/ larger than 1000 bytes",
               "les fichiers réguliers de projet/ de plus de 1000 octets")
@@ -116,6 +119,7 @@ def test_gros() -> None:
 
 def test_prives() -> None:
     """prives.txt = les fichiers réguliers en mode exactement 600."""
+    _source_intacte()
     attendu = {_chemin(m.name) for m in _fichiers() if m.mode & 0o777 == 0o600}
     _comparer("prives.txt", attendu, "the regular files of projet/ whose mode is exactly 600",
               "les fichiers réguliers de projet/ dont le mode vaut exactement 600")
