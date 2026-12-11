@@ -1,339 +1,279 @@
-# Lab — Read and decode a command
+# Read and decode a command
 
-## Reminder
+A command does not receive a sentence: it receives a list of words. The first
+one is the command, those starting with `-` are options, the others are
+arguments. This course has you read that split, then write commands that copy,
+cut and redirect.
 
-[**Anatomy of a Linux command**](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/command-anatomy/)
+Companion page: [Anatomy of a Linux command](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/command-anatomy/).
 
-Every Linux command follows the same pattern: `command [options] [arguments]`.
-The **command** is the program to run, the **options** modify its behaviour, the
-**arguments** say what it acts on. The guide draws a promise from it:
-understanding this structure means being able to read **every** command you will
-come across, without learning them by heart. This lab adds what the structure
-alone does not say: that the shell transforms your line **before** the command
-sees it, and that a synopsis line reads like a notation, not like a sentence.
+## 🔧 Before you start
 
-Querying the documentation (`--help`, `man`, `apropos`, `type`) is covered in
-the neighbouring lab `l1-get-help`: none of that is repeated here.
-
-## The course
-
-The examples below work in `/tmp/cours-l1-anatomie`, a small setup that you
-build yourself and will throw away at the end. The challenge is about other
-files and other commands: the point is to learn to break a line down, not to
-copy the solution.
-
-All the output reproduced here was recorded on **Ubuntu 24.04.2 LTS** with
-`GNU bash, version 5.2.21(1)-release` and `coreutils 9.4`, **without a single
-`sudo`**: everything happens in `/tmp`, where your account can write. The
-machine is in a French locale, hence the dates of the form `juil. 22 18:43`.
-The behaviour described is that of **bash**: other shells (zsh in particular)
-handle some of the cases below differently, which is pointed out when it
-matters. Set the scene:
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
 ```bash
-mkdir -p /tmp/cours-l1-anatomie/bilans
-cd /tmp/cours-l1-anatomie
-printf 'lundi\nmardi\nmercredi\njeudi\nvendredi\nsamedi\ndimanche\n' > journal-01.log
-printf 'janvier\nfevrier\nmars\n' > journal-02.log
-printf 'note interne\n' > rapport.md
-touch bilans/.cache-vide
+dsoxlab run l1-read-a-command
 ```
 
-### The three parts, and the order that matters
+Print the path of the work folder with `pwd` and keep it in sight: you will
+come back to it for the challenge.
 
-`ls -l journal-01.log` answers
-`-rw-rw-r-- 1 student student 52 juil. 22 18:43 journal-01.log`, and this line
-breaks down into three blocks:
+The course works in a practice folder, `/tmp/cours-commande`. `mkdir` creates a
+folder, `cd` goes into it:
+
+```bash
+mkdir /tmp/cours-commande
+cd /tmp/cours-commande
+```
+
+## 📚 1. Split a line into command, options and arguments
+
+Before running anything, look at this line:
 
 ```text
-  ls          -l          journal-01.log
-  ──          ──          ──────────────
-  │           │                 │
-  │           │                 └─ argument: what you act on
-  │           └─ option: how you do it (detailed format)
-  └─ command: the program that runs
+head -n 3 /etc/os-release
 ```
 
-These three blocks are separated by **spaces**, and it is the shell that splits
-the line on them. A command therefore does not receive a sentence: it receives
-a **list of words**. Everything that follows comes from there.
+Spot the command, the option, the option's value and the argument.
 
-The order of the options among themselves does not matter at all, and the shell
-does not reorder them: it is the command that processes them all before acting.
-The three following lines give the same output:
+**Answer:**
 
-```bash
-ls -l -a bilans
-ls -a -l bilans
-ls -al bilans
-```
+`head` is the command: it prints the start of a file. `-n` is the option: it
+sets the number of lines. `3` is the value of that option. `/etc/os-release` is
+the argument: the file to read.
+
+Run it:
 
 ```text
-total 8
-drwxrwxr-x 2 student student 4096 juil. 22 18:43 .
-[...]
--rw-rw-r-- 1 student student    0 juil. 22 18:43 .cache-vide
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
 ```
 
-The order of the **arguments**, on the other hand, almost always matters,
-because each position has a role. `grep` expects the pattern first, the files
-afterwards: swap them, and `grep journal-01.log mardi` answers
-`grep: mardi: No such file or directory`. The searched pattern has become
-`journal-01.log` and `mardi` was taken for a file name. The command guessed
-nothing: it read the words in order.
+Three lines, as asked.
 
-One last point, specific to the GNU tools: `ls bilans -la` works, options after
-the argument, whereas the POSIX standard would want `-la` to be taken for a
-file name. This can be checked by switching `ls` back to POSIX mode:
-`POSIXLY_CORRECT=1 ls bilans -la` answers
-`ls: cannot access '-la': No such file or directory`. So keep the canonical
-order from the guide: options first, arguments afterwards.
+## 📚 2. Copy a file
 
-### Short, long, grouped and value-taking options
-
-A short option is a dash and **one letter** (`-l`), a long option two dashes
-and **one word** (`--all`). Short ones group behind a single dash: `-la` is
-exactly `-l -a`, as the previous section showed. Long ones never group.
-
-Some options expect a **value**. There are four forms, and they are equivalent:
+`cp` copies a file. It takes two arguments: the source first, the destination
+second.
 
 ```bash
-head -n 2 journal-01.log      # short, separated value
-head -n2 journal-01.log       # short, attached value
-head --lines=2 journal-01.log # long, with the equals sign
-head --lines 2 journal-01.log # long, separated value
+cp /etc/os-release identite.txt
 ```
+
+Check with `ls`, then print the copy with `cat`.
+
+Question: what does `cp identite.txt` answer, with a single argument? Predict,
+then run it.
+
+**Answer:**
 
 ```text
-lundi
-mardi
+cp: missing destination file operand after 'identite.txt'
+Try 'cp --help' for more information.
 ```
 
-A value-taking option **consumes the next word**, whatever it is. Forget the
-value and the file name replaces it: `head -n journal-01.log` answers
-`head: invalid number of lines: ‘journal-01.log’`.
+The destination is missing, a required argument. `cp` says so and does nothing.
 
-Same rule in a group: the value-taking option must be the **last** of the
-bundle, otherwise everything that follows it is swallowed as a value. So
-`head -vn2 journal-01.log` does display the first two lines, preceded by
-`==> journal-01.log <==`; the same letters in the other order,
-`head -n2v journal-01.log`, answer `head: invalid number of lines: ‘2v’`.
+## 📚 3. The order of the arguments matters
 
-> **No option is universal.** The guide insists on this point, and the help
-> screens confirm it: `-r` is `--recursive` for `grep`, but `--reverse` for
-> `sort`. Likewise `--lines=2`, which `head` understands, makes `ls` answer
-> `ls: unrecognized option '--lines=2'`. Each command defines its own.
-
-### `--`: the end of the options
-
-The shell splits the line into words, and the command then decides which words
-are options: those starting with a dash. A file whose name starts with a dash
-therefore becomes unreadable. Make one:
+You wanted a backup of `identite.txt` named `sauvegarde.txt`, and you typed the
+following line. Run it:
 
 ```bash
-printf 'contenu piege\n' > ./-journal.log
-head -n1 -journal.log
+cp sauvegarde.txt identite.txt
+```
+
+Question: what does `cp` say, and why?
+
+**Answer:**
+
+```text
+cp: cannot stat 'sauvegarde.txt': No such file or directory
+```
+
+`cp` reads its arguments in order: it looks for a source named
+`sauvegarde.txt`, which does not exist. Had it existed, `cp` would have
+overwritten `identite.txt` without asking.
+
+Your turn: fix the command with the Up arrow, without typing it all again, to
+create `sauvegarde.txt`.
+
+## 📚 4. Give an option its value
+
+An option that takes a value takes the word that follows it, whatever it is.
+
+```bash
+head -n 2 identite.txt
 ```
 
 ```text
-head: invalid option -- 'j'
-Try 'head --help' for more information.
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
 ```
 
-`head` did not look for a file: it read `-journal.log` as the option group
-`-j -o -u -r ...` and stopped on the first unknown one. Two solutions, both
-valid:
+Your turn: print the first four lines with the long form of the option,
+`--lines=`.
+
+**Answer:**
+
+`head --lines=4 identite.txt` prints four lines. The long form joins the value
+to the option with a `=`.
+
+Now run this line, where the value was forgotten:
 
 ```bash
-head -n1 -- -journal.log   # -- : everything that follows is an argument
-head -n1 ./-journal.log    # the name no longer starts with a dash
+head -n identite.txt
 ```
 
 ```text
-contenu piege
-contenu piege
+head: invalid number of lines: ‘identite.txt’
 ```
 
-The most dangerous case is that of a file named `-f`, because `rm` knows that
-option. The guide announces an error; the machine does worse:
+`-n` took the next word as its value, even though it was the file name.
 
-```bash
-mkdir piege && cd piege
-touch ./-f
-rm -f
-echo "code retour = $?"
-ls
-```
+Question: which of these two lines works, `head -vn2 identite.txt` or
+`head -n2v identite.txt`? `-v` prints the file name first.
+
+**Answer:**
+
+The first one. In a group of short options, an option that takes a value ends
+the group: `-vn2` reads as `-v -n 2`. In `-n2v`, the value of `-n` becomes
+`2v`:
 
 ```text
-code retour = 0
--f
+head: invalid number of lines: ‘2v’
 ```
 
-No message, a return code of `0`, and the file **still there**: `rm -f` was
-understood as "remove, without asking anything, no file at all". A command that
-fails silently costs more than a command that refuses. `rm -- -f` removes it
-for good (`ls -A` returns nothing any more); then come back to the setup with
-`cd ..`. With a letter unknown to `rm`, the message is in fact very well made:
-`rm -x` answers `rm: invalid option -- 'x'`, then
-`Try 'rm ./-x' to remove the file '-x'.`
+## 📚 5. Find an option in a `--help`
 
-### What the shell does before the command starts
-
-This is the point the `command [options] [arguments]` structure hides: the line
-you type is **not** the one the command receives. The shell transforms it
-first. `echo` lets you observe everything without breaking anything, since it
-merely displays the words it is given.
+Nobody remembers every option. Each command describes them when you pass it
+`--help`.
 
 ```bash
-echo *.log
-echo "*.log"
-echo '*.log'
+cp --help
 ```
+
+The output is 93 lines long: scroll with the mouse wheel. The first line is the
+synopsis, the summary of the command's form:
 
 ```text
-journal-01.log journal-02.log -journal.log
-*.log
-*.log
+Usage: cp [OPTION]... [-T] SOURCE DEST
 ```
-
-The `*` wildcard is expanded by the **shell**, not by the command: `echo` never
-saw a star, it received three words. Between quotes, single or double, the star
-is no longer a wildcard and the word goes through as is.
-
-A direct consequence, and it is today's trap: the expansion can produce an
-argument that starts with a dash. `ls *.log`, a correct command nonetheless,
-answers `ls: invalid option -- 'j'`: it is `-journal.log`, picked up by the
-star, that was read as options. `ls -l -- *.log` does list the three files. To
-see what the command really receives, `set -x` displays the line **after**
-transformation, preceded by a `+`:
-
-```bash
-set -x
-head -n1 *.log
-set +x
-```
-
-```text
-+ head -n1 journal-01.log journal-02.log -journal.log
-head: invalid option -- 'j'
-```
-
-When the pattern matches **no** file, bash does not expand it and passes the
-literal pattern, which produces a confusing message: `head -n1 *.csv` answers
-`head: cannot open '*.csv' for reading: No such file or directory`. The file
-`*.csv` does not exist, indeed: nobody ever asked `head` to understand the
-star. (Under zsh, the same line fails earlier, with
-`zsh:1: no matches found: *.csv`.)
-
-There remains the difference between the two kinds of quotes. **Double** ones
-let the shell replace variables, **single** ones block everything:
-
-```bash
-echo "$HOME"
-echo '$HOME'
-```
-
-```text
-/home/student
-$HOME
-```
-
-They have a second role: without them, multiple spaces disappear when the line
-is split into words. `echo bonjour     tout   le monde` displays
-`bonjour tout le monde`, the same line between double quotes keeps its spaces.
-Hence the classic, on a file whose name contains a space:
-
-```bash
-printf 'brouillon\n' > "mon rapport.md"
-head -n1 mon rapport.md
-```
-
-```text
-head: cannot open 'mon' for reading: No such file or directory
-==> rapport.md <==
-note interne
-```
-
-Two words, so two arguments, so two files requested: `head` displayed the
-second one topped with its name, as it does as soon as it receives several
-files. `head -n1 "mon rapport.md"` answers `brouillon`.
-
-### Reading a synopsis line
-
-The first line of a `--help` (and the `SYNOPSIS` section of a manual page) is
-not a sentence: it is a notation, the same everywhere.
 
 | Notation | Meaning |
 |---|---|
-| `word` in capitals | to be replaced by your value |
-| `[ ]` | optional |
-| `...` | repeatable |
-| `\|` | a choice, one **or** the other |
-| `or:` | another form of invocation, complete |
+| `[OPTION]` | optional |
+| `...` | may repeat |
+| `SOURCE DEST` | required, in this order |
 
-Take a real case, the first line of `grep --help`:
+Your turn: find the `cp` option that asks before overwriting a file. Then copy
+`identite.txt` to `sauvegarde.txt` with that option, and answer `n`.
+
+**Answer:**
 
 ```text
-Usage: grep [OPTION]... PATTERNS [FILE]...
+  -i, --interactive            prompt before overwrite (overrides a previous -n
 ```
 
-Word for word: `grep` accepts **zero, one or several** options (`[OPTION]` in
-brackets so optional, followed by `...` so repeatable); then **exactly one**
-`PATTERNS`, without brackets, so **mandatory**; then **as many** `FILE` **as you
-want, including none**. Both predictions check out:
+```text
+cp: overwrite 'sauvegarde.txt'?
+```
+
+With `n`, `cp` copies nothing.
+
+## 📚 6. Write the output to a file
+
+`>` sends what a command prints to a file, instead of the screen.
+
+Your turn: write the first two lines of `identite.txt` to `debut.txt`, then
+print `debut.txt`.
+
+**Answer:**
+
+`head -n 2 identite.txt > debut.txt`, then `cat debut.txt`:
+
+```text
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+```
+
+Now, a deliberate mistake, on the copy only:
 
 ```bash
-grep
-grep mardi journal-01.log journal-02.log
+head -n 2 identite.txt > identite.txt
+cat identite.txt
+```
+
+Question: where did the content go?
+
+**Answer:**
+
+`cat` prints nothing: `identite.txt` is empty. The shell empties the
+destination file **before** running `head`, which then reads an empty file.
+That is why the challenge asks you not to touch `source.txt`.
+
+Repair it with the move from exercise 2.
+
+## 📚 7. A file whose name starts with a dash
+
+`touch` creates an empty file. Create one whose name starts with a dash:
+
+```bash
+touch ./-liste.txt
+head -n 1 -liste.txt
 ```
 
 ```text
-Usage: grep [OPTION]... PATTERNS [FILE]...
-Try 'grep --help' for more information.
-journal-01.log:mardi
+head: invalid option -- 'l'
+Try 'head --help' for more information.
 ```
 
-Without a pattern, `grep` refuses and **returns its own synopsis line** to you:
-that message is not a blunt rejection, it is the answer to your question. With
-two files, it prefixes each result with the file name. Compare with `mkdir`,
-whose argument is mandatory **and** repeatable (`DIRECTORY...`, without
-brackets): `mkdir` alone answers `mkdir: missing operand`, while
-`mkdir -p bilans/2024 bilans/2025` creates both.
+Question: what does `head` understand?
 
-The vertical bar and the multiple forms can be read on the first two lines of
-`date --help`:
+**Answer:**
 
-```text
-Usage: date [OPTION]... [+FORMAT]
-  or:  date [-u|--utc|--universal] [MMDDhhmm[[CC]YY][.ss]]
+It takes `-liste.txt` as options, and `l` is not an option of `head`.
+
+Your turn: print this file without an error, in two ways.
+
+**Answer:**
+
+`head -n 1 -- -liste.txt`: `--` says the options are over.
+`head -n 1 ./-liste.txt`: with `./`, the name no longer starts with a dash.
+
+## 🧹 Cleanup
+
+Go back to your home directory, then delete the practice folder. `rm -r`
+deletes a folder and everything in it, without asking:
+
+```bash
+cd
+rm -r /tmp/cours-commande
 ```
 
-Two distinct usages: displaying the date, or setting it. In the second one,
-`-u|--utc|--universal` announces three spellings of one and the same option,
-and `[MMDDhhmm[[CC]YY][.ss]]` **nested** brackets: the century, the year and
-the seconds are each optional inside an argument that is itself optional. The
-vertical bar can be checked in one line: `date -u +%H:%M`, `date --utc +%H:%M`
-and `date --universal +%H:%M` all three answered `16:37`.
+## 🎯 The challenge
 
-### Troubleshooting
+Go back to the lab's work folder: `cd`, a space, then the path you noted at the
+start with `pwd`.
 
-One last reflex before the table: `echo $?` gives the return code of the last
-command. The guide gives the list of them; the four you will come across are
-`0` (success), `1` (error), `2` (misuse) and `127` (command not found).
+Print the challenge file without changing it:
 
-| Symptom | Likely cause | Check |
+```bash
+cat source.txt
+```
+
+It has five lines. Now follow the challenge statement (`dsoxlab challenge`).
+When you are done, click **4 Check** in the learning workspace, or run
+`dsoxlab check l1-read-a-command`.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
 |---|---|---|
-| `invalid option -- 'x'` on a correct command | an argument starts with a dash | run it again with `--` before the arguments |
-| `command not found`, code `127` | typo or missing package | check the spelling, then `type` |
-| `No such file or directory` on a name you can see | space in the name, or wrong path | put quotes around the argument |
-| `invalid number of lines: 'file'` | value-taking option without its value | put the value back right after the option |
-| a command acts on more files than expected | a wildcard was expanded by the shell | replay the line with `echo` in front |
-| `cannot open '*.ext'` | the wildcard found nothing, the pattern went through as is | check with `ls` that files exist |
-| the command does nothing and returns `0` | the argument was taken for an option | `set -x` to see the real line |
-
-To finish, wipe the setup:
-
-```bash
-cd ~ && rm -rf /tmp/cours-l1-anatomie
-```
+| `missing destination file operand` | `cp` is missing an argument | the source, then the destination |
+| `cannot stat` | the source does not exist | check the name with `ls`, complete it with Tab |
+| `invalid number of lines` | the value of `-n` is missing or misplaced | `-n` followed by the number, right after |
+| an empty file after `>` | the destination was also the file being read | write to another file |
+| `invalid option` on a file name | the name starts with a dash | `--` before the name, or `./` in front |

@@ -1,2 +1,2 @@
 title: "Lire et décoder une commande"
-description: "Décomposez 5 commandes Linux en parties commande/options/arguments et corrigez 3 commandes cassées."
+description: "Lisez une commande en commande, options et arguments, puis écrivez trois commandes qui copient un fichier, gardent ses premières lignes et le numérotent."
