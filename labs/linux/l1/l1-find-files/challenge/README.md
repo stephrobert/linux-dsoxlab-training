@@ -1,39 +1,49 @@
-# Find what you need in a project tree
+# Locate files with find by name, size and permissions
 
 ## The situation
 
-You received `projet.tar.gz`, a small project directory. Without opening files
-one by one, use **`find`** to locate exactly what matters: the logs, the big
-files, and the ones with private permissions.
+`find` walks a whole tree, at every depth, and filters on more than the name:
+the type, the size, the permissions. This lab has you draw up four lists of
+paths in a small project, without opening the folders one by one.
 
-The point: `find` walks a whole tree, recursively, and can filter on more than
-the name. What remains is knowing which criterion to ask for on each question,
-and how to express it.
+Validation reads the content of the files you produce.
 
-Method in the companion guide:
+Related lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/find-files/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-Extract `projet.tar.gz` and locate files with `find`.
+```bash
+dsoxlab run l1-find-files
+```
 
-### Goal (files to produce in the work dir)
+This folder holds `projet/`, a tree of folders and files. From the work
+folder, produce four files. Each one holds one path per line, and every path
+starts with `projet/`. The order of the lines does not matter.
 
-1. `logs.txt` — every `*.log` path under `projet/`.
-2. `gros.txt` — regular files larger than 1000 bytes.
-3. `prives.txt` — regular files with permissions exactly `600`.
+1. `logs.txt`: the files whose name ends with `.log`, at every depth of
+   `projet/`.
+2. `dossiers.txt`: every folder of `projet/`, `projet` included, and no file.
+3. `gros.txt`: the regular files larger than 1000 bytes.
+4. `prives.txt`: the regular files whose mode is exactly `600`
+   (`-rw-------` in `ls -l`).
 
-### Constraints
+## Constraints
 
-- Extract with `tar xpzf projet.tar.gz` (the `p` keeps the permissions).
-- Use `find` (a subshell/editor won't help). `-type f` restricts to files.
-- Validation reads the file contents and recomputes each list from the real
-  `projet/` tree, so order doesn't matter but the set of paths must be exact.
+- Change nothing in `projet/`: no file moved, no permission changed.
+- The lists come from `find` and a redirection, not typed by hand.
 
-### Validation
+If you damage `projet/`, `dsoxlab reset l1-find-files` gives you the starting
+tree back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-find-files
 ```
+
+Stuck? `dsoxlab hint l1-find-files` gives a hint, which costs points.
