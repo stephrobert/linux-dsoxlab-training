@@ -1,39 +1,27 @@
-# Stop wasting I/O on access times
+# Stop wasting writes on access dates
 
 ## The situation
 
-`/srv/data` serves a read-heavy workload. By default Linux updates each file's
-**access time** (atime) on reads, which turns reads into writes and hurts
-performance. The standard fix is the **`noatime`** mount option. Your job is to
-apply it — now and permanently.
-
-The point: mount options tune a filesystem's behaviour; `noatime` skips atime
-updates. What remains is working out how to make it effective right away **and**
-persistent across a reboot: those are two distinct moves.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/storage/disk-performance/
+On `alma-rhcsa-1.lab`, `/srv/data` serves a workload that reads many small
+files. Each read can cost a write to record the access date. The team wants to
+remove these writes, right now and after every reboot.
 
 ## What is asked
 
-### Mission
+1. The current mount of `/srv/data` has the `noatime` option.
+2. The `/srv/data` line in `/etc/fstab` declares `noatime`.
+3. `/srv/data` stays mounted, on the same filesystem: do not reformat it.
+4. `sudo findmnt --verify` reports no error and no warning.
 
-`/srv/data` is mounted with the default options (atime enabled). Optimize it
-for a read-heavy workload with `noatime`, durably.
+## Constraints
 
-### Goal (expected state)
+- Do not reboot the machine.
+- The check reads the state of the machine: the mount options and the content
+  of `/etc/fstab`.
 
-1. `/srv/data` is **mounted**.
-2. The real mount includes the **`noatime`** option (`findmnt /srv/data`).
-3. `/etc/fstab` declares **`noatime`** for `/srv/data` (reboot persistence).
+## Check
 
-### Constraints
-
-- Edit the fstab options (4th field), then `mount -o remount /srv/data` to
-  apply without a reboot. Do not unmount / do not reformat.
-- Validation reads the **real state** (mount options + fstab content).
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-storage-performance

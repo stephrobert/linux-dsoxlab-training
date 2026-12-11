@@ -1,29 +1,58 @@
 ---
-# Reset idempotent : démonte /srv/data, retire l'entrée fstab, efface le FS.
-# Joué par dsoxlab clean.
+# Remise à zéro : démonte les deux systèmes de fichiers, retire leurs lignes de
+# /etc/fstab, efface le disque de réserve. Joué par dsoxlab clean.
 - name: Cleanup storage-performance lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Unmount /srv/data if mounted
-      ansible.builtin.command: umount /srv/data
+    - name: Unmount the two filesystems
+      ansible.builtin.shell: |
+        for m in /srv/data /mnt/essai; do
+          mountpoint -q "$m" || continue
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m" 2>/dev/null || true
+        done
+        for m in /srv/data /mnt/essai; do
+          if mountpoint -q "$m"; then echo "$m est encore monté" >&2; exit 1; fi
+        done
       changed_when: false
-      failed_when: false
 
-    - name: Remove any /srv/data line from /etc/fstab
+    - name: Remove the /srv/data and /mnt/essai lines from /etc/fstab
       ansible.builtin.lineinfile:
         path: /etc/fstab
-        regexp: '\s/srv/data\s'
+        regexp: '\s{{ item }}\s'
+        state: absent
+      loop:
+        - /srv/data
+        - /mnt/essai
+
+    - name: Remove the course backup of fstab
+      ansible.builtin.file:
+        path: /etc/fstab.bak
         state: absent
 
-    - name: Wipe the filesystem + remove mount point and marker
+    - name: Reload systemd after the fstab change
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Wipe the spare disk
       ansible.builtin.shell: |
         [ -f /root/perf-disk.env ] || exit 0
         . /root/perf-disk.env
-        part="${DISK}1"; [ -b "$part" ] || part="${DISK}p1"
-        wipefs -a "$part" 2>/dev/null || true
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
+        done
         wipefs -a "$DISK" 2>/dev/null || true
         partprobe "$DISK" 2>/dev/null || true
-        rm -rf /srv/data /root/.perf-lab-ready /root/perf-disk.env
       changed_when: false
+
+    - name: Remove the mount points and the markers
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /srv/data
+        - /mnt/essai
+        - /root/.perf-lab-ready
+        - /root/perf-disk.env

@@ -1,22 +1,34 @@
 ---
-# État initial : un XFS monté sur /srv/data via /etc/fstab PAR UUID, avec les
-# options par défaut (donc relatime — atime mis à jour). L'apprenant doit
-# ajouter noatime, l'activer (remount) et le rendre persistant. Disque détecté
-# dynamiquement. Joué par dsoxlab run (ansible-runner).
-- name: Setup storage-performance lab (fs mounted with default options)
+# État initial, sur le disque de réserve (effacé, il sert à tous les labs de stockage) :
+# - challenge : un XFS monté sur /srv/data par /etc/fstab (UUID), options par défaut ;
+# - cours : un second XFS monté sur /mnt/essai de la même façon, avec 3000 petits
+#   fichiers dans /mnt/essai/petits/.
+# Les deux lignes portent nofail : si un autre lab efface le disque, la machine
+# démarre quand même. L'UUID de départ du challenge est noté pour les tests.
+# Joué par dsoxlab run (ansible-runner).
+- name: Setup storage-performance lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Ensure parted + xfsprogs
+    - name: Ensure the tools of the lab
       ansible.builtin.package:
         name:
           - parted
           - xfsprogs
           - util-linux
+          - sysstat
         state: present
 
-    - name: Detect the additional block device (not the root disk)
+    - name: Check whether the lab is already in place
+      ansible.builtin.shell: |
+        [ -f /root/.perf-lab-ready ] && [ -f /root/perf-disk.env ] \
+          && mountpoint -q /srv/data && mountpoint -q /mnt/essai
+      register: deja_pret
+      changed_when: false
+      failed_when: false
+
+    - name: Build the two filesystems and their fstab lines
       ansible.builtin.shell: |
         set -e
         root_src=$(findmnt -no SOURCE /)
@@ -24,52 +36,50 @@
         extra=$(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}' \
                 | grep -v "^${root_disk}$" | head -1)
         [ -n "$extra" ] || { echo "no additional disk found" >&2; exit 1; }
-        echo "DISK=/dev/${extra}" > /root/perf-disk.env
-      args:
-        creates: /root/perf-disk.env
-
-    - name: Build XFS on /srv/data, mounted via fstab (UUID) with DEFAULT options
-      ansible.builtin.shell: |
-        set -e
-        . /root/perf-disk.env
-        umount /srv/data 2>/dev/null || true
-        wipefs -a "$DISK"
-        sgdisk --zap-all "$DISK" 2>/dev/null || true
-        parted -s "$DISK" mklabel gpt
-        parted -s "$DISK" mkpart primary 1MiB 1025MiB
-        partprobe "$DISK"
-        # Le noeud de la partition est cree par udev, de facon ASYNCHRONE : juste
-        # apres partprobe, /dev/vdb1 peut ne pas exister encore. Une version
-        # anterieure testait dans la milliseconde et retombait sur un repli
-        # ${DISK}p1, valable pour nvme0n1p1 ou mmcblk0p1 mais jamais
-        # pour un disque virtio : le nom faux partait ensuite dans un fichier,
-        # et la solution echouait sur « No such file or directory ». On attend
-        # donc un noeud qui EXISTE, au lieu de deviner son nom.
-        udevadm settle --timeout=30 2>/dev/null || true
-        part=""
-        for _ in $(seq 1 30); do
-          if [ -b "${DISK}1" ]; then part="${DISK}1"; break; fi
-          if [ -b "${DISK}p1" ]; then part="${DISK}p1"; break; fi
-          sleep 1
+        DISK="/dev/${extra}"
+        # Le disque sert à tous les labs de stockage : un processus laissé par un
+        # autre lab (un service qui écrit dans un montage) empêcherait le
+        # démontage. On arrête ce qui tient chaque montage du disque, puis on
+        # démonte, et on vérifie.
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
         done
-        if [ -z "$part" ]; then
-          echo "Aucune partition apparue sur $DISK apres partprobe." >&2
-          exit 1
+        if lsblk -lno MOUNTPOINTS "$DISK" | grep -q '^/'; then
+          echo "un montage du disque $DISK n'a pas pu être retiré" >&2; exit 1
         fi
-        mkfs.xfs -f "$part"
-        mkdir -p /srv/data
-        uuid=$(blkid -s UUID -o value "$part")
-        # Nettoie toute ancienne ligne puis pose une entrée aux options par défaut.
-        sed -i '\#[[:space:]]/srv/data[[:space:]]#d' /etc/fstab
-        echo "UUID=$uuid /srv/data xfs defaults 0 0" >> /etc/fstab
-        mountpoint -q /srv/data || mount /srv/data
+        sed -i -e '\#[[:space:]]/srv/data[[:space:]]#d' -e '\#[[:space:]]/mnt/essai[[:space:]]#d' /etc/fstab
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
+        done
+        wipefs -a "$DISK"
+        parted -s "$DISK" mklabel gpt
+        parted -s "$DISK" mkpart donnees 1MiB 1025MiB
+        parted -s "$DISK" mkpart essai 1025MiB 2049MiB
+        udevadm settle --timeout=30
+        for n in 1 2; do
+          for _ in $(seq 1 30); do [ -b "${DISK}${n}" ] && break; sleep 1; done
+          [ -b "${DISK}${n}" ] || { echo "partition ${DISK}${n} absente" >&2; exit 1; }
+        done
+        mkfs.xfs -q -f "${DISK}1"
+        mkfs.xfs -q -f "${DISK}2"
+        u1=$(blkid -s UUID -o value "${DISK}1")
+        u2=$(blkid -s UUID -o value "${DISK}2")
+        mkdir -p /srv/data /mnt/essai
+        echo "UUID=$u1 /srv/data xfs defaults,nofail 0 0" >> /etc/fstab
+        echo "UUID=$u2 /mnt/essai xfs defaults,nofail 0 0" >> /etc/fstab
+        systemctl daemon-reload
+        mount /srv/data
+        mount /mnt/essai
+        mkdir -p /mnt/essai/petits
+        for i in $(seq 1 3000); do echo "fiche $i" > "/mnt/essai/petits/f$i.txt"; done
+        chmod -R a+rX /mnt/essai/petits
+        sync
+        printf 'DISK=%s\nUUID_DEPART=%s\n' "$DISK" "$u1" > /root/perf-disk.env
         touch /root/.perf-lab-ready
-      args:
-        creates: /root/.perf-lab-ready
+      when: deja_pret.rc != 0
 
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          /srv/data est monté avec les options par défaut (atime activé). Charge
-          de lecture intensive : ajoute l'option noatime, applique-la sans reboot
-          (mount -o remount) et rends-la persistante dans /etc/fstab.
+          /srv/data est monté avec les options par défaut. /mnt/essai sert au cours.
