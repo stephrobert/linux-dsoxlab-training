@@ -220,7 +220,7 @@ to refresh it.
 | `l1-tar-archives` | Archive, compress and selectively extract with tar, gzip and xz | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/archive-compress/) |
 | `l1-permissions-ugo` | Set exact file permissions with chmod | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/users-permissions-processes/change-permissions/) |
 | `l1-bash-script` | Write a first Bash script: variables, a loop and a condition | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/shell-efficiency/first-script/) |
-| `l1-git-basics` | Initialize a Git repo: commit, history and a branch | l1 | LFCS | shell | [guide (FR)](https://www.stephane-robert.info/docs/developper/version/git/bases-git/) |
+| `l1-git-basics` | Initialize a Git repo: commit, history and a branch | l1 | LFCS | shell | [guide (FR)](https://www.stephane-robert.info/docs/developper/version/git/enregistrer-modifications/) |
 | `l1-env-profiles` | Environment variables: export, PATH and a sourced env file | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/shell-efficiency/environment-variables/) |
 | `l1-ssl-certificates` | Inspect a TLS certificate with openssl | l1 | LFCS | shell | [guide (FR)](https://www.stephane-robert.info/docs/reseaux/fondamentaux/tls-diagnostic/) |
 

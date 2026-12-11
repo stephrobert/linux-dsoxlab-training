@@ -224,7 +224,7 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 | `l1-tar-archives` | Archiver, compresser et extraire sélectivement avec tar, gzip et xz | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/archives-compression/) |
 | `l1-permissions-ugo` | Poser les permissions exactes avec chmod | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/utilisateurs-droits-processus/modifier-droits/) |
 | `l1-bash-script` | Écrire un premier script Bash : variables, boucle et condition | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/efficace-shell/premier-script/) |
-| `l1-git-basics` | Initialiser un dépôt Git : commit, historique et branche | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/docs/developper/version/git/bases-git/) |
+| `l1-git-basics` | Initialiser un dépôt Git : commit, historique et branche | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/docs/developper/version/git/enregistrer-modifications/) |
 | `l1-env-profiles` | Variables d'environnement : export, PATH et un fichier env sourcé | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/efficace-shell/variables-environnement/) |
 | `l1-ssl-certificates` | Inspecter un certificat TLS avec openssl | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/docs/reseaux/fondamentaux/tls-diagnostic/) |
 
