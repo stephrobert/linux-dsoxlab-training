@@ -90,6 +90,10 @@
         for pv in $(pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
           pvremove -ff -y "$pv"
         done
+        # Grappes RAID dont un membre est sur ce disque, et seulement elles.
+        for md in $(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2 ~ /^raid/ {print $1}' | sort -u); do
+          mdadm --stop "$md"
+        done
         for p in $(lsblk -rno PATH "$DISK" | tail -n +2); do wipefs -a "$p" || true; done
         wipefs -a "$DISK"
         parted -s "$DISK" mklabel gpt mkpart essai xfs 1MiB 1GiB mkpart donnees ext4 1GiB 100%

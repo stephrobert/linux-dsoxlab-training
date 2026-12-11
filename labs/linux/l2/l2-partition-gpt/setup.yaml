@@ -60,6 +60,10 @@
         for pv in $(pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
           pvremove -ff -y "$pv"
         done
+        # Grappes RAID dont un membre est sur ce disque, et seulement elles.
+        for md in $(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2 ~ /^raid/ {print $1}' | sort -u); do
+          mdadm --stop "$md"
+        done
         # Wipe the signatures INSIDE the partitions first: a filesystem header
         # sitting at an offset the disk-level wipefs never reads would survive
         # and resurface the moment a new partition covers it again.
