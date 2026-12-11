@@ -1,2 +1,2 @@
 title: "Construire un RAID 1 logiciel avec mdadm"
-description: "Assembler deux disques en un RAID 1 redondant avec mdadm, le formater, le monter et le rendre persistant."
+description: "Vous assemblez deux partitions en un RAID 1 redondant avec mdadm, le formatez, le montez, et le faites revenir au démarrage : ligne ARRAY et ligne fstab par UUID, prouvées en l'arrêtant puis en le réassemblant."

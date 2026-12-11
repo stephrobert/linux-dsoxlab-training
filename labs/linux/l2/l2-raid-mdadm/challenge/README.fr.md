@@ -1,44 +1,33 @@
-# Ajouter du stockage redondant avec le RAID logiciel
+# Un stockage qui survit à la panne d'un disque
 
 ## La situation
 
-Sur **alma-rhcsa-1.lab**, un service stocke des données qui doivent survivre à
-la panne d'un disque. Sans contrôleur RAID matériel, vous utilisez le **RAID
-logiciel** Linux avec `mdadm`.
+Sur `alma-rhcsa-1.lab`, un service range des données qui doivent survivre à
+la panne d'un disque. La machine n'a pas de contrôleur RAID : vous utilisez le
+RAID logiciel. Les deux partitions à employer sont nommées dans
+`/root/raid-disks.env`, et ce sont les seules que vous avez le droit de
+toucher. La grappe doit revenir d'elle-même au prochain démarrage.
 
-Deux disques de secours sont attachés à la machine ; leurs noms de périphériques
-sont notés dans `/root/raid-disks.env`, et ce sont les seuls que vous avez le
-droit de toucher. Il faut en tirer un miroir qui tienne le choc, et qui se
-retrouve intact après un redémarrage.
+## Ce qui est demandé
 
-Méthode dans le guide associé :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/raid-mdadm/
+1. `/dev/md0` est un RAID 1 sain, avec deux membres actifs.
+2. Ses deux membres sont les partitions nommées dans `/root/raid-disks.env`.
+3. `/dev/md0` est monté en XFS sur `/mnt/raid`.
+4. `/etc/mdadm.conf` déclare la grappe par son UUID.
+5. `/etc/fstab` monte `/mnt/raid` par l'UUID de son système de fichiers, et
+   une grappe absente au démarrage ne bloque pas la machine.
+6. Arrêtée puis réassemblée par `mdadm`, la grappe revient sous le même nom, et
+   `/mnt/raid` se remonte par sa ligne de `/etc/fstab`.
 
-## L2 : RAID 1 logiciel avec mdadm
+## Contraintes
 
-### Mission
+- Ne touchez à aucune autre partition.
+- Ne redémarrez pas la machine.
+- La validation lit l'état de la machine, pas les commandes tapées.
 
-Deux disques sont disponibles sur **alma-rhcsa-1.lab** (leurs noms de
-périphériques sont dans `/root/raid-disks.env`). Construis un **RAID 1
-redondant** qui survit à la perte d'un disque.
+## Validation
 
-1. Crée une grappe **RAID 1** `/dev/md0` à partir des deux disques.
-2. Formate-la (`mkfs.xfs`) et **monte**-la sur `/mnt/raid`.
-3. Rends-la **persistante** en la déclarant dans `/etc/mdadm.conf`.
-
-### Contraintes
-
-- La grappe doit être de niveau **raid1** avec **2 disques actifs**.
-- Elle doit être montée sur `/mnt/raid`.
-- `/etc/mdadm.conf` doit contenir sa ligne `ARRAY`.
-
-### Approche utile
-
-Les gestes se déduisent du guide compagnon, dont le lien figure dans le
-`## Rappel` du cours. Si tu bloques, `dsoxlab hint` les donne, au prix
-annoncé.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-raid-mdadm

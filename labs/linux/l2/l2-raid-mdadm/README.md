@@ -1,122 +1,123 @@
-# Lab — Build a software RAID 1 with mdadm
+# Build a software RAID 1 with mdadm
 
-## Reminder
+A RAID 1 writes each piece of data to two disks at once: if one fails, the
+other keeps everything. Without a hardware controller, Linux does it in
+software with `mdadm`. The resulting array, `/dev/mdN`, is formatted and
+mounted like a disk. For it to come back at boot, two lines matter: one in
+`/etc/mdadm.conf`, the other in `/etc/fstab`.
 
-[**Software RAID with mdadm**](https://www.stephane-robert.info/en/docs/linux/storage/raid-mdadm/)
+The course builds `/dev/md10` on four small test partitions, mounts it on
+`/srv/miroir-demo`, then simulates a failure. The challenge will ask you for
+another array, on two other partitions.
 
-RAID 1 mirrors data across several disks: the array survives the loss of one
-disk. A spare can rebuild automatically. The array must be declared in
-`mdadm.conf` (and the initramfs) to reassemble at boot.
+Related page: [Software RAID on Linux with mdadm](https://www.stephane-robert.info/en/docs/linux/storage/raid-mdadm/).
 
-## The course
+## 🔧 Before you start
 
-The examples below build a mirror named `/dev/md10` on the partitions of a
-demonstration disk, mounted on `/srv/miroir-demo`: the challenge will ask you for
-another array, on other devices and another mount point. The point is to learn
-the method, not to copy a line. Every output below was produced on an AlmaLinux
-10.2 VM (`mdadm` 4.4).
-
-### Where the machine stands
-
-Three questions before starting: is the tool there, does an array already exist,
-and which disks are free.
+If you follow this course in the learning workspace (TUI), the lab is already
+started. Otherwise, start it from your computer:
 
 ```bash
-rpm -q mdadm            # on AlmaLinux 10, the package is not installed by default
-cat /proc/mdstat        # the list of the kernel's arrays
-lsblk                   # which disks carry no mount point
+dsoxlab run l2-raid-mdadm
+```
+
+Either way, the terminal stays on your computer.
+
+## 📚 1. Where to type
+
+`mdadm --create` overwrites whatever it finds on the partitions you give it:
+identify everything before acting. First note the name of your computer:
+
+```bash
+hostname
+```
+
+Then enter the lab machine, and note its name:
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
 ```
 
 ```text
-package mdadm is not installed
-
-Personalities :
-unused devices: <none>
-
-vdb    252:16   0    2G  0 disk
+alma-rhcsa-1.lab
 ```
 
-An empty `Personalities :` and `unused devices: <none>` mean that no array is
-assembled, and that the kernel has not even loaded a RAID module yet. Install the
-tool with `sudo dnf install -y mdadm`: the package enables the `mdmonitor`
-monitoring service along the way.
-
-> **Never work blind on a disk.** Check with `lsblk` that the one you are aiming
-> at carries no mount point. Here, `/dev/vda` is the system disk (it carries `/`,
-> `/boot` and `/boot/efi`): do not touch it.
-
-### Preparing the devices
-
-A RAID array needs at least **two devices of the same size**, whole disks or
-partitions. The demonstration disk is cut into four 500 MiB partitions: two for
-the mirror, one spare, one to play the replacement disk.
+Everything that follows is typed on `alma-rhcsa-1`. Look at the disks, the
+existing arrays and the challenge file:
 
 ```bash
-sudo parted -s /dev/vdb mklabel gpt
-sudo parted -s /dev/vdb mkpart mir1 1MiB 500MiB
-sudo parted -s /dev/vdb set 1 raid on
-# … same for mir2 (501-1000), mir3 (1001-1500), mir4 (1501-2000)
-sudo partprobe /dev/vdb
+lsblk
+cat /proc/mdstat
+sudo cat /root/raid-disks.env
+```
+
+Questions: which partitions are kept for the challenge? Which ones are free
+for the course? Does an array already exist?
+
+**Answer:**
+
+```text
+vdb    252:16   0   10G  0 disk
+├─vdb1 252:17   0    1G  0 part
+├─vdb2 252:18   0    1G  0 part
+├─vdb3 252:19   0  512M  0 part
+├─vdb4 252:20   0  512M  0 part
+├─vdb5 252:21   0  512M  0 part
+└─vdb6 252:22   0  512M  0 part
 ```
 
 ```text
-Number  Start   End     Size   File system  Name  Flags
- 1      1049kB  524MB   523MB               mir1  raid
- 2      525MB   1049MB  523MB               mir2  raid
- 3      1050MB  1573MB  523MB               mir3  raid
- 4      1574MB  2097MB  523MB               mir4  raid
+DISK1=/dev/vdb1
+DISK2=/dev/vdb2
 ```
 
-The `raid` flag is a partition table label: it documents the use and prevents
-another tool from claiming the partition. It creates no array by itself.
+`vdb1` and `vdb2` belong to the challenge: leave them alone. The four 512 MiB
+partitions, `vdb3` to `vdb6`, belong to the course. `/proc/mdstat` shows
+`unused devices: <none>`: no array.
 
-### Creating the mirror and following the synchronisation
+## 📚 2. Create the mirror
 
-The spare is an inactive device that takes over **automatically** at the first
-failure: that is what turns redundancy into resilience without intervention.
+Create a RAID 1 with two members, `vdb3` and `vdb4`, and `vdb5` as a spare, a
+reserve disk that automatically replaces a failed member. The command fits on
+one line:
 
 ```bash
-sudo mdadm --create /dev/md10 --level=1 --raid-devices=2 /dev/vdb1 /dev/vdb2 \
-  --spare-devices=1 /dev/vdb3
+sudo mdadm --create /dev/md10 --level=1 --raid-devices=2 /dev/vdb3 /dev/vdb4 --spare-devices=1 /dev/vdb5
 ```
 
-On AlmaLinux 10, `mdadm` 4.4 asks **two questions** before creating:
+`mdadm` asks two questions. The first offers a bitmap, a small journal that
+speeds up the rebuild after a power cut: answer `y`. The second warns that the
+metadata is at the start of the partitions, which does not suit `/boot`:
+answer `y`.
 
 ```text
-To optimalize recovery speed, it is recommended to enable write-indent bitmap,
-do you want to enable it now? [y/N]?
-mdadm: Note: this array has metadata at the start and
-    may not be suitable as a boot device.  …
-Continue creating array [y/N]? mdadm: Defaulting to version 1.2 metadata
 mdadm: array /dev/md10 started.
 ```
 
-Answering `y` to both is fine. If you script it, `--bitmap=internal` removes the
-first question and `--run` the second:
+Predict: in `/proc/mdstat`, how many `U` between brackets, and which sign
+marks `vdb5`?
 
 ```bash
-sudo mdadm --create /dev/md10 --level=1 --raid-devices=2 /dev/vdb1 /dev/vdb2 \
-  --spare-devices=1 /dev/vdb3 --bitmap=internal --run
+cat /proc/mdstat
 ```
 
-The initial synchronisation is followed in `/proc/mdstat`:
+**Answer:**
 
 ```text
-md10 : active raid1 vdb3[2](S) vdb2[1] vdb1[0]
-      509952 blocks super 1.2 [2/2] [UU]
-      [===============>.....]  resync = 78.5% (401280/509952) finish=0.0min speed=200640K/sec
-      bitmap: 1/1 pages [4KB], 65536KB chunk
+md10 : active raid1 vdb5[2](S) vdb4[1] vdb3[0]
+      523264 blocks super 1.2 [2/2] [UU]
 ```
 
-Three things to read on those lines:
+`[2/2] [UU]`: two members expected, two running. `(S)` marks the spare. Right
+after creation, a `resync` line may show: it is the first copy of one member
+onto the other, not a failure.
 
-- **`(S)`** marks the spare: `vdb3` is there, but carries no data.
-- **`[2/2] [UU]`** gives the state of the active disks, `U` for up, `_` for
-  missing.
-- The `resync` line is not a failure: it is the first copy, and the array is
-  already usable during that time.
+Read the details:
 
-`mdadm --detail` gives the full view, the one that counts for a check:
+```bash
+sudo mdadm --detail /dev/md10
+```
 
 ```text
         Raid Level : raid1
@@ -124,212 +125,286 @@ Three things to read on those lines:
              State : clean
     Active Devices : 2
    Working Devices : 3
-    Failed Devices : 0
      Spare Devices : 1
-[...]
-       0     252       17        0      active sync   /dev/vdb1
-       1     252       18        1      active sync   /dev/vdb2
-       2     252       19        -      spare   /dev/vdb3
+              Name : alma-rhcsa-1.lab:10  (local to host alma-rhcsa-1.lab)
+              UUID : 461d28bf:8e299dba:a35273fb:16a605dc
 ```
 
-`Working Devices : 3` for `Raid Devices : 2`: the two active members plus the
-spare.
+Question: why is `Working Devices` 3 while `Raid Devices` is 2?
 
-### Formatting and mounting
+**Answer:**
 
-An `mdadm` array behaves like an ordinary disk: it is formatted and mounted the
-same way.
+`Raid Devices` counts the active members of the mirror, `Working Devices` also
+counts the spare. For a mirror without a spare, drop
+`--spare-devices=1 /dev/vdb5` from the command.
+
+## 📚 3. Format, mount, drop a witness file
+
+Your turn, with no command given: format `/dev/md10` as XFS, mount it on
+`/srv/miroir-demo`, then write a line in `/srv/miroir-demo/temoin.txt` with
+`sudo vi`. Check with `findmnt`.
+
+**Answer:**
 
 ```bash
 sudo mkfs.xfs /dev/md10
 sudo mkdir -p /srv/miroir-demo
 sudo mount /dev/md10 /srv/miroir-demo
-findmnt -n /srv/miroir-demo
+sudo vi /srv/miroir-demo/temoin.txt
+findmnt /srv/miroir-demo
 ```
 
 ```text
-/srv/miroir-demo /dev/md10 xfs rw,relatime,seclabel,attr2,inode64,…
+TARGET           SOURCE    FSTYPE OPTIONS
+/srv/miroir-demo /dev/md10 xfs    rw,relatime,seclabel,attr2,inode64,logbufs=8,logbsize=32k,noquota
 ```
 
-For a persistent mount, you go through the **UUID of the filesystem**, not
-through `/dev/md10`: the device name can change (the next section shows why), the
-UUID cannot.
+An array is formatted and mounted like a disk: these are the gestures of the
+`l2-filesystem-create-xfs` lab.
+
+## 📚 4. Declare the array
+
+`mdadm --detail --scan` describes each array in one line:
 
 ```bash
-sudo blkid /dev/md10
+sudo mdadm --detail --scan
 ```
 
 ```text
-/dev/md10: UUID="25cb208f-60cd-4d59-8ad0-6fa3e7756e11" BLOCK_SIZE="512" TYPE="xfs"
+ARRAY /dev/md10 metadata=1.2 spares=1 UUID=461d28bf:8e299dba:a35273fb:16a605dc
 ```
 
-```text title="/etc/fstab"
-UUID=25cb208f-60cd-4d59-8ad0-6fa3e7756e11 /srv/miroir-demo xfs defaults,nofail 0 0
+The line names the array by its UUID. It must go into `/etc/mdadm.conf`. Try
+with a redirection:
+
+```bash
+sudo mdadm --detail --scan >> /etc/mdadm.conf
 ```
 
-The **`nofail`** option prevents a degraded array from blocking the boot. Test
-the line without rebooting, with `sudo mount -a`: if the command goes through
-without an error, the syntax is right.
+```text
+-bash: /etc/mdadm.conf: Permission denied
+```
 
-### Making the array persistent: the trap that costs points
+Question: `sudo` is there, though. Who opens the file?
 
-An array created in memory is **not reassembled identically** after a reboot as
-long as it is not declared in the configuration and included in the
-**initramfs**. On RHEL and AlmaLinux, `/etc/mdadm.conf` does **not exist by
-default**: you have to create it.
+**Answer:**
+
+Your shell, without root rights: `sudo` only applies to `mdadm`, and the `>>`
+redirection is done before, by the shell. `tee`, run by `sudo`, writes the
+file itself, and `-a` appends to the end:
 
 ```bash
 sudo mdadm --detail --scan | sudo tee -a /etc/mdadm.conf
+cat /etc/mdadm.conf
+```
+
+The `ARRAY` line is now in the file.
+
+At boot, the kernel first loads the initramfs, a small image that prepares the
+disks before mounting `/`. It only needs to assemble an array if that array
+carries `/`. A data array like this one is assembled later, by the system
+itself. Predict anyway: does the image contain what it takes to assemble an
+array? The dracut module in charge is called `mdraid`.
+
+```bash
+sudo lsinitrd -m | grep mdraid
+```
+
+**Answer:**
+
+Nothing shows: the current image was built before the array. Rebuild it, then
+check again:
+
+```bash
 sudo dracut --force
+sudo lsinitrd -m | grep mdraid
 ```
 
 ```text
-ARRAY /dev/md10 metadata=1.2 spares=1 UUID=b80196f2:943633e5:33dc2b1f:19baf30b
+mdraid
 ```
 
-The line identifies the array by **UUID**, so independently of the order of the
-disks. On Debian and Ubuntu, the file is `/etc/mdadm/mdadm.conf` and the
-initramfs is regenerated with `sudo update-initramfs -u`.
+`dracut --force` rebuilds the image of the running kernel, and adds `mdraid`
+because an array now exists. Remember the gesture: it becomes essential the
+day an array carries `/`.
 
-Why the `dracut` matters: before, the initramfs contained **nothing** of
-`mdadm`; after, it carries the `mdraid` module and the binary.
+## 📚 5. Where the array's name comes from
 
-```bash
-sudo lsinitrd /boot/initramfs-$(uname -r).img | grep -c mdadm    # 0 before, non-zero after
-```
-
-The name the array takes back depends, for its part, on `/etc/mdadm.conf`. The
-following demonstration establishes it without rebooting, by stopping the array
-then forcing a new detection of the disks:
-
-```bash
-sudo umount /srv/miroir-demo && sudo mdadm --stop /dev/md10
-sudo mv /etc/mdadm.conf /root/mdadm.conf.save        # the conf is moved aside
-sudo udevadm trigger --subsystem-match=block --action=add && sudo udevadm settle
-cat /proc/mdstat
-```
-
-```text
-md127 : active (auto-read-only) raid1 vdb3[2] vdb4[3](S) vdb2[1]
-      509952 blocks super 1.2 [2/2] [UU]
-```
-
-The array came back, but under the name **`/dev/md127`**. Nothing is lost, except
-that every `/etc/fstab` line or every script that talked about `/dev/md10` now
-aims at a nonexistent device. Put the configuration back in place and redo the
-same test:
-
-```bash
-sudo mdadm --stop /dev/md127 && sudo cp /root/mdadm.conf.save /etc/mdadm.conf
-sudo udevadm trigger --subsystem-match=block --action=add && sudo udevadm settle
-cat /proc/mdstat
-```
-
-```text
-md10 : active raid1 vdb3[2] vdb4[3](S) vdb2[1]
-      509952 blocks super 1.2 [2/2] [UU]
-```
-
-> **What is not proven here: the behaviour at boot.** The machine was not
-> rebooted; what precedes is a hot reassembly. The rule from the guide stands
-> whole: `mdadm.conf` **plus** a regenerated initramfs, otherwise the array may
-> not come back up as expected.
-
-### Simulating a failure and rebuilding
-
-The gesture expected in an exam holds in three words: **mark**, **remove**,
-**add**. The failure is simulated with `--fail`.
-
-```bash
-sudo mdadm /dev/md10 --fail /dev/vdb1
-cat /proc/mdstat
-```
-
-```text
-md10 : active raid1 vdb3[2] vdb2[1] vdb1[0](F)
-      509952 blocks super 1.2 [2/1] [_U]
-      [>....................]  recovery =  0.8% (4096/509952) finish=2.0min speed=4096K/sec
-```
-
-`(F)` marks the failed disk, `[2/1] [_U]` says that only one active member out of
-two remains, and the `recovery` line shows the spare rebuilding. `mdadm --detail`
-says it in so many words:
-
-```text
-             State : clean, degraded, recovering
-    Active Devices : 1
-    Failed Devices : 1
-    Rebuild Status : 14% complete
-[...]
-       2     252       19        0      spare rebuilding   /dev/vdb3
-```
-
-Throughout the rebuild, the filesystem stays mounted and readable: that is the
-whole point of the mirror. Once it is over, the array goes back to `[UU]`, the
-spare having become an active member and `vdb1` staying listed as `faulty`.
-
-Then remove the failed disk, and add its replacement, which becomes the new
-spare:
-
-```bash
-sudo mdadm /dev/md10 --remove /dev/vdb1
-sudo mdadm /dev/md10 --add /dev/vdb4
-cat /proc/mdstat
-```
-
-```text
-mdadm: hot removed /dev/vdb1 from /dev/md10
-mdadm: added /dev/vdb4
-md10 : active raid1 vdb4[3](S) vdb3[2] vdb2[1]
-      509952 blocks super 1.2 [2/2] [UU]
-```
-
-> **On a small array, everything goes too fast to be observed.** Those 500 MiB
-> rebuild in a few seconds. Follow it with `watch -n1 cat /proc/mdstat`, or
-> deliberately throttle the throughput long enough to watch:
-> `echo 2000 | sudo tee /proc/sys/dev/raid/speed_limit_max` (default value
-> `200000`, to be set back afterwards).
-
-A RAID without monitoring is not resilient: a failure that goes unnoticed ends in
-total loss at the second disk. The `mdmonitor` service is `enabled` as soon as
-the package is installed; declare the notification address at the top of
-`mdadm.conf` with a `MAILADDR root@localhost` line. For a script, `mdadm --detail
---test /dev/md10` returns 0 when the array is healthy.
-
-### Dismantling cleanly, and troubleshooting
-
-An array abandoned without being dismantled leaves a **RAID superblock** on every
-member, which will make it reappear later. The complete cleanup, in order:
+Unmount, stop the array, then put the configuration aside:
 
 ```bash
 sudo umount /srv/miroir-demo
 sudo mdadm --stop /dev/md10
-sudo mdadm --zero-superblock /dev/vdb2 /dev/vdb3 /dev/vdb4
-sudo wipefs -a /dev/vdb1 /dev/vdb2 /dev/vdb3 /dev/vdb4
-cat /proc/mdstat        # must come back to "unused devices: <none>"
+sudo mv /etc/mdadm.conf /root/mdadm.conf.save
 ```
 
-Without the `--zero-superblock`, the trace stays visible and blocks reuse:
+Predict: without `mdadm.conf`, will `mdadm` find the array again, and under
+which name?
+
+```bash
+sudo mdadm --assemble --scan
+cat /proc/mdstat
+```
+
+**Answer:**
 
 ```text
-$ sudo mdadm --examine /dev/vdb1
-     Array UUID : b80196f2:943633e5:33dc2b1f:19baf30b
-     Raid Level : raid1
-
-$ sudo mdadm --create /dev/md20 --level=1 --raid-devices=2 /dev/vdb1 /dev/vdb2
-mdadm: /dev/vdb1 appears to be part of a raid array:
-       level=raid1 devices=2 ctime=Wed Jul 22 14:57:18 2026
+mdadm: /dev/md/10 has been started with 2 drives and 1 spare.
 ```
 
-Do not forget to remove the `ARRAY` line from `/etc/mdadm.conf` and to run `sudo
-dracut --force` again: a configuration that describes a vanished array is a trap
-for the next boot.
+`/proc/mdstat` shows `md10`. `mdadm` reads the superblocks, the few bytes each
+member carries to say which array it belongs to. Their name,
+`alma-rhcsa-1.lab:10`, is local to this machine: `mdadm` therefore keeps the
+number 10. On another machine, that name would no longer be local, and the
+number would no longer be guaranteed. The `ARRAY` line pins the name by the
+UUID, wherever the array is.
 
-| Symptom | Likely cause | Fix |
+Put the configuration back, assemble again, then mount again:
+
+```bash
+sudo mdadm --stop /dev/md10
+sudo mv /root/mdadm.conf.save /etc/mdadm.conf
+sudo mdadm --assemble --scan
+sudo mount /dev/md10 /srv/miroir-demo
+```
+
+## 📚 6. A failure, and the rebuild
+
+Slow the copy down to have time to see it. First note the current value:
+
+```bash
+sysctl dev.raid.speed_limit_max
+sudo sysctl -w dev.raid.speed_limit_max=2000
+```
+
+```text
+dev.raid.speed_limit_max = 200000
+```
+
+Simulate the failure of `vdb3`. Predict: what will `/proc/mdstat` show for
+`vdb3`, for `vdb5`, and between brackets?
+
+```bash
+sudo mdadm /dev/md10 --fail /dev/vdb3
+cat /proc/mdstat
+```
+
+**Answer:**
+
+```text
+md10 : active raid1 vdb3[0](F) vdb5[2] vdb4[1]
+      523264 blocks super 1.2 [2/1] [_U]
+      [>....................]  recovery =  1.1% (6144/523264) finish=2.7min speed=3072K/sec
+```
+
+`(F)`: `vdb3` has failed. `[_U]`: a single member running. The spare `vdb5`
+lost its `(S)`: it is being rebuilt, `recovery` line. Meanwhile, read your
+witness file:
+
+```bash
+cat /srv/miroir-demo/temoin.txt
+```
+
+It is still readable: that is the job of the mirror. But as long as `[_U]`
+shows, a second failure would lose everything. Put the original speed back:
+
+```bash
+sudo sysctl -w dev.raid.speed_limit_max=200000
+```
+
+A few seconds later, `/proc/mdstat` shows `[2/2] [UU]` again.
+
+## 📚 7. Remove, replace, and the superblock that stays
+
+Your turn: remove `vdb3` from the array, then add `vdb6` in its place, by
+completing both commands:
+
+```text
+sudo mdadm /dev/md10 --______ /dev/vdb3
+sudo mdadm /dev/md10 --___ /dev/vdb6
+```
+
+**Answer:**
+
+```bash
+sudo mdadm /dev/md10 --remove /dev/vdb3
+sudo mdadm /dev/md10 --add /dev/vdb6
+cat /proc/mdstat
+```
+
+```text
+md10 : active raid1 vdb6[3](S) vdb5[2] vdb4[1]
+      523264 blocks super 1.2 [2/2] [UU]
+```
+
+`vdb6` becomes the new spare. Predict: does `vdb3`, out of the array, still
+carry a superblock?
+
+```bash
+sudo mdadm --examine /dev/vdb3
+```
+
+**Answer:**
+
+```text
+          Magic : a92b4efc
+     Array UUID : 461d28bf:8e299dba:a35273fb:16a605dc
+     Raid Level : raid1
+```
+
+Yes. Creating another array with `vdb3` would make `mdadm` answer:
+`/dev/vdb3 appears to be part of a raid array`. `--zero-superblock` erases
+this superblock before reusing the partition.
+
+## 📚 8. Clean up and open the challenge
+
+Unmount, stop the array, erase the superblocks of the four partitions:
+
+```bash
+sudo umount /srv/miroir-demo
+sudo mdadm --stop /dev/md10
+sudo mdadm --zero-superblock /dev/vdb3
+sudo mdadm --zero-superblock /dev/vdb4
+sudo mdadm --zero-superblock /dev/vdb5
+sudo mdadm --zero-superblock /dev/vdb6
+```
+
+Remove the `ARRAY /dev/md10` line from `/etc/mdadm.conf` with `sudo vi`, then
+rebuild the boot image: a line that describes a vanished array is a trap for
+the next boot.
+
+```bash
+sudo vi /etc/mdadm.conf
+sudo dracut --force
+cat /proc/mdstat
+sudo mdadm --examine /dev/vdb3
+sudo rmdir /srv/miroir-demo
+```
+
+`/proc/mdstat` no longer shows an array, and `mdadm --examine` answers
+`No md superblock detected on /dev/vdb3.` Go back to your computer, then reset
+the lab:
+
+```bash
+exit
+dsoxlab clean l2-raid-mdadm
+dsoxlab run l2-raid-mdadm
+```
+
+## 🎯 The challenge
+
+Enter `alma-rhcsa-1.lab` again with `dsoxlab ssh alma-rhcsa-1` and follow the
+challenge statement (`dsoxlab challenge`, run from your computer). When you
+are done, go back to your computer with `exit`, then click **4 Check** in the
+learning workspace, or run `dsoxlab check l2-raid-mdadm`.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
 |---|---|---|
-| `mdadm --create` stays stuck on `Continue creating array [y/N]?` | the command is waiting for a confirmation | answer `y`, or add `--run` (and `--bitmap=internal` for the first question) |
-| `mkfs.xfs: appears to contain an existing filesystem` | signature left by a previous use of the disk | `sudo wipefs -a /dev/mdX` before the `mkfs` |
-| The array comes back as `/dev/md127` | no `ARRAY` line in `/etc/mdadm.conf` | `mdadm --detail --scan >> /etc/mdadm.conf` then `dracut --force` |
-| `/proc/mdstat` displays `[_U]` | a member has failed, rebuild in progress or impossible | `mdadm --detail` then `--remove` and `--add` |
-| `appears to be part of a raid array` | leftover RAID superblock | `sudo mdadm --zero-superblock /dev/vdbX` |
-| Array missing or renamed after a reboot | `mdadm.conf` or initramfs out of date | regenerate the conf, then `dracut --force` (or `update-initramfs -u`) |
+| `lsblk` does not show `vdb` | the commands are typed on your computer | `hostname`, then `dsoxlab ssh alma-rhcsa-1` |
+| `Permission denied` on `/etc/mdadm.conf` | the `>>` redirection is done by your shell, without root | `sudo tee -a` |
+| `[_U]` in `/proc/mdstat` | a member has failed or is missing | `sudo mdadm --detail`, then replace the member |
+| `appears to be part of a raid array` | the partition still carries a superblock | `sudo mdadm --zero-superblock` on the partition |
+| `mdraid` missing from `lsinitrd -m` | the boot image predates the array | `sudo dracut --force`, essential if the array carries `/` |
+| the array does not come back at boot | no `ARRAY` line | `mdadm --detail --scan` into `/etc/mdadm.conf` |

@@ -1,43 +1,32 @@
-# Add redundant storage with software RAID
+# Storage that survives a disk failure
 
 ## The situation
 
-On **alma-rhcsa-1.lab**, a small service stores data that must survive a single
-disk failure. You don't have a hardware RAID controller, so you'll use **Linux
-software RAID** with `mdadm`.
+On `alma-rhcsa-1.lab`, a service stores data that must survive a disk
+failure. The machine has no RAID controller: you use software RAID. The two
+partitions to use are named in `/root/raid-disks.env`, and they are the only
+ones you may touch. The array must come back on its own at the next boot.
 
-Two spare disks are attached to the machine; their device names are recorded in
-`/root/raid-disks.env`, and they are the only ones you may touch. What you need
-out of them is a mirror that holds up, and that is still there after a reboot.
+## What is asked
 
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/storage/raid-mdadm/
+1. `/dev/md0` is a healthy RAID 1, with two active members.
+2. Its two members are the partitions named in `/root/raid-disks.env`.
+3. `/dev/md0` is mounted as XFS on `/mnt/raid`.
+4. `/etc/mdadm.conf` declares the array by its UUID.
+5. `/etc/fstab` mounts `/mnt/raid` by the UUID of its filesystem, and an array
+   missing at boot does not block the machine.
+6. Stopped then assembled again by `mdadm`, the array comes back under the same
+   name, and `/mnt/raid` mounts again from its `/etc/fstab` line.
 
-## L2 : Software RAID 1 with mdadm
+## Constraints
 
-### Mission
+- Touch no other partition.
+- Do not reboot the machine.
+- The check reads the state of the machine, not the commands typed.
 
-Two disks are available on **alma-rhcsa-1.lab** (their device names are in
-`/root/raid-disks.env`). Build a **redundant RAID 1** that survives the loss of
-one disk.
+## Check
 
-1. Create a **RAID 1** array `/dev/md0` from the two disks.
-2. Format it (`mkfs.xfs`) and **mount** it on `/mnt/raid`.
-3. Make it **persistent** by declaring it in `/etc/mdadm.conf`.
-
-### Constraints
-
-- The array must be level **raid1** with **2 active devices**.
-- It must be mounted on `/mnt/raid`.
-- `/etc/mdadm.conf` must contain its `ARRAY` line.
-
-### Useful approach
-
-The steps follow from the companion guide linked in the course's
-`## Reminder`. If you get stuck, `dsoxlab hint` spells them out, at the
-stated cost.
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-raid-mdadm
