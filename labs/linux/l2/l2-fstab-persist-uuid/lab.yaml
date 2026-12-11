@@ -1,6 +1,6 @@
 id: l2-fstab-persist-uuid
 title: "Mount a filesystem persistently by UUID in /etc/fstab"
-description: "Mount a pre-formatted extra disk at /srv/data through /etc/fstab, referenced by UUID (not device name) so it survives a reboot, and prove the line with mount -a AND findmnt --verify."
+description: "Mount a pre-formatted ext4 partition at /srv/data through /etc/fstab, named by UUID so it survives a reboot, and prove the line with findmnt --verify before any reboot."
 section: l2
 lab_type: lab
 level: l2
@@ -12,7 +12,7 @@ skills:
   - mount
   - persistence
 difficulty: intermediate
-estimated_time: 25m
+estimated_time: 45m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -28,7 +28,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/montage-persistance/
 validation:
   functional: true

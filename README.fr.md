@@ -232,10 +232,10 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 
 | Lab (id) | Titre | Niveau | Certif | Runtime | Guide compagnon |
 |---|---|---|---|---|---|
-| `l2-swap-management` | Ajouter et gérer le swap | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/swap/) |
-| `l2-fstab-persist-uuid` | Monter un système de fichiers de façon persistante par UUID dans /etc/fstab | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/montage-persistance/) |
 | `l2-partition-gpt` | Créer des partitions GPT sur un disque avec parted | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/partitions/) |
 | `l2-filesystem-create-xfs` | Créer et labelliser un système de fichiers XFS, puis le monter | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/xfs/) |
+| `l2-fstab-persist-uuid` | Monter un système de fichiers de façon persistante par UUID dans /etc/fstab | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/montage-persistance/) |
+| `l2-swap-management` | Ajouter et gérer le swap | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/swap/) |
 | `l2-disk-space-troubleshoot` | Diagnostiquer un système de fichiers plein et récupérer de l'espace | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/espace-disque/) |
 | `l2-storage-performance` | Optimiser un montage avec noatime (de façon persistante) | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/performances-disques/) |
 | `l2-lvm-extend-persist` | Étendre un volume logique et vérifier que le montage survit au reboot | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/lvm/) |

@@ -145,10 +145,10 @@ sections:
     description: >-
       Scripts, services, packages, networking, baseline security. Runtime: vm.
     labs:
-      - linux/l2/l2-swap-management
-      - linux/l2/l2-fstab-persist-uuid
       - linux/l2/l2-partition-gpt
       - linux/l2/l2-filesystem-create-xfs
+      - linux/l2/l2-fstab-persist-uuid
+      - linux/l2/l2-swap-management
       - linux/l2/l2-disk-space-troubleshoot
       - linux/l2/l2-storage-performance
       - linux/l2/l2-lvm-extend-persist

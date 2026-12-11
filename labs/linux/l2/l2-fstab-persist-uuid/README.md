@@ -1,227 +1,230 @@
-# Lab — persistent mount by UUID
+# Mount a filesystem persistently by UUID
 
-## Reminder
+A `mount` typed by hand is gone after a reboot. For a mount to come back on its
+own, it is declared in `/etc/fstab`, one line per mount. The disk is named
+there by its UUID, an identifier written in the filesystem, and not by its
+name `/dev/vdb1`, which the kernel can change from one boot to the next. A
+faulty line only shows at the next boot, unless you check it beforehand with
+`findmnt --verify`.
 
-[**Persistent mounts on the companion guide**](https://www.stephane-robert.info/en/docs/linux/storage/mount-persistence/)
+The course works on a test XFS partition, mounted on `/mnt/essai`. The
+challenge will ask you for another partition, of another type, somewhere else.
 
-`blkid` and `lsblk -f` show a filesystem's UUID. An `/etc/fstab` line
-(`<what> <where> <fstype> <options> <dump> <pass>`) mounts it at boot. Reference
-the disk by `UUID=`: device names like `/dev/vdb` can shift across reboots.
-Checking your line without rebooting takes **two** commands: `mount -a`, which
-actually mounts what fstab declares, and `findmnt --verify`, which re-reads the
-file and reports what `mount -a` silently lets through.
+Related page: [Mount and make persistent](https://www.stephane-robert.info/en/docs/linux/storage/mount-persistence/).
 
-## The course
+## 🔧 Before you start
 
-The examples below work on `/mnt/depot`, a demonstration mount point backed by
-an XFS partition: the challenge itself will ask you for another directory,
-another filesystem and another disk. The point is to learn the method and
-transpose it, not to copy a line.
-
-Every output reproduced here comes from an AlmaLinux 10 with an extra blank
-disk. UUIDs differ from one machine to the next: never copy the ones from the
-course, always read your own.
-
-### The demonstration setup
-
-A one gibibyte partition is created on the extra disk, then formatted as XFS
-with the label `depot`:
+If you follow this course in the learning workspace (TUI), the lab is already
+started. Otherwise, start it from your computer:
 
 ```bash
-sudo parted -s /dev/vdb mklabel gpt mkpart depot xfs 1MiB 1025MiB
-sudo partprobe /dev/vdb
-sudo mkfs.xfs -L depot /dev/vdb1
+dsoxlab run l2-fstab-persist-uuid
+```
+
+Either way, the terminal stays on your computer.
+
+## 📚 1. Where to type
+
+`dsoxlab` runs on your computer, but the mounts happen on the lab machine.
+First note the name of your computer:
+
+```bash
+hostname
+```
+
+Then enter the lab machine, and note its name:
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
 ```
 
 ```text
-NAME   MAJ:MIN RM SIZE RO TYPE MOUNTPOINTS
-vdb    252:16   0   2G  0 disk
-└─vdb1 252:17   0   1G  0 part
+alma-rhcsa-1.lab
 ```
 
-This step is only there to build the setup. The real question starts now: how
-to designate that partition in a durable way.
+The prompt now shows `alma-rhcsa-1`. Everything that follows is typed
+**there**, never on your computer.
 
-### Finding the stable identifier of the filesystem
+Two precautions before touching `/etc/fstab`:
 
-`blkid` queries the signature written in the filesystem:
+- the second disk of this machine is also used by the other storage labs:
+  you only touch the test partition;
+- this course never reboots the machine. At boot, a faulty line without the
+  `nofail` option stops the machine in emergency mode: it waits for the root
+  password on its console, and `ssh` no longer answers. If that happens,
+  rebuild it from your computer with
+  `dsoxlab destroy --host alma-rhcsa-1.lab --yes`, then `dsoxlab provision`.
+
+## 📚 2. Look before you act
+
+Predict: how many partitions does the second disk carry, and of what types?
+
+```bash
+lsblk -f
+```
+
+**Answer:**
+
+```text
+NAME   FSTYPE  FSVER LABEL  UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+vda
+├─vda1
+├─vda2 vfat    FAT16        7263-4762                             190.7M     5% /boot/efi
+├─vda3 xfs                  ab46fcd6-1cda-4850-bf82-1d72888f7f20  820.5M    15% /boot
+└─vda4 xfs                  128f6b47-dbb9-4656-bf00-21d3d9cfb2c4   17.5G     6% /
+vdb
+├─vdb1 xfs           essai  ddadb8e5-716a-46c2-9ba4-96ca105b0a7e
+└─vdb2 ext4    1.0          d748d697-02ac-4381-aed0-457aa906757a
+```
+
+`vda` carries the system. The second disk, `vdb`, has two partitions mounted
+nowhere: `vdb1` in XFS, labelled `essai`, for this course, and `vdb2` in
+ext4, kept for the challenge. Your UUIDs differ: they change from one machine
+to the next.
+
+Now read the mount file:
+
+```bash
+cat /etc/fstab
+```
+
+Questions: how is the root `/` named? What are its last two fields?
+
+**Answer:**
+
+By `UUID=`, followed by the UUID of `vda4`. The last two fields are `0 0`.
+The fifth is no longer used. The sixth is the pass: the order in which
+`fsck`, the tool that checks a filesystem at boot, checks it. `0` means
+"never". XFS is repaired with its own tools, hence the `0`.
+
+Keep a copy of the file before changing it:
+
+```bash
+sudo cp -a /etc/fstab /etc/fstab.bak
+```
+
+## 📚 3. Read the UUID
 
 ```bash
 sudo blkid /dev/vdb1
 ```
 
 ```text
-/dev/vdb1: LABEL="depot" UUID="75605d28-9cd5-4ed4-aac4-a74fbbad926f" BLOCK_SIZE="512" TYPE="xfs" PARTLABEL="depot" PARTUUID="dcb8647b-a77a-4fb8-92bf-004409becd49"
+/dev/vdb1: LABEL="essai" UUID="ddadb8e5-716a-46c2-9ba4-96ca105b0a7e" BLOCK_SIZE="512" TYPE="xfs" PARTLABEL="essai" PARTUUID="eca0692f-b02c-4ce6-b6cd-93e6389c205a"
 ```
 
-Four identifiers come out at once, and they do not designate the same thing:
+Four identifiers come out, and they do not name the same thing:
 
 | Field | What it identifies | Set by |
 |---|---|---|
 | `UUID` | the **filesystem** | `mkfs` |
-| `LABEL` | the filesystem, by a name you choose | `mkfs -L` |
+| `LABEL` | the filesystem, by a chosen name | `mkfs -L` |
 | `PARTUUID` | the **partition** in the partition table | `parted` |
-| `PARTLABEL` | the partition, by a name you choose | `parted` |
+| `PARTLABEL` | the partition, by a chosen name | `parted` |
 
-It is the `UUID` that this lab uses. To get only it, without the rest:
+Question: which one changes if you reformat the partition?
+
+**Answer:**
+
+`UUID`, since `mkfs` sets it. `PARTUUID` only changes when the partition is
+recreated.
+
+Your turn: find in `blkid --help` the two options that print only the value of
+the UUID, without the rest.
+
+**Answer:**
+
+`-s` picks the field, `-o value` prints only its value:
 
 ```bash
 sudo blkid -s UUID -o value /dev/vdb1
 ```
 
 ```text
-75605d28-9cd5-4ed4-aac4-a74fbbad926f
+ddadb8e5-716a-46c2-9ba4-96ca105b0a7e
 ```
 
-`lsblk -f` gives the same information, as a tree, and additionally shows the
-current mount point:
+## 📚 4. Mount by hand, and the `target is busy` failure
+
+Create the mount point, then mount the partition by its UUID. Replace the UUID
+with yours:
 
 ```bash
-lsblk -f /dev/vdb
-```
-
-```text
-NAME   FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
-vdb
-└─vdb1 xfs          depot 75605d28-9cd5-4ed4-aac4-a74fbbad926f
-```
-
-The `MOUNTPOINTS` column is empty: the filesystem exists, but it is mounted
-nowhere. A formatted disk is not a usable disk.
-
-### Mounting and unmounting by hand
-
-The mount point is a directory that must exist before the mount:
-
-```bash
-sudo mkdir -p /mnt/depot
-sudo mount /dev/vdb1 /mnt/depot
-findmnt /mnt/depot
+sudo mkdir -p /mnt/essai
+sudo mount UUID=ddadb8e5-716a-46c2-9ba4-96ca105b0a7e /mnt/essai
+findmnt /mnt/essai
 ```
 
 ```text
 TARGET     SOURCE    FSTYPE OPTIONS
-/mnt/depot /dev/vdb1 xfs    rw,relatime,seclabel,attr2,inode64,logbufs=8,logbsize=32k,noquota
+/mnt/essai /dev/vdb1 xfs    rw,relatime,seclabel,attr2,inode64,logbufs=8,logbsize=32k,noquota
 ```
 
-`findmnt` is more readable than `mount` with no argument: it only shows what you
-ask for. `SOURCE` confirms the device, `FSTYPE` the type, `OPTIONS` the options
-actually in effect.
-
-`mount` also takes the UUID directly, which saves you from guessing the device
-name:
+Go into the mount, then try to unmount it:
 
 ```bash
-sudo mount UUID=75605d28-9cd5-4ed4-aac4-a74fbbad926f /mnt/depot
-```
-
-This mount stays **temporary**: it disappears at the next boot as long as
-nothing writes it into `/etc/fstab`.
-
-To unmount, the command is spelled `umount`, without the first `n`. It fails as
-long as a process is working in the directory:
-
-```bash
-sudo umount /mnt/depot
+cd /mnt/essai
+sudo umount /mnt/essai
 ```
 
 ```text
-umount: /mnt/depot: target is busy.
+umount: /mnt/essai: target is busy.
 ```
 
-Two tools name the culprit. `fuser -vm` lists the processes, but its column
-alignment is misleading, the `kernel` value spilling onto the header line:
+Your turn: find what holds the mount with `sudo lsof /mnt/essai`, then
+unmount.
 
-```bash
-sudo fuser -vm /mnt/depot
-```
+**Answer:**
 
 ```text
-kernel                     USER        PID ACCESS COMMAND
-/mnt/depot:          root      mount /mnt/depot
-                     16607 root      ..c.. sleep
+COMMAND  PID    USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+bash    8133 ansible  cwd    DIR 252,17        6  128 /mnt/essai
+sudo    8183    root  cwd    DIR 252,17        6  128 /mnt/essai
+lsof    8185    root  cwd    DIR 252,17        6  128 /mnt/essai
+lsof    8186    root  cwd    DIR 252,17        6  128 /mnt/essai
 ```
 
-`lsof` says the same thing, with no ambiguity about the PID:
+It is your own `bash`: `cwd` means its current directory is inside the mount.
+`sudo` and `lsof` are only there because you started them from it. Leave the
+directory, then unmount:
 
 ```bash
-sudo lsof /mnt/depot
+cd
+sudo umount /mnt/essai
 ```
 
-```text
-COMMAND   PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
-sleep   16607 root  cwd    DIR 252,17        6  128 /mnt/depot
-```
+`findmnt /mnt/essai` no longer prints anything.
 
-The `FD` column here is `cwd`: the process holds no open file, it simply has its
-**current directory** inside the mount point. That is enough to block the
-unmount. Leave the directory or stop the process, then try again. Once
-unmounted, `findmnt` prints nothing and returns the code `1`, which makes it a
-test usable in a script.
+## 📚 5. Write the line in `/etc/fstab`
 
-### Making the mount persistent in /etc/fstab
-
-`/etc/fstab` (*file systems table*) lists what the system mounts at boot. One
-line, six fields separated by spaces:
-
-```text title="/etc/fstab"
-UUID=75605d28-9cd5-4ed4-aac4-a74fbbad926f  /mnt/depot  xfs  defaults,nofail  0 0
-```
-
-| Field | Value here | Role |
-|---|---|---|
-| what | `UUID=75605d28-...` | the filesystem to mount, by its stable identifier |
-| where | `/mnt/depot` | the mount point, which must exist |
-| type | `xfs` | the filesystem type, which must match the disk |
-| options | `defaults,nofail` | mount options, separated by commas |
-| dump | `0` | legacy backup flag, disabled |
-| pass | `0` | order of `fsck` at boot |
-
-About the pass: `1` is reserved for the root filesystem, `2` suits the other
-filesystems that accept an `fsck` at boot, and `0` disables the check. XFS
-checks itself at mount time and not through `fsck` at boot, hence the `0` here.
-
-The `nofail` option is the safeguard: if the disk is missing at boot, the system
-keeps booting instead of stopping in rescue mode. It is recommended on anything
-that is not the system disk.
-
-> **Back up before editing.** A faulty line in `/etc/fstab` can prevent the
-> machine from booting. Make it a reflex to run
-> `sudo cp -a /etc/fstab /etc/fstab.bak` before the first change: you will then
-> have a way back from a rescue shell.
-
-### Checking without rebooting: the vital reflex
-
-Rebooting to find out whether a line is correct is the worst of tests: if it is
-faulty, you learn it at the moment you no longer have a machine. Two commands
-answer while the system is up.
-
-**`mount -a`** mounts everything `fstab` declares and prints nothing when all is
-well:
+An `fstab` line has six fields, separated by spaces: what, where, type,
+options, `0`, pass. Open the file:
 
 ```bash
-sudo mount -a
-findmnt /mnt/depot
+sudo vi /etc/fstab
 ```
+
+Add this line at the end of the file, filling the blanks:
 
 ```text
-TARGET     SOURCE    FSTYPE OPTIONS
-/mnt/depot /dev/vdb1 xfs    rw,relatime,seclabel,attr2,inode64,logbufs=8,logbsize=32k,noquota
+UUID=________  /mnt/essai  ____  defaults,nofail  0 _
 ```
 
-**`findmnt --verify`** mounts nothing: it reads `/etc/fstab` again and reports
-what would go wrong at boot.
+`nofail` tells the boot to go on if the partition is missing, instead of
+stopping in emergency mode. Question: which pass for XFS? And for an ext4
+that is not the root?
+
+**Answer:**
+
+The UUID read in step 3, the type `xfs`, and the pass `0`, like the root. An
+ext4 outside the root takes `2`: `fsck` checks it after the root.
+
+Save. Now run the check, before any other command:
 
 ```bash
 sudo findmnt --verify
 ```
-
-```text
-Success, no errors or warnings detected
-```
-
-Run right after the edit, it starts by reminding you of a step forgotten nine
-times out of ten:
 
 ```text
    [W] your fstab has been modified, but systemd still uses the old version;
@@ -230,273 +233,182 @@ times out of ten:
 0 parse errors, 0 errors, 1 warning
 ```
 
-systemd builds one `.mount` unit per `fstab` entry, at boot only. As long as you
-have not reloaded, it works on the old version of the file. The comment at the
-top of `/etc/fstab`, on AlmaLinux, already says so:
-
-```text
-# After editing this file, run 'systemctl daemon-reload' to update systemd
-# units generated from this file.
-```
-
-Hence the sequence to remember after any change:
+At boot, systemd does not read `fstab` directly: it builds one mount unit per
+line, and only rebuilds them on `systemctl daemon-reload`. The order to keep
+is therefore: reload, check, mount. Predict what each of these commands
+prints:
 
 ```bash
 sudo systemctl daemon-reload
 sudo findmnt --verify
 sudo mount -a
+findmnt /mnt/essai
 ```
 
-Once the entry is mounted, systemd manages it as a unit in its own right:
+**Answer:**
+
+`findmnt --verify` prints `Success, no errors or warnings detected`.
+`mount -a` mounts what `fstab` declares and prints nothing. `findmnt` shows
+the partition on `/mnt/essai`.
+
+## 📚 6. The wrong type that `mount -a` does not see
+
+The partition is mounted. In `/etc/fstab`, replace `xfs` with `ext4` on your
+line, then reload:
 
 ```bash
-systemctl list-units --type=mount | grep depot
+sudo vi /etc/fstab
+sudo systemctl daemon-reload
 ```
 
-```text
-  mnt-depot.mount               loaded active mounted /mnt/depot
-```
-
-Finally, `findmnt --fstab` shows what the file **declares**, to be compared with
-what is **actually** mounted:
+Predict: what will `sudo mount -a` say? Run it, then the check:
 
 ```bash
-findmnt --fstab /mnt/depot
-```
-
-```text
-TARGET     SOURCE                                    FSTYPE OPTIONS
-/mnt/depot UUID=75605d28-9cd5-4ed4-aac4-a74fbbad926f xfs    defaults,nofail
-```
-
-### What `mount -a` does not see
-
-The two commands do not cover the same ground, and that is the reason to run
-both. Three cases where `mount -a` answers that all is well while the line is
-faulty.
-
-**First case: the type does not match the disk.** The line announces `vfat`
-while the partition is XFS, but it is already mounted. `mount -a` does not touch
-an active mount point, so it says nothing:
-
-```bash
-sudo mount -a           # return code 0, no output
+sudo mount -a
 sudo findmnt --verify
 ```
 
+**Answer:**
+
+`mount -a` prints nothing: it leaves an already mounted point alone. The
+check sees the gap:
+
 ```text
-/mnt/depot
-   [W] vfat does not match with on-disk xfs
+/mnt/essai
+   [W] ext4 does not match with on-disk xfs
 
 0 parse errors, 0 errors, 1 warning
 ```
 
-`findmnt --verify` compares the declared type with the signature actually
-present on the disk. At boot, on a cold machine, the mount will fail:
+At the next boot, this mount would fail. Put `xfs` back, then
+`sudo systemctl daemon-reload` and `sudo findmnt --verify`.
+
+## 📚 7. Reformat: the UUID changes, and `nofail` stays silent
+
+Unmount, then reformat the test partition:
 
 ```bash
-sudo umount /mnt/depot
+sudo umount /mnt/essai
+sudo mkfs.xfs -f -L essai /dev/vdb1
+```
+
+Predict: is the `fstab` line still right? Check:
+
+```bash
 sudo mount -a
-```
-
-```text
-mount: /mnt/depot: wrong fs type, bad option, bad superblock on /dev/vdb1, missing codepage or helper program, or other error.
-       dmesg(1) may have more information after failed mount system call.
-```
-
-**Second case: a UUID that does not exist, with `nofail`.** The line points at
-an identifier that exists on no disk. `nofail` does exactly its job, that is,
-not blocking, and `mount -a` stays quiet:
-
-```bash
-sudo mount -a           # return code 0, no output
-findmnt /mnt/depot      # return code 1, nothing is mounted
+findmnt /mnt/essai
 sudo findmnt --verify
 ```
 
+**Answer:**
+
+`mount -a` prints nothing, and neither does `findmnt /mnt/essai`: nothing is
+mounted. Without `nofail`, `mount -a` would have reported the missing
+partition. With it, it stays silent. The check gives the cause:
+
 ```text
-/mnt/depot
-   [E] unreachable on boot required source: UUID=00000000-0000-0000-0000-000000000000
+/mnt/essai
+   [E] unreachable on boot required source: UUID=ddadb8e5-716a-46c2-9ba4-96ca105b0a7e
 
 0 parse errors, 1 error, 0 warnings
 ```
 
-This is the nastiest trap: the service starts, but the directory is empty.
-Without `nofail`, the same line reports itself immediately:
+`mkfs` set a new UUID, and no partition carries the old one anymore.
+
+Your turn: read the new UUID, fix the line, then reload, check and mount.
+
+**Answer:**
+
+`sudo blkid -s UUID -o value /dev/vdb1` gives the new UUID. After the fix,
+`sudo systemctl daemon-reload`, then `sudo findmnt --verify`, which prints
+`Success, no errors or warnings detected`, then `sudo mount -a`. Keep the
+order: format first, read the UUID next, write the line last.
+
+## 📚 8. What `fstab` declares, what is mounted
+
+Compare the two:
 
 ```bash
-sudo mount -a
+findmnt --fstab /mnt/essai
+lsblk -f /dev/vdb
 ```
 
 ```text
-mount: /mnt/depot: can't find UUID=00000000-0000-0000-0000-000000000000.
-```
-
-**Third case: an incomplete line.** Here, the UUID and the mount point, with no
-type and no options. Both tools reject it, but the important word is `ignored`:
-the line has no effect, and the mount will never happen.
-
-```text
-findmnt: /etc/fstab: parse error at line 15 -- ignored
-
-1 parse error, 0 errors, 0 warnings
-```
-
-Learn to read the summary of `findmnt --verify`: `parse errors` for syntax,
-`errors` for what will prevent the mount, `warnings` for what deserves a second
-look. The bar to clear is `0 parse errors, 0 errors`: as long as either counter
-is not zero, rebooting is a gamble.
-
-A leftover `warning`, on the other hand, is not always your doing. A machine
-where another exercise left a swap file already shows one, with your line having
-nothing to do with it:
-
-```text
-none
-   [W] non-bind mount source /swapfile is a directory or regular file
-
-0 parse errors, 0 errors, 1 warning
-```
-
-So read the detail, not only the total: what matters is whether the warning is
-about **your** mount point.
-
-### Why a UUID rather than a `/dev/vdX`
-
-The usual argument is that a device name "can change". Here it is demonstrated,
-without rebooting, with two image files attached as disks. Each carries a marker
-that tells which one you mounted:
-
-```bash
-sudo truncate -s 400M /var/tmp/disk-a.img /var/tmp/disk-b.img
-sudo mkfs.xfs -L ALPHA /var/tmp/disk-a.img
-sudo mkfs.xfs -L BETA  /var/tmp/disk-b.img
-sudo losetup -f --show /var/tmp/disk-a.img      # -> /dev/loop0
-sudo losetup -f --show /var/tmp/disk-b.img      # -> /dev/loop1
-sudo blkid /dev/loop0 /dev/loop1
+TARGET     SOURCE                                    FSTYPE OPTIONS
+/mnt/essai UUID=b5bce284-2a59-44d3-beb0-73601e4e64f3 xfs    defaults,nofail
 ```
 
 ```text
-/dev/loop0: LABEL="ALPHA" UUID="a68aa8af-90a1-439c-8fe2-4d9eb0b0f312" BLOCK_SIZE="512" TYPE="xfs"
-/dev/loop1: LABEL="BETA" UUID="00446362-527b-478c-9edd-06950d7a51bb" BLOCK_SIZE="512" TYPE="xfs"
+NAME   FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+vdb
+├─vdb1 xfs          essai b5bce284-2a59-44d3-beb0-73601e4e64f3  908.3M     5% /mnt/essai
+└─vdb2 ext4   1.0         d748d697-02ac-4381-aed0-457aa906757a
 ```
 
-In that order, `/dev/loop0` is ALPHA. Detach everything, then attach again in
-the reverse order, exactly what a kernel does when it enumerates the disks in a
-different order:
+Question: are the two UUIDs the same? What would happen at boot if they
+differed?
 
-```bash
-sudo losetup -d /dev/loop0 /dev/loop1
-sudo losetup -f --show /var/tmp/disk-b.img      # -> /dev/loop0
-sudo losetup -f --show /var/tmp/disk-a.img      # -> /dev/loop1
-sudo blkid /dev/loop0 /dev/loop1
-```
+**Answer:**
 
-```text
-/dev/loop0: LABEL="BETA" UUID="00446362-527b-478c-9edd-06950d7a51bb" BLOCK_SIZE="512" TYPE="xfs"
-/dev/loop1: LABEL="ALPHA" UUID="a68aa8af-90a1-439c-8fe2-4d9eb0b0f312" BLOCK_SIZE="512" TYPE="xfs"
-```
+They are identical. If they differed, the current mount would come from a
+`mount` typed by hand, and it would not come back at boot.
 
-**`/dev/loop0` now designates the other filesystem.** The UUIDs, on the other
-hand, have not moved by a single character: they are attached to the content,
-not to the enumeration rank. The kernel also maintains a directory of aliases
-that follows the UUIDs:
+## 📚 9. Why a UUID
 
 ```bash
 ls -l /dev/disk/by-uuid/
 ```
 
-```text
-lrwxrwxrwx. 1 root root 11 Jul 22 14:43 00446362-527b-478c-9edd-06950d7a51bb -> ../../loop0
-lrwxrwxrwx. 1 root root 11 Jul 22 14:43 a68aa8af-90a1-439c-8fe2-4d9eb0b0f312 -> ../../loop1
-```
-
-The links were rebuilt to point at the new names. An `/etc/fstab` line written
-by UUID therefore keeps finding its filesystem, while a line written by name
-mounts the wrong disk, silently and without the slightest error. The
-demonstration fits in two mounts of the same path, before and after the swap:
-
-| Command | Before the swap | After the swap |
-|---|---|---|
-| `sudo mount /dev/loop0 /mnt/test` | `data from disk ALPHA` | `data from disk BETA` |
-| `sudo mount UUID=a68aa8af-... /mnt/test` | `data from disk ALPHA` | `data from disk ALPHA` |
-
-A mount by name changed content without warning. On a production machine, that
-means backups written on the data disk, or the other way round.
-
-### The UUID changes at every format
-
-A UUID is stable over time, but it is **created by `mkfs`**. Reformatting builds
-a new one:
-
-```bash
-sudo blkid -s UUID -o value /dev/loop1
-sudo mkfs.xfs -f -L ALPHA /dev/loop1
-sudo blkid -s UUID -o value /dev/loop1
-```
+Excerpt:
 
 ```text
-a68aa8af-90a1-439c-8fe2-4d9eb0b0f312
-02aaf5ac-e778-4d2d-a99f-27942d85c63d
+lrwxrwxrwx. 1 root root 10 Dec 11 16:21 b5bce284-2a59-44d3-beb0-73601e4e64f3 -> ../../vdb1
+lrwxrwxrwx. 1 root root 10 Dec 11 16:20 d748d697-02ac-4381-aed0-457aa906757a -> ../../vdb2
 ```
 
-The `ALPHA` label survived, because it was given to `mkfs` again; the
-identifier, though, is new. Any `/etc/fstab` line written with the old UUID now
-points nowhere:
+Question: if the kernel named this disk `vdc` at the next boot, which line
+would keep working, the one written with `/dev/vdb1` or the one written with
+`UUID=`?
+
+**Answer:**
+
+The one with `UUID=`. These links are rebuilt at every boot, from what is
+written on each partition: the UUID follows the disk, whatever its name. The
+line with `/dev/vdb1` would mount another partition, or nothing.
+
+## 📚 10. Clean up
+
+Remove what the course created, then check that no faulty line is left:
 
 ```bash
-sudo mount UUID=a68aa8af-90a1-439c-8fe2-4d9eb0b0f312 /mnt/test
-```
-
-```text
-mount: /mnt/test: can't find UUID=a68aa8af-90a1-439c-8fe2-4d9eb0b0f312.
-```
-
-Hence the order of operations, which is not negotiable: **format first, read the
-UUID next, write the line last.** A UUID noted before a format is a stale UUID.
-
-### Checking that the line points at the right disk
-
-The final check fits in two commands: what `fstab` declares, and the UUID of the
-filesystem actually mounted. The two must be identical.
-
-```bash
-grep depot /etc/fstab
-sudo blkid -s UUID -o value $(findmnt -no SOURCE /mnt/depot)
-```
-
-```text
-UUID=75605d28-9cd5-4ed4-aac4-a74fbbad926f  /mnt/depot  xfs  defaults,nofail  0 0
-75605d28-9cd5-4ed4-aac4-a74fbbad926f
-```
-
-`findmnt -no SOURCE` returns the device actually mounted, `blkid` extracts its
-UUID: if the value differs from the one in `fstab`, the current mount comes from
-somewhere else and will not happen again at boot.
-
-### Troubleshooting
-
-| Symptom | Likely cause | What to do |
-|---|---|---|
-| `umount: target is busy` | a process has its current directory or an open file in the mount | `sudo lsof <point>` or `sudo fuser -vm <point>`, leave or stop the process |
-| `mount: ... wrong fs type, bad option, bad superblock` | the declared type does not match the filesystem on the disk | read `TYPE=` in `blkid` again and fix the third field |
-| `mount: ... can't find UUID=...` | wrong UUID, or disk reformatted since the line was written | read `sudo blkid -s UUID -o value <device>` again |
-| `mount: ... mount point does not exist` | the target directory was not created | `sudo mkdir -p <point>` |
-| `parse error at line N -- ignored` | incomplete line, a field is missing | six fields, separated by spaces |
-| `[W] ... does not match with on-disk ...` | declared type wrong, but the filesystem is already mounted so `mount -a` stays quiet | fix the type before the next boot |
-| `mount -a` says nothing and yet nothing is mounted | `nofail` on a line whose source cannot be found | `sudo findmnt --verify`, which prints `[E] unreachable` |
-| `findmnt --verify` warns that systemd uses the old version | `fstab` changed without a reload | `sudo systemctl daemon-reload` |
-| The mount disappears after a reboot | no entry in `/etc/fstab` | add the line, then `daemon-reload`, `findmnt --verify`, `mount -a` |
-
-### Undoing everything and starting over
-
-```bash
-sudo umount /mnt/depot
-sudo cp -a /etc/fstab.bak /etc/fstab     # or remove the line by hand
+sudo umount /mnt/essai
+sudo cp -a /etc/fstab.bak /etc/fstab
+sudo rm /etc/fstab.bak
 sudo systemctl daemon-reload
 sudo findmnt --verify
-sudo rmdir /mnt/depot
+sudo rmdir /mnt/essai
 ```
 
-A final `sudo findmnt --verify` reporting `0 parse errors, 0 errors` is the only
-acceptable proof that no faulty line is left behind you.
+`findmnt --verify` must print `Success, no errors or warnings detected`. The
+challenge partition, `vdb2`, has not moved.
+
+## 🎯 The challenge
+
+Stay on `alma-rhcsa-1.lab` and follow the challenge statement
+(`dsoxlab challenge`, run from your computer). When you are done, go back to
+your computer with `exit`, then click **4 Check** in the learning workspace,
+or run `dsoxlab check l2-fstab-persist-uuid`.
+`dsoxlab reset l2-fstab-persist-uuid` puts the machine back in its starting
+state.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| commands find nothing, or change your computer | they were typed on your computer | `hostname`, then `dsoxlab ssh alma-rhcsa-1` |
+| `umount: ... target is busy.` | a process has its current directory or an open file in the mount | `sudo lsof <point>`, then leave the directory |
+| `[W] your fstab has been modified, but systemd still uses the old version` | `fstab` changed without a reload | `sudo systemctl daemon-reload` |
+| `[W] ... does not match with on-disk ...` | the declared type is wrong, but the mount already exists, so `mount -a` stays silent | fix the third field |
+| `mount -a` says nothing, yet nothing is mounted | `nofail` on a line whose source cannot be found | `sudo findmnt --verify` prints `[E] unreachable`: read the UUID again |
+| `parse error at line N` | a field is missing on a line | six fields, separated by spaces |
+| the mount is gone after a reboot | no line in `/etc/fstab` | add the line, then reload, check, mount |

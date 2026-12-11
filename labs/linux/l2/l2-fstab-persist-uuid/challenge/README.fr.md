@@ -1,54 +1,38 @@
-# Rendre un montage résistant au reboot
+# Rendre un montage résistant au redémarrage
 
 ## La situation
 
-La machine a un disque supplémentaire, déjà formaté en ext4, mais il n'est ni
-monté ni déclaré. Ta mission : le monter sur `/srv/data` et rendre ce montage
-**permanent** : le genre de tâche qui fait échouer les candidats RHCSA quand ils
-montent à la main sans rien déclarer, ou quand ils référencent le disque par un
-nom de périphérique qui peut changer au prochain démarrage.
+Le second disque de `alma-rhcsa-1.lab` porte une partition déjà formatée en
+ext4. Elle n'est ni montée ni déclarée. L'équipe veut y ranger ses données
+sous `/srv/data`, et ce montage doit revenir après chaque redémarrage.
 
-L'idée : les noms de périphériques (`/dev/vdb`) ne sont pas stables d'un reboot à
-l'autre ; un UUID l'est. Reste à savoir où se déclare un montage permanent, et
-comment y désigner le disque autrement que par son nom de périphérique.
-
-Reste surtout une question que beaucoup escamotent : une fois la ligne écrite,
-comment savoir qu'elle est bonne **avant** de redémarrer ? Un serveur qui ne
-remonte pas se découvre au pire moment, et l'outil que tout le monde cite ne
-voit pas tout.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/montage-persistance/
+Deux pièges font échouer cette tâche à l'examen RHCSA : un montage tapé à la
+main, qui disparaît au redémarrage, et une partition désignée par un nom de
+périphérique, qui peut changer d'un démarrage à l'autre.
 
 ## Ce qui est demandé
 
-### Mission
+1. `/srv/data` est monté en ce moment.
+2. Le système de fichiers monté est l'ext4 déjà présent : ne reformatez pas la
+   partition.
+3. `/etc/fstab` porte une ligne pour `/srv/data` qui désigne la partition par
+   son UUID, jamais par `/dev/...`.
+4. Cet UUID est celui de la partition montée sur `/srv/data`.
+5. Le type déclaré dans la ligne est `ext4` (ou `auto`).
+6. Rien dans la ligne n'empêche la partition de se monter au démarrage.
+7. systemd a relu `/etc/fstab` depuis votre modification.
+8. `sudo findmnt --verify` ne signale aucune erreur dans `/etc/fstab`.
 
-Un disque additionnel est déjà formaté en **ext4** sur la VM, mais ni monté ni
-déclaré. Monte-le sur `/srv/data` de façon **persistante**.
+## Contraintes
 
-### Objectif (état attendu)
+- Ne touchez qu'à cette partition : l'autre partition du second disque sert à
+  d'autres exercices.
+- Ne redémarrez pas la machine. C'est `findmnt --verify` qui prouve que la
+  ligne remontera au démarrage.
 
-1. `/srv/data` est un point de montage **actif**.
-2. Le filesystem monté est **ext4**.
-3. `/etc/fstab` a une entrée pour `/srv/data` référencée **par UUID** (pas
-   `/dev/vdX`), dont le champ **type** est `ext4` (ou `auto`).
-4. L'UUID de fstab correspond au disque réellement monté.
-5. `sudo findmnt --verify` ne signale **ni `parse error` ni `error`** sur ta
-   ligne : c'est elle qui prouve que le montage se refera au démarrage.
+## Validation
 
-### Contraintes
-
-- Récupère l'UUID avec `blkid` ou `lsblk -f`. N'écris pas le nom de périphérique.
-- `sudo mount -a` **ne suffit pas** à valider un `fstab` : il sort en 0 sur une
-  ligne fautive qui est déjà montée, ou dont la source est introuvable mais
-  couverte par `nofail`. Contrôle toujours avec les deux commandes :
-  `sudo systemctl daemon-reload`, puis `sudo findmnt --verify`, puis
-  `sudo mount -a`.
-- La validation interroge l'**état réel** de la VM (montage, type, contenu
-  fstab, verdict de `findmnt --verify`).
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-fstab-persist-uuid
