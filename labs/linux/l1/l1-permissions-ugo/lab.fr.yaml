@@ -1,3 +1,3 @@
 id: l1-permissions-ugo
-title: "Poser les permissions exactes avec chmod (octal et symbolique)"
-description: "Donner à chaque fichier les bons bits utilisateur/groupe/autres : un secret privé, un script exécutable, une note lisible par le groupe et un répertoire privé."
+title: "Poser les permissions exactes avec chmod"
+description: "Traduisez des besoins écrits en mots en permissions exactes : un secret privé, un script que le groupe exécute, une note que le groupe lit et un dossier privé."

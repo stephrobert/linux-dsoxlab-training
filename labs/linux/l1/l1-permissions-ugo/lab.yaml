@@ -1,6 +1,6 @@
 id: l1-permissions-ugo
-title: "Set exact file permissions with chmod (octal and symbolic)"
-description: "Give each file the right owner/group/other bits: a private secret, an executable script, a group-readable note and a private directory."
+title: "Set exact file permissions with chmod"
+description: "Turn needs written in words into exact permissions: a private secret, a script the group can run, a note the group can read and a private folder."
 section: l1
 lab_type: lab
 level: l1

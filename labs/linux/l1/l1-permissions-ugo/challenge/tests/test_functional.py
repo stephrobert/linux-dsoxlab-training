@@ -1,10 +1,15 @@
-"""test_functional.py — l1-permissions-ugo
+"""test_functional.py : l1-permissions-ugo
 
 Prouve l'ÉTAT : les bits de permission réels lus par stat(), pas la commande
 tapée. On compare `st_mode & 0o777` à la valeur attendue pour chaque cible.
 
-Point de départ : `secret.txt`, `deploy.sh`, `notes.txt` (copiés par
-`dsoxlab run`, en 0644), à ajuster.
+Point de départ : `secret.txt`, `deploy.sh`, `notes.txt`, copiés par
+`dsoxlab run` et mis en 0644 par setup.yaml. Attendus :
+  - secret.txt : 0600 (vous seul lisez et modifiez)
+  - deploy.sh  : 0750 (vous : tout ; le groupe : lire et exécuter ; autres : rien)
+  - notes.txt  : 0640 (vous : lire et modifier ; le groupe : lire ; autres : rien)
+  - prive/     : 0700 (dossier, vous seul)
+Les messages décrivent le besoin en mots : ni la commande ni le mode attendu.
 """
 from __future__ import annotations
 
@@ -15,66 +20,81 @@ from conftest import message
 
 WORK = pathlib.Path(".")
 
-
-def _mode(path: pathlib.Path) -> int:
-    return stat.S_IMODE(path.stat().st_mode)
+_LETTRES = "rwxrwxrwx"
 
 
-def test_secret_is_private_600() -> None:
-    """secret.txt = 0600 : lisible/écrivable par le seul propriétaire."""
-    f = WORK / "secret.txt"
-    assert f.exists(), message(
-        en="secret.txt cannot be found. Run: dsoxlab run l1-permissions-ugo",
-        fr="secret.txt introuvable — lance : dsoxlab run l1-permissions-ugo",
+def _mode(chemin: pathlib.Path) -> int:
+    return stat.S_IMODE(chemin.stat().st_mode)
+
+
+def _symbolique(mode: int) -> str:
+    """Le mode tel que ls -l l'affiche, sans le caractère de type : rw-r--r--."""
+    return "".join(l if mode & (1 << (8 - i)) else "-" for i, l in enumerate(_LETTRES))
+
+
+def _present(nom: str) -> pathlib.Path:
+    chemin = WORK / nom
+    assert chemin.exists(), message(
+        en=f"{nom} is missing from the lab's work folder. "
+        "`dsoxlab reset l1-permissions-ugo` gives the starting files back.",
+        fr=f"{nom} est absent du dossier de travail du lab. "
+        "`dsoxlab reset l1-permissions-ugo` vous rend les fichiers de départ.",
     )
-    assert _mode(f) == 0o600, message(
-        en=f"secret.txt must be 0600 (rw-------), found {oct(_mode(f))}. "
-        "Use: chmod 600 secret.txt",
-        fr=f"secret.txt doit être en 0600 (rw-------), trouvé {oct(_mode(f))}. "
-        "Utilise : chmod 600 secret.txt",
+    return chemin
+
+
+def test_secret_est_prive() -> None:
+    """secret.txt = 0600 : lu et modifié par le seul propriétaire."""
+    chemin = _present("secret.txt")
+    mode = _mode(chemin)
+    assert mode == 0o600, message(
+        en=f"secret.txt shows {_symbolique(mode)}. Only you must read and change "
+        "it; your group and the others get nothing, and nobody runs it.",
+        fr=f"secret.txt affiche {_symbolique(mode)}. Vous seul devez le lire et le "
+        "modifier ; votre groupe et les autres n'ont rien, et personne ne "
+        "l'exécute.",
     )
 
 
-def test_script_is_executable_750() -> None:
-    """deploy.sh = 0750 : exécutable par le propriétaire et le groupe, rien pour les autres."""
-    f = WORK / "deploy.sh"
-    assert f.exists(), message(
-        en="deploy.sh cannot be found. Run: dsoxlab run l1-permissions-ugo",
-        fr="deploy.sh introuvable — lance : dsoxlab run l1-permissions-ugo",
-    )
-    assert _mode(f) == 0o750, message(
-        en=f"deploy.sh must be 0750 (rwxr-x---), found {oct(_mode(f))}. "
-        "Use: chmod 750 deploy.sh",
-        fr=f"deploy.sh doit être en 0750 (rwxr-x---), trouvé {oct(_mode(f))}. "
-        "Utilise : chmod 750 deploy.sh",
+def test_script_executable_par_le_groupe() -> None:
+    """deploy.sh = 0750 : propriétaire tout, groupe lecture et exécution, autres rien."""
+    chemin = _present("deploy.sh")
+    mode = _mode(chemin)
+    assert mode == 0o750, message(
+        en=f"deploy.sh shows {_symbolique(mode)}. You read, change and run it; "
+        "your group reads and runs it without changing it; the others get "
+        "nothing.",
+        fr=f"deploy.sh affiche {_symbolique(mode)}. Vous le lisez, le modifiez et "
+        "l'exécutez ; votre groupe le lit et l'exécute sans le modifier ; les "
+        "autres n'ont rien.",
     )
 
 
-def test_notes_group_readable_640() -> None:
+def test_notes_lisibles_par_le_groupe() -> None:
     """notes.txt = 0640 : le groupe lit, les autres non."""
-    f = WORK / "notes.txt"
-    assert f.exists(), message(
-        en="notes.txt cannot be found. Run: dsoxlab run l1-permissions-ugo",
-        fr="notes.txt introuvable — lance : dsoxlab run l1-permissions-ugo",
-    )
-    assert _mode(f) == 0o640, message(
-        en=f"notes.txt must be 0640 (rw-r-----), found {oct(_mode(f))}. "
-        "Use: chmod 640 notes.txt",
-        fr=f"notes.txt doit être en 0640 (rw-r-----), trouvé {oct(_mode(f))}. "
-        "Utilise : chmod 640 notes.txt",
+    chemin = _present("notes.txt")
+    mode = _mode(chemin)
+    assert mode == 0o640, message(
+        en=f"notes.txt shows {_symbolique(mode)}. You read and change it; your "
+        "group only reads it; the others get nothing, and nobody runs it.",
+        fr=f"notes.txt affiche {_symbolique(mode)}. Vous le lisez et le modifiez ; "
+        "votre groupe le lit seulement ; les autres n'ont rien, et personne ne "
+        "l'exécute.",
     )
 
 
-def test_private_dir_700() -> None:
-    """prive/ = répertoire en 0700 : traversable et listable par le seul propriétaire."""
-    d = WORK / "prive"
-    assert d.exists() and d.is_dir(), message(
-        en="The prive/ directory is missing. Create it: mkdir prive",
-        fr="Le répertoire prive/ manque. Crée-le : mkdir prive",
+def test_dossier_prive() -> None:
+    """prive/ = dossier en 0700 : listé, modifié et traversé par le seul propriétaire."""
+    chemin = WORK / "prive"
+    assert chemin.is_dir(), message(
+        en="The prive folder is missing from the lab's work folder: create it.",
+        fr="Le dossier prive est absent du dossier de travail du lab : créez-le.",
     )
-    assert _mode(d) == 0o700, message(
-        en=f"prive/ must be 0700 (rwx------), found {oct(_mode(d))}. "
-        "Use: chmod 700 prive",
-        fr=f"prive/ doit être en 0700 (rwx------), trouvé {oct(_mode(d))}. "
-        "Utilise : chmod 700 prive",
+    mode = _mode(chemin)
+    assert mode == 0o700, message(
+        en=f"prive shows {_symbolique(mode)}. Only you must list it, add files to "
+        "it and enter it; your group and the others get nothing.",
+        fr=f"prive affiche {_symbolique(mode)}. Vous seul devez le lister, y "
+        "ajouter des fichiers et y entrer ; votre groupe et les autres n'ont "
+        "rien.",
     )

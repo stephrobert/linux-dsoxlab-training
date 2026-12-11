@@ -1,39 +1,53 @@
-# Give each file the right permissions
+# Set exact file permissions with chmod
 
 ## The situation
 
-Everything in your work directory is world-readable (`0644`), which is wrong for
-half of it. A secret must stay private, a script must be runnable, a team note
-should be readable by the group only, and you need a private directory. Fix the
-permission bits: no more, no less than needed.
+Each file carries three sets of permissions: for its owner, for its group, for
+the others. The right setting gives each one exactly what it needs, and
+nothing more. This lab has you turn needs written in words into exact
+permissions.
 
-The point: a mode can be set in two ways, one numeric and one symbolic, and it
-always reads as three triads: owner, group and others. Least privilege means
-granting exactly what is required, and nothing more.
+Validation reads the real permissions of the files, not the command typed.
 
-Method in the companion guide:
+Related lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/users-permissions-processes/change-permissions/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-The files in `challenge/work/` are all `0644`. Set the right bits.
+```bash
+dsoxlab run l1-permissions-ugo
+```
 
-### Goal
+This folder holds three files that belong to you, all in `-rw-r--r--`: you
+read and change them, everyone reads them. Set their permissions to these
+needs:
 
-1. `secret.txt` → `0600`.
-2. `deploy.sh` → `0750`.
-3. `notes.txt` → `0640`.
-4. `prive/` → directory at `0700` (to be created).
+1. `secret.txt`: only you read and change it. Your group and the others have
+   no permission.
+2. `deploy.sh`: you read, change and run it. Your group reads and runs it,
+   without changing it. The others have no permission.
+3. `notes.txt`: you read and change it. Your group only reads it. The others
+   have no permission.
+4. `prive`: create this folder. Only you can list it, add files to it and
+   enter it. Your group and the others have no permission.
 
-### Constraints
+Nobody must have the execute permission on `secret.txt` or `notes.txt`.
 
-- Only `chmod` (and `mkdir`): no need for `sudo`, you are the owner.
-- Validation reads the **actual bits** via `stat`, not the command you typed.
+## Constraints
 
-### Validation
+- `chmod` and `mkdir` are enough: you own the files, `sudo` is not needed.
+- Digits or letters, your choice: only the result counts.
+
+`dsoxlab reset l1-permissions-ugo` gives you the starting files back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-permissions-ugo
 ```
+
+Stuck? `dsoxlab hint l1-permissions-ugo` gives a hint, which costs points.
