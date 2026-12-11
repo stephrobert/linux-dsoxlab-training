@@ -1,444 +1,441 @@
-# Lab — premiers pas dans le terminal
+# Premiers pas dans le terminal
 
-## Rappel
+Votre invite dit déjà qui vous êtes, sur quelle machine et dans quel dossier.
+Ce cours vous apprend à la lire, à la vérifier avec une commande, à gagner du
+temps au clavier, puis à modifier un fichier sans quitter le terminal.
 
-[**Ouvrir un terminal et comprendre le prompt**](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/prompt-terminal/)
+Page associée : [Ouvrir un terminal et comprendre le prompt](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/prompt-terminal/).
 
-Avant même que vous ayez tapé une seule lettre, le terminal affiche déjà une
-ligne : l'**invite**, ou *prompt*. Le guide en donne la lecture : elle dit qui
-vous êtes, sur quelle machine et dans quel répertoire vous vous trouvez, et son
-dernier caractère annonce si vous travaillez en utilisateur ordinaire (`$`) ou
-en administrateur (`#`). Il rappelle aussi trois mots que l'on confond
-volontiers : le **terminal** est la fenêtre qui affiche du texte, le **shell**
-est le programme qui interprète ce que vous tapez, la **session** est la
-connexion active, du login au logout. Ce lab ajoute ce que la lecture seule ne
-dit pas : d'où vient cette ligne (la variable `PS1`), comment savoir quel shell
-tourne réellement, et quels gestes de saisie font gagner du temps dès la
-première heure.
+La structure d'une commande et la recherche d'aide viennent dans les labs
+suivants, `l1-read-a-command` et `l1-get-help`.
 
-La structure d'une commande et l'interrogation de la documentation sont traitées
-dans les labs voisins `l1-read-a-command` et `l1-get-help` : rien de tout cela
-n'est repris ici.
+## 🔧 Avant de commencer
 
-## Le cours
-
-Les exemples ci-dessous ne portent pas sur le challenge : ils travaillent dans
-`/tmp/cours-l1-terminal`, un décor que vous fabriquez et que vous jetterez à la
-fin. Le but est d'apprendre à lire son écran et à se servir de son clavier, pas
-de recopier une réponse.
-
-Toutes les sorties reproduites ici ont été relevées sur **Ubuntu 24.04.2 LTS**
-avec `GNU bash, version 5.2.21(1)-release`, **sans un seul `sudo`**. La session
-qui a servi aux captures tourne sous **zsh**, pas sous bash : chaque fois qu'un
-comportement de bash est montré, bash a été lancé explicitement, avec
-`bash -c '...'` pour une commande isolée et `script -qec "bash --norc -i"` quand
-il fallait un vrai terminal interactif.
-
-### L'invite, morceau par morceau
-
-Plantez le décor, puis ouvrez un bash **sans configuration** grâce à `--norc` :
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà lancé : le
+terminal est ouvert dans son dossier de travail. Sinon, lancez le lab :
 
 ```bash
-mkdir -p /tmp/cours-l1-terminal/atelier/notes/2026
-cd /tmp/cours-l1-terminal
-bash --norc -i
+dsoxlab run l1-first-terminal
 ```
 
-L'invite devient aussitôt `bash-5.2$` : c'est l'invite **par défaut de bash**,
-compilée dans le programme et utilisée quand aucun fichier de configuration
-n'est lu. Ni votre nom, ni la machine, ni le répertoire : tout cela vient de la
-distribution, pas de bash. Vous quitterez ce shell avec `exit`. L'invite
-habituelle d'une distribution ressemble plutôt à ceci (l'exemple du guide) :
-
-```text
-student@serveur:~$
-```
-
-| Élément | Signification |
-|---|---|
-| `student` | nom de l'utilisateur connecté |
-| `@` et `:` | séparateurs |
-| `serveur` | nom de la machine |
-| `~` | répertoire courant (`~` est le raccourci du répertoire personnel) |
-| `$` | vous êtes un utilisateur ordinaire (`#` si vous êtes root) |
-
-Sur la machine de capture, après le `cd` du décor, l'invite réelle était
-`student@poste:/tmp/cours-l1-terminal$`. Le répertoire n'y est plus `~` mais le
-chemin du décor : cette partie **suit vos déplacements**, recalculée avant
-chaque affichage. C'est la première raison de la lire.
-
-### `$` ou `#` : la distinction qui coûte cher
-
-Le guide est catégorique : si l'invite se termine par `#`, vous êtes **root**,
-l'administrateur, et une erreur peut casser le système. Restez en utilisateur
-ordinaire sauf besoin explicite.
-
-Ce caractère n'est pas choisi au hasard dans la configuration : bash le décide
-lui-même selon l'identité effective du processus. La séquence qui le produit est
-`\$` ; sur un compte ordinaire elle donne `$`, avec un identifiant effectif égal
-à 0 elle donne `#`. Les deux cas côte à côte (`${PS1@P}` demande à bash de
-développer une invite comme il le ferait à l'écran, ce qui évite d'ouvrir une
-vraie session) :
+Dans les deux cas, vous êtes dans le dossier de travail du lab. `pwd` affiche
+son chemin complet :
 
 ```bash
-bash -c 'PS1='\''\u@\h:\w\$ '\''; echo "[${PS1@P}]"'
-fakeroot -- bash -c 'PS1='\''\u@\h:\w\$ '\''; echo "[${PS1@P}]"'
+pwd
 ```
 
 ```text
-[student@poste:/tmp/cours-l1-terminal$ ]
-[root@poste:/tmp/cours-l1-terminal# ]
+/home/student/.local/share/dsoxlab/catalogs/linux/labs/linux/l1/l1-first-terminal/challenge/work
 ```
 
-> `fakeroot` n'est **pas** un moyen de devenir administrateur : il fait
-> seulement croire aux programmes qu'ils tournent en root, sans leur en donner
-> les droits. Il ne sert ici qu'à montrer le `#`. Sur une vraie session
-> d'administration (`sudo -i`), ce `#` apparaît pour de bon.
-
-Le réflexe à prendre : **avant de valider une commande destructrice, regardez le
-dernier caractère de votre invite.**
-
-### `PS1` : la recette derrière l'affichage
-
-Tout ce qui précède tient dans une variable, `PS1`, et `echo "$PS1"` en révèle
-la recette. Dans le bash sans configuration lancé plus haut, elle répond
-`\s-\v\$ `, ce qui explique le `bash-5.2$` observé : `\s` est le nom du shell,
-`\v` sa version, `\$` le caractère final. Dans un bash qui lit la configuration
-de la distribution (`bash -i`), la même commande donne autre chose :
-
-```text
-${debian_chroot:+($debian_chroot)}\u@\h:\w\$
-```
-
-On y retrouve exactement l'invite `student@poste:/tmp/cours-l1-terminal$`. Cette
-recette n'est pas tombée du ciel : sur cette machine Ubuntu, elle est écrite en
-clair dans le fichier de configuration modèle des nouveaux comptes.
+Gardez ce chemin sous les yeux : vous y reviendrez à la fin, pour le
+challenge. Le cours, lui, se fait dans votre répertoire personnel et dans
+`/tmp`. Allez dans votre répertoire personnel avec `cd`, sans rien derrière :
 
 ```bash
-grep -n 'PS1=' /etc/skel/.bashrc
+cd
 ```
+
+Dans les exemples, le compte s'appelle `student` et la machine `ubuntu-lab`.
+Chez vous, vous verrez votre nom et celui de votre machine.
+
+## 📚 1. Lire son invite, puis la vérifier
+
+Regardez votre invite :
 
 ```text
-60:    PS1='${debian_chroot:+($debian_chroot)}\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ '
-62:    PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w\$ '
-[...]
+student@ubuntu-lab:~$
 ```
 
-Deux versions, choisies selon que le terminal sait afficher des couleurs ou non :
-la ligne 62 est la version sobre, la ligne 60 la même avec des codes de couleur
-(`\[\033[01;32m\]` et compagnie) intercalés.
+Repérez trois choses : le mot avant `@`, le mot après `@`, et le dernier
+caractère.
 
-| Séquence | Ce qu'elle affiche |
-|---|---|
-| `\u` | nom de l'utilisateur |
-| `\h` | nom de la machine |
-| `\w` | répertoire courant, chemin complet (`~` pour le répertoire personnel) |
-| `\W` | répertoire courant, **dernier élément seulement** |
-| `\$` | `#` si l'identifiant effectif est 0, `$` sinon |
-| `\s` `\v` | nom et version du shell |
-
-La différence entre `\w` et `\W` se voit en deux lignes, depuis
-`/tmp/cours-l1-terminal/atelier/notes/2026` :
+Le mot avant `@` est votre nom d'utilisateur. La commande `whoami` (« qui
+suis-je ») le confirme :
 
 ```bash
-bash -c 'PS1='\''\u@\h:\w\$ '\''; echo "${PS1@P}"'
-bash -c 'PS1='\''\u@\h:\W\$ '\''; echo "${PS1@P}"'
+whoami
 ```
 
 ```text
-student@poste:/tmp/cours-l1-terminal/atelier/notes/2026$
-student@poste:2026$
+student
 ```
 
-`\W` tient dans un coin d'écran mais ne dit pas où vous êtes : deux répertoires
-`2026` situés dans deux arborescences différentes s'y affichent à l'identique.
+La commande `hostname` affiche le nom de la machine. Avant de la lancer,
+prédisez sa réponse en lisant votre invite. Puis lancez-la.
 
-### Terminal, shell, console : trois choses distinctes
+**Réponse :**
 
-La confusion la plus tenace du débutant se dissipe avec deux commandes qui **ne
-répondent pas la même chose**. Lancées d'abord dans la session de capture, puis
-à l'intérieur d'un bash :
+```text
+ubuntu-lab
+```
+
+C'est le mot après `@`. Si votre machine a un nom avec un domaine (par exemple
+`serveur.exemple.com`), l'invite n'en montre que la première partie, et
+`hostname` peut afficher le nom complet.
+
+Votre invite finit par `$` ou par `#` ? `$` veut dire compte ordinaire. `#`
+veut dire que vous êtes `root`, l'administrateur : le système ne vous
+protège plus de vos erreurs. Prenez le réflexe de regarder ce caractère avant
+toute commande qui supprime ou modifie quelque chose.
+
+Sur AlmaLinux et RHEL, l'invite est entre crochets, avec un espace à la place
+du `:` :
+
+```text
+[student@alma-lab ~]$
+```
+
+## 📚 2. Voir l'invite suivre vos déplacements
+
+La partie après `:` dit dans quel dossier vous êtes. `~` désigne votre
+répertoire personnel, celui où vous arrivez en ouvrant le terminal.
+
+`cd` change de dossier. Tapez la commande suivante, mais avant d'appuyer sur
+Entrée, prédisez ce que deviendra la fin de l'invite :
 
 ```bash
-echo "$SHELL" ; ps -p $$ -o comm=
-bash -c 'echo "$SHELL" ; ps -p $$ -o comm='
+cd /tmp
 ```
 
-```text
-/usr/bin/zsh
-zsh
-/usr/bin/zsh
-bash
-```
-
-`$SHELL` n'a pas bougé, et c'est normal : cette variable contient le shell
-**déclaré pour votre compte** dans la base des utilisateurs, pas celui qui
-tourne. Ce champ se lit directement, c'est le septième de la ligne :
-`getent passwd "$(id -u)" | cut -d: -f7` répond ici `/usr/bin/zsh`, la même
-valeur que `$SHELL`.
-
-`ps -p $$ -o comm=`, lui, interroge le processus courant : `$$` est le numéro du
-shell en cours et `comm` son nom. C'est **la** réponse fiable à la question
-« dans quel shell suis-je ? ». Les deux divergent dès qu'un shell en lance un
-autre, ce qui arrive tout le temps.
-
-Le terminal, lui, est un **autre processus**, parent du shell :
+Puis `pwd` affiche le chemin complet du dossier où vous êtes :
 
 ```bash
-ps -o pid,tty,comm --forest -p $PPID --ppid $PPID
+pwd
 ```
 
 ```text
-    PID TT       COMMAND
-1768434 ?        script
-1768437 pts/9     \_ bash
+student@ubuntu-lab:~$ cd /tmp
+student@ubuntu-lab:/tmp$ pwd
+/tmp
 ```
 
-La fenêtre (ici `script`, le programme qui a fourni le terminal pour la capture ;
-sur un bureau ce serait `gnome-terminal` ou `konsole`) et le shell qu'elle
-héberge sont bien deux processus séparés. Fermez la fenêtre, le shell meurt ;
-tapez `exit` dans le shell, la fenêtre se ferme. Ils restent distincts.
+`~` a été remplacé par `/tmp`. Sur AlmaLinux et RHEL, l'invite n'affiche que
+le dernier nom du chemin : `[student@alma-lab tmp]$`.
 
-Le lien entre les deux porte un nom de fichier, que `tty` affiche :
-`/dev/pts/9`. `pts` veut dire *pseudo-terminal*, un terminal émulé par un
-programme. La **console**, elle, est le terminal physique de la machine, celui
-que vous voyez sur l'écran branché au serveur avant même qu'un bureau graphique
-démarre ; elle existe indépendamment de toute fenêtre et porte un autre nom, que
-`ls -l /dev/tty1` montre bien présent :
-`crw--w---- 1 root tty 4, 1 juil. 14 07:50 /dev/tty1`.
+Maintenant, sans commande donnée : revenez dans votre répertoire personnel
+avec `cd` sans rien derrière, et regardez l'invite. Puis trouvez le chemin
+complet qui se cache derrière `~`.
 
-Reste la variable `TERM`, qui dit **de quel modèle de terminal** il s'agit. Elle
-sert aux programmes qui dessinent à l'écran (couleurs, position du curseur) pour
-savoir ce qu'ils ont le droit d'envoyer :
+**Réponse :**
+
+```text
+student@ubuntu-lab:/tmp$ cd
+student@ubuntu-lab:~$ pwd
+/home/student
+```
+
+`~` revient, et `pwd` montre ce qu'il veut dire : `/home/student`.
+
+## 📚 3. Lire une variable
+
+Le shell, le programme qui lit ce que vous tapez, garde des informations sous
+des noms. Ce sont des **variables**. `echo` affiche du texte, et un `$` devant
+un nom affiche la valeur de la variable.
+
+La variable `SHELL` contient le shell prévu pour votre compte :
 
 ```bash
-echo "$TERM" ; tput colors
+echo $SHELL
 ```
 
 ```text
-xterm-256color
-256
+/bin/bash
 ```
 
-> La session de capture n'ayant pas de `TERM`, la valeur a été fixée
-> explicitement sur la ligne de commande pour cette démonstration. Dans un vrai
-> terminal, c'est le terminal lui-même qui la renseigne. Un `TERM` absent ou
-> incorrect donne un affichage sans couleur, voire des caractères parasites.
+À vous : la variable `USER` contient votre nom d'utilisateur. Affichez-la, et
+comparez avec la sortie de `whoami` de l'exercice 1.
 
-### Les gestes qui font gagner du temps
-
-**La touche Tab complète.** Tapez le début d'une commande ou d'un chemin puis
-Tab : le shell termine le mot s'il n'y a qu'une possibilité. S'il y en a
-plusieurs, une **deuxième** frappe de Tab les liste toutes. La commande
-`compgen` montre ce que Tab proposerait, sans avoir à appuyer dessus :
-
-```bash
-compgen -f /etc/os-
-compgen -c sys | sort -u | head -5
-```
+**Réponse :**
 
 ```text
-/etc/os-release
-syscount-bpfcc
-syscount.bt
-sysctl
-syslinux
-systemctl
+student@ubuntu-lab:~$ echo $USER
+student
 ```
 
-Un seul candidat pour `/etc/os-`, donc Tab complète directement ; plusieurs pour
-`sys`, donc Tab-Tab affiche la liste. Complétez systématiquement : c'est plus
-rapide, et une faute de frappe dans un chemin devient impossible.
+Même nom, obtenu par deux chemins différents.
 
-**L'historique évite de retaper.** Le shell garde ce que vous avez tapé. La
-flèche Haut remonte commande par commande, `history` affiche la liste numérotée
-et `!<numéro>` rejoue une ligne :
+## 📚 4. Relancer une commande avec la flèche Haut
+
+Le shell garde la liste de ce que vous avez tapé. Vous n'avez pas besoin de
+retaper une commande.
+
+Lancez `date`. Attendez quelques secondes, appuyez sur la flèche **Haut** :
+la commande revient sur la ligne. Appuyez sur Entrée.
 
 ```text
-bash-5.2$ history
-    1  cd /tmp/cours-l1-terminal
-    2  ls atelier
-    3  pwd
-    4  history
-bash-5.2$ !2
-ls atelier
-notes
+student@ubuntu-lab:~$ date
+Fri Dec 11 09:31:39 AM UTC 2026
+student@ubuntu-lab:~$ date
+Fri Dec 11 09:31:43 AM UTC 2026
 ```
 
-`!2` **réaffiche** la commande avant de l'exécuter : vous voyez ce que vous
-relancez. Pour retrouver une ligne sans connaître son numéro, **Ctrl+R** ouvre
-une recherche dans l'historique ; tapez quelques lettres, la correspondance la
-plus récente s'affiche, Entrée l'exécute. Après la frappe de `atel`, la ligne
-affichée était :
+Les secondes ont changé : `date` lit l'horloge à chaque fois. Le format peut
+être différent chez vous, en français par exemple.
+
+Question : pourquoi le challenge refuse-t-il une date recopiée d'un exemple ?
+
+**Réponse :**
+
+La validation compare la date à l'horloge de la machine. Il faut au moins
+l'année en cours. Une date tirée d'un exemple peut être fausse.
+
+Pour retrouver une commande plus ancienne, appuyez plusieurs fois sur Haut.
+**Ctrl+R** permet aussi de chercher dans cette liste en tapant un morceau de la
+commande. C'est facultatif ici.
+
+## 📚 5. Compléter avec Tab, reprendre la main avec Ctrl+C
+
+Tab complète un nom à votre place et évite les fautes de frappe.
+
+Tapez `hostn`, sans Entrée, puis appuyez sur **Tab**. La ligne devient :
 
 ```text
-(reverse-i-search)`atel': ls atelier/notes
+student@ubuntu-lab:~$ hostname
 ```
 
-**Les raccourcis d'édition évitent la flèche Gauche.** Ils se répartissent en
-deux familles, et la distinction est utile : certains sont gérés par le
-**terminal** lui-même (ils fonctionnent même quand aucun shell n'écoute), les
-autres par la bibliothèque d'édition de bash.
-
-| Raccourci | Effet | Géré par |
-|---|---|---|
-| **Ctrl+A** | aller au début de la ligne | bash |
-| **Ctrl+E** | aller à la fin de la ligne | bash |
-| **Ctrl+U** | effacer du curseur jusqu'au début | terminal et bash |
-| **Ctrl+W** | effacer le mot avant le curseur | terminal et bash |
-| **Ctrl+L** | effacer l'écran | bash |
-| **Ctrl+R** | rechercher dans l'historique | bash |
-| **Ctrl+C** | interrompre la commande en cours | terminal |
-| **Ctrl+D** | fin de saisie ; sur une ligne vide, ferme le shell | terminal |
-
-Ce tableau n'est pas une opinion. Côté bash, `bind -P` liste les associations
-réellement en place ; voici les lignes qui nous concernent :
+Effacez la ligne avec **Ctrl+C**. Tapez maintenant `who` puis Tab. Rien ne
+se passe. Appuyez une deuxième fois sur Tab :
 
 ```text
-beginning-of-line can be found on "\C-a", "\eOH", "\e[1~", "\e[H".
-clear-screen can be found on "\C-l".
-complete can be found on "\C-i", "\e\e\000".
-end-of-line can be found on "\C-e", "\eOF", "\e[4~", "\e[F".
-possible-completions can be found on "\e=", "\e?".
-reverse-search-history can be found on "\C-r".
-unix-line-discard can be found on "\C-u".
-unix-word-rubout can be found on "\C-w".
+student@ubuntu-lab:~$ who
+who     whoami
+student@ubuntu-lab:~$ who
 ```
 
-`\C-a` se lit « Ctrl+A », et `\C-i` est le code de la touche Tab : la complétion
-est donc un raccourci comme les autres. Côté terminal, `stty -a` montre les
-caractères de contrôle interceptés avant même que le shell les voie :
+Question : pourquoi `hostn` s'est complété tout seul, et pas `who` ?
+
+**Réponse :**
+
+Une seule commande commence par `hostn`, donc Tab la complète. Plusieurs
+commandes commencent par `who` (`who` et `whoami`). Tab ne sait pas laquelle
+vous voulez. Au deuxième appui, il affiche la liste.
+
+Effacez la ligne avec Ctrl+C. Ctrl+C sert aussi à arrêter une commande qui
+tourne. `sleep 30` attend 30 secondes sans rien faire. Lancez-la, puis
+appuyez sur Ctrl+C sans attendre la fin :
 
 ```text
-intr = ^C; quit = ^\; erase = ^?; kill = ^U; eof = ^D; eol = <undef>;
-[...]
-werase = ^W; lnext = ^V; discard = ^O; min = 1; time = 0;
-```
-
-`intr = ^C` signifie que le terminal transforme ce caractère en signal
-d'interruption : c'est pourquoi **Ctrl+C** fonctionne même sur un programme qui
-ne connaît rien de bash. Vérification, avec une commande qui dure :
-
-```text
-bash-5.2$ sleep 30
+student@ubuntu-lab:~$ sleep 30
 ^C
-bash-5.2$ echo "code retour = $?"
-code retour = 130
+student@ubuntu-lab:~$
 ```
 
-Le `130` est la signature d'une commande tuée par Ctrl+C. Enfin, **Ctrl+D** sur
-une ligne **vide** ferme la session : c'est l'équivalent clavier de `exit`.
+L'invite revient tout de suite.
 
-### Écrire dans un fichier sans quitter le terminal
+| Touche | Effet |
+|---|---|
+| Tab | complète un nom ; deux fois, liste les choix |
+| Flèche Haut | rappelle la commande précédente |
+| Ctrl+C | arrête la commande en cours, ou efface la ligne |
+| Ctrl+D sur une ligne vide | ferme le terminal, comme `exit` |
 
-Jusqu'ici vous avez lu. Un administrateur passe pourtant sa journée à
-**modifier** des fichiers, et la plupart des serveurs n'ont aucune interface
-graphique : l'éditeur est donc un outil de base, au même titre que `cd`.
+N'essayez pas Ctrl+D maintenant : il fermerait votre terminal.
 
-Deux éditeurs sont présents à peu près partout. Le premier s'apprend en une
-minute, le second est celui sur lequel on tombe quand le premier manque.
+## 📚 6. Créer un fichier avec nano
 
-#### `nano` : celui qui affiche ses commandes
+Un serveur n'a souvent pas d'interface graphique. Pour modifier un fichier,
+on utilise un éditeur qui tourne dans le terminal. `nano` est le plus simple.
 
-Fabriquez un fichier de démonstration, sans rapport avec quoi que ce soit :
+Ouvrez un nouveau fichier, le carnet du cours :
 
 ```bash
-nano /tmp/demo-carnet.txt
+nano /tmp/carnet.txt
 ```
-
-L'écran se remplit, et le bandeau du bas liste les raccourcis :
 
 ```text
-  GNU nano 7.2                    /tmp/demo-carnet.txt
-lundi : sauvegarde des bases
-mardi : rotation des journaux
+  GNU nano 7.2                     /tmp/carnet.txt
 
-^G Aide       ^O Écrire     ^W Chercher   ^K Couper
-^X Quitter    ^R Lire fich. ^\ Remplacer  ^U Coller
+
+
+
+                                  [ New File ]
+^G Help      ^O Write Out ^W Where Is  ^K Cut       ^T Execute   ^C Location
+^X Exit      ^R Read File ^\ Replace   ^U Paste     ^J Justify   ^/ Go To Line
 ```
 
-Le curseur écrit directement : tapez votre texte comme dans n'importe quel
-éditeur. Le `^` du bandeau désigne la touche **Ctrl**, donc `^O` se lit
-« Ctrl+O ». La séquence complète tient en trois gestes :
+Le bandeau du bas liste les raccourcis. `^` veut dire **Ctrl** : `^O` se lit
+Ctrl+O. Votre système peut afficher ces libellés en français. Les touches
+restent les mêmes.
 
-1. **Ctrl+O** pour écrire le fichier. nano affiche le nom proposé en bas,
-   confirmez par **Entrée**.
-2. **Ctrl+X** pour quitter.
-3. Si vous quittez sans avoir écrit, nano demande `Sauver le fichier modifié ?`
-   et attend `O`, `N` ou Ctrl+C pour annuler.
-
-Vérifiez le résultat sans rouvrir l'éditeur :
+Tapez ces trois lignes :
 
 ```text
-bash-5.2$ cat /tmp/demo-carnet.txt
-lundi : sauvegarde des bases
-mardi : rotation des journaux
+# Ne pas effacer cette ligne
+SHELL: <à remplir>
+TERMINAL: <à remplir>
 ```
 
-#### `vi` : celui dont on n'arrive pas à sortir
+Enregistrez avec **Ctrl+O**. nano propose le nom du fichier en bas :
+confirmez avec **Entrée**. Le message `[ Wrote 3 lines ]` s'affiche. Quittez
+avec **Ctrl+X**.
 
-`nano` n'est pas toujours installé, `vi` l'est quasiment toujours. Sa
-particularité déroute : il démarre en **mode normal**, où les touches sont des
-**commandes** et non du texte. Taper « bonjour » ne l'écrit pas, ça exécute sept
-commandes.
+`cat` affiche le contenu d'un fichier. Vérifiez votre carnet :
 
 ```bash
-vi /tmp/demo-carnet.txt
+cat /tmp/carnet.txt
 ```
 
-| Vous voulez | Tapez | Remarque |
+```text
+# Ne pas effacer cette ligne
+SHELL: <à remplir>
+TERMINAL: <à remplir>
+```
+
+Si le terminal répond `nano: command not found`, nano n'est pas installé. Les
+images minimales ne l'ont pas. Installez-le avec `sudo apt install nano` sur
+Debian ou Ubuntu, `sudo dnf install nano` sur AlmaLinux ou RHEL. Ou passez à
+vi, à l'exercice 8.
+
+## 📚 7. Modifier un fichier sans casser sa structure
+
+C'est le geste du challenge, appris ici sur le carnet.
+
+Il vous faut deux valeurs. La première s'obtient avec une commande déjà vue :
+le shell de votre compte. La seconde est nouvelle : `tty` affiche le nom du
+terminal dans lequel vous tapez.
+
+```bash
+tty
+```
+
+```text
+/dev/pts/1
+```
+
+Le terminal et le shell sont deux choses différentes. Le terminal affiche le
+texte. Le shell lit vos commandes.
+
+À vous, sans commande donnée : rouvrez le carnet avec le même éditeur.
+Remplacez chaque `<à remplir>` par la vraie valeur. Ne touchez pas à la ligne
+qui commence par `#`. Enregistrez, quittez, puis affichez le carnet.
+
+Pour reprendre une valeur, sélectionnez-la dans le terminal et copiez-la avec
+Ctrl+Maj+C, puis collez-la dans nano avec Ctrl+Maj+V, comme dans la leçon. Si
+le collage ne marche pas dans votre terminal, retapez la valeur : elle est
+courte.
+
+**Réponse :**
+
+```text
+student@ubuntu-lab:~$ cat /tmp/carnet.txt
+# Ne pas effacer cette ligne
+SHELL: /bin/bash
+TERMINAL: /dev/pts/1
+```
+
+La ligne `#` est toujours là, il ne reste aucun `<à remplir>`, et
+`TERMINAL` vaut un `/dev/pts/` suivi d'un numéro. Le vôtre peut être différent.
+
+Si `cat` montre encore `<à remplir>`, que s'est-il passé ?
+
+**Réponse :**
+
+Les modifications n'ont pas été enregistrées. En quittant avec Ctrl+X sans
+Ctrl+O, nano demande :
+
+```text
+Save modified buffer?
+ Y Yes
+ N No           ^C Cancel
+```
+
+Avec `N`, il quitte sans rien écrire. Rouvrez le carnet, refaites les
+modifications, puis enregistrez avec Ctrl+O et Entrée avant Ctrl+X. Vous
+pouvez aussi répondre `Y` à cette question, puis Entrée pour garder le nom.
+
+## 📚 8. Sortir de vi sans rien abîmer
+
+`vi` est installé presque partout, même quand nano manque. Certaines commandes
+l'ouvrent aussi toutes seules. Il faut donc savoir en sortir.
+
+vi démarre en **mode commande** : les lettres que vous tapez sont des ordres,
+pas du texte. Les quatre gestes à connaître :
+
+| Vous voulez | Tapez |
+|---|---|
+| écrire du texte | `i`, puis votre texte (`-- INSERT --` s'affiche en bas) |
+| revenir au mode commande | Échap |
+| enregistrer et quitter | Échap, puis `:wq` et Entrée |
+| quitter sans enregistrer | Échap, puis `:q!` et Entrée |
+
+Ouvrez le carnet avec vi :
+
+```bash
+vi /tmp/carnet.txt
+```
+
+Tapez le mot `bonjour`, sans rien faire d'autre. Regardez l'écran :
+
+```text
+# Ne pas effacer cette ligne
+njour
+SHELL: /bin/bash
+TERMINAL: /dev/pts/1
+~
+-- INSERT --                                                  2,6           All
+```
+
+Le mot n'est pas écrit en entier. `b` a déplacé le curseur, `o` a ouvert une
+nouvelle ligne et fait passer vi en mode insertion. Seul `njour` a été écrit.
+
+À vous : sortez de vi sans enregistrer ce qui vient de se passer. Puis vérifiez
+que le carnet est intact.
+
+**Réponse :**
+
+Échap, puis `:q!` et Entrée. Le carnet n'a pas changé :
+
+```text
+student@ubuntu-lab:~$ cat /tmp/carnet.txt
+# Ne pas effacer cette ligne
+SHELL: /bin/bash
+TERMINAL: /dev/pts/1
+```
+
+Les commandes qui ouvrent un éditeur toutes seules lisent la variable
+`EDITOR`. Quand elle est vide, elles prennent souvent vi.
+
+## 🧹 Nettoyage
+
+Supprimez le carnet. `rm` supprime un fichier sans demander de confirmation,
+et rien ne part dans une corbeille.
+
+```bash
+rm /tmp/carnet.txt
+```
+
+```text
+student@ubuntu-lab:~$ cat /tmp/carnet.txt
+cat: /tmp/carnet.txt: No such file or directory
+```
+
+## 🎯 Le challenge
+
+Revenez dans le dossier de travail du lab : tapez `cd`, une espace, puis le
+chemin relevé au début avec `pwd`. Collez-le avec Ctrl+Maj+V, ou tapez-le en
+vous aidant de Tab à chaque nom de dossier. L'invite change : le dossier
+affiché se termine maintenant par `work`.
+
+Affichez le fichier du challenge, sans le modifier pour l'instant :
+
+```bash
+cat premiers-pas.txt
+```
+
+Vous y voyez des lignes d'en-tête qui commencent par `#`, puis quatre lignes
+`USER`, `MACHINE`, `HOME` et `DATE` qui attendent leur valeur. Suivez
+maintenant l'énoncé du challenge (`dsoxlab challenge`). Si vous abîmez le
+fichier, `dsoxlab reset l1-first-terminal` vous rend le fichier de départ.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
 |---|---|---|
-| écrire du texte | `i` | passe en mode insertion, `-- INSERTION --` s'affiche en bas |
-| revenir aux commandes | **Échap** | à faire avant toute commande `:` |
-| enregistrer et quitter | `:wq` puis Entrée | `w` pour write, `q` pour quit |
-| quitter **sans** enregistrer | `:q!` puis Entrée | le `!` force l'abandon des modifications |
-
-La question « comment je sors de vim » a sa réponse : **Échap**, puis `:q!`,
-puis Entrée. Le réflexe à prendre est d'appuyer sur Échap dès qu'on ne sait plus
-où l'on en est, ce qui ramène toujours au mode normal.
-
-#### Quel éditeur se lance tout seul
-
-Certaines commandes (`crontab -e`, `visudo`, `systemctl edit`) ouvrent un
-éditeur sans vous demander lequel. Elles suivent la variable `EDITOR` :
-
-```text
-bash-5.2$ echo "$EDITOR"
-
-bash-5.2$ EDITOR=nano
-bash-5.2$ echo "$EDITOR"
-nano
-```
-
-Vide, le système retombe sur son défaut, souvent `vi`. C'est la raison pour
-laquelle il faut connaître les quatre gestes de survie ci-dessus, même si vous
-préférez `nano`.
-
-Effacez la démonstration :
-
-```bash
-rm /tmp/demo-carnet.txt
-```
-
-### Dépannage
-
-| Symptôme | Cause probable | Vérification |
-|---|---|---|
-| l'invite affiche `#` | vous êtes root, ou dans un `sudo -i` | `id -u` ; s'il répond `0`, sortez avec `exit` |
-| l'invite se réduit à `bash-5.2$` | le shell ne lit pas la configuration du compte | relancer sans `--norc`, ou vérifier `~/.bashrc` |
-| `echo "$SHELL"` ne correspond pas au shell utilisé | `$SHELL` donne le shell déclaré, pas celui qui tourne | `ps -p $$ -o comm=` |
-| Tab ne complète rien | aucun candidat, ou complétion non installée | `compgen -c <début>` pour voir les candidats |
-| `\$` dans `PS1` affiche toujours `$` | `PS1` a été défini entre guillemets **doubles**, où `\$` devient un `$` littéral | redéfinir `PS1` entre guillemets **simples** |
-| affichage sans couleur, ou caractères parasites | `TERM` absent ou incorrect | `echo "$TERM"` puis `tput colors` |
-| les raccourcis Ctrl+quelque chose ne répondent pas | vous n'êtes pas dans une saisie interactive du shell | `tty` doit répondre un `/dev/pts/...` |
-| Ctrl+D ne ferme pas le shell | la variable `IGNOREEOF` est définie | utiliser `exit` |
-| `nano : commande introuvable` | l'éditeur n'est pas installé (fréquent sur une image minimale) | utiliser `vi`, présent partout |
-| impossible de sortir de `vi` | vous êtes en mode insertion | **Échap**, puis `:q!`, puis Entrée |
-| dans `vi`, le texte tapé déclenche des actions | vous êtes en mode normal, pas en insertion | **Échap** puis `i` pour insérer |
-
-Pour finir, quittez le bash jetable et effacez le décor :
-
-```bash
-exit
-rm -rf /tmp/cours-l1-terminal
-```
+| l'invite finit par `#` | vous êtes `root` | si vous êtes passé root avec `sudo -i`, tapez `exit` pour revenir à votre compte |
+| Tab ne complète rien | aucune commande ne commence ainsi, ou il y en a plusieurs | appuyez une deuxième fois sur Tab pour voir la liste |
+| `nano: command not found` | nano n'est pas installé | installez-le (exercice 6), ou utilisez vi |
+| impossible de sortir de vi | vi attend une commande | Échap, puis `:q!` et Entrée |
+| dans vi, les lettres font des actions bizarres | vi est en mode commande | Échap, puis `i` pour écrire |
+| `cat` montre l'ancien contenu | le fichier n'a pas été enregistré | rouvrez-le, puis Ctrl+O et Entrée dans nano |

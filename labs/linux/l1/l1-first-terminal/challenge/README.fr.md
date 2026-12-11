@@ -1,55 +1,57 @@
-# La première fenêtre de terminal
+# Premiers pas dans le terminal
 
 ## La situation
 
-Un terminal s'ouvre et n'affiche presque rien : une ligne d'invite et un curseur
-qui clignote. Cette ligne dit pourtant déjà qui tu es, sur quelle machine et où
-tu te trouves, et le shell qui se tient derrière connaît un certain nombre
-d'autres choses sur ta session, à condition de savoir les lui demander.
+Vous venez d'ouvrir votre premier terminal. Avant d'aller plus loin, vous
+relevez quatre informations sur votre session : qui vous êtes, le nom de la
+machine, votre répertoire personnel et la date du système.
 
-Ce lab te fait relever quatre de ces valeurs sur ta propre machine : qui tu es,
-comment s'appelle la machine, où est ton répertoire personnel, et quelle heure il
-est pour le système. N'invente rien et ne devine rien : la validation compare tes
-réponses à l'état réel de la session.
+La validation compare vos réponses à l'état réel de la machine. Une valeur
+inventée ou recopiée d'un exemple échoue.
 
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/prompt-terminal/
 
-## Premiers pas dans le terminal
+## Mission
 
-### Mission
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation (TUI), le
+lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne de
+commande, lancez le lab, il vous y place :
 
-Le fichier `challenge/work/premiers-pas.txt` **existe déjà** : il contient les
-quatre clés et leurs placeholders. **Édite-le** (avec `nano`, `vim` ou ton
-éditeur) pour y reporter les quatre valeurs réelles de ta machine. Ne le recrée
-pas avec une redirection `>`, tu effacerais les clés que la validation cherche.
-
-N'invente rien, ne devine pas : lance les commandes et reporte la sortie réelle.
-
-### Contraintes
-
-- **Les quatre champs doivent être remplis** : `USER`, `MACHINE`, `HOME`, `DATE`.
-- **Aucun placeholder ne doit subsister** : chaque `<value>` doit être remplacé.
-- `DATE` doit être la sortie de la commande `date` (n'importe quel format raisonnable).
-- `HOME` doit être un chemin commençant par `/`.
-
-### Structure attendue du fichier
-
+```bash
+dsoxlab run l1-first-terminal
 ```
+
+Ce dossier contient déjà le fichier
+`premiers-pas.txt`, avec quatre lignes à compléter :
+
+```text
 USER: <value>
 MACHINE: <value>
 HOME: <value>
 DATE: <value>
 ```
 
-### Commandes utiles
+Ouvrez ce fichier dans un éditeur et remplacez chaque `<value>` par la vraie
+valeur :
 
-- `whoami` → nom de l'utilisateur courant
-- `hostname` → nom de la machine
-- `echo $HOME` → répertoire personnel
-- `date` → date et heure courantes
+- `USER` : votre nom d'utilisateur ;
+- `MACHINE` : le nom de la machine ;
+- `HOME` : le chemin complet de votre répertoire personnel. Il est rangé dans
+  la variable `HOME` ;
+- `DATE` : la sortie de la commande `date`, lancée maintenant.
 
-### Validation
+## Contraintes
+
+- Modifiez le fichier dans un éditeur. Ne le recréez pas.
+- Gardez les lignes d'en-tête qui commencent par `#`.
+- Il ne doit plus rester aucun `<value>`.
+- Recopiez les valeurs telles que le système les affiche, sans les deviner.
+
+Si vous abîmez le fichier, `dsoxlab reset l1-first-terminal` vous rend le
+fichier de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-first-terminal

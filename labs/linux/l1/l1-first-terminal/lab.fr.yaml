@@ -1,2 +1,2 @@
 title: "Premiers pas dans le terminal"
-description: "Exécutez les commandes de base (whoami, pwd, hostname, date) et capturez leur sortie dans un fichier."
+description: "Relevez votre utilisateur, le nom de la machine, votre répertoire personnel et la date, puis reportez-les dans un fichier en le modifiant."

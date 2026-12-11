@@ -1,13 +1,13 @@
 id: l1-first-terminal
 title: First steps in the terminal
-description: Run basic commands (whoami, pwd, hostname, date) and capture the output
-  in a file.
+description: Record your user, the machine name, your home directory and the date,
+  then write them into a file by editing it.
 section: l1
 lab_type: lab
 level: l1
 bloc: 0
 difficulty: beginner
-estimated_time: 15m
+estimated_time: 25m
 runtime:
   type: shell
   workdir: challenge/work
@@ -20,7 +20,7 @@ distros:
 skills:
 - terminal-basics
 - shell-commands
-- output-redirection
+- text-editing
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/prompt-terminal/
 track:
 - fondamentaux
