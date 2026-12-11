@@ -1,16 +1,17 @@
-"""test_functional.py — l1-bash-script
+"""test_functional.py : l1-bash-script
 
-Prouve le COMPORTEMENT du script exécuté, pas son texte : on lance `./rapport.sh`
-(ce qui exige un shebang + le bit exécutable), on lit sa sortie et son code de
-retour, et on le rejoue sur un cas « tout up » généré à la volée pour prouver que
-la condition n'est pas codée en dur.
+Prouve le COMPORTEMENT du script exécuté, pas son texte : on lance
+`./rapport.sh <fichier>` (ce qui exige un shebang et le bit exécutable), on lit
+sa sortie et son code de retour, puis on le rejoue sur un fichier tout-up
+généré à la volée, pour prouver que le comptage et la condition dépendent du
+fichier reçu.
 
-Point de départ : `serveurs.txt` (up=3, down=2), copié par `dsoxlab run`.
+Le fichier d'état passé au script est celui de DÉPART (fixtures/serveurs.txt) :
+les attendus s'y calculent. Les messages ne donnent pas la commande.
 """
 from __future__ import annotations
 
 import pathlib
-import re
 import stat
 import subprocess
 
@@ -18,71 +19,120 @@ from conftest import message
 
 WORK = pathlib.Path(".")
 SCRIPT = WORK / "rapport.sh"
+DEPART = pathlib.Path(__file__).resolve().parents[2] / "fixtures" / "serveurs.txt"
 
 
-def _run(arg: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["./rapport.sh", arg],
-        capture_output=True,
-        text=True,
-        timeout=15,
-        check=False,
+def _attendu(chemin: pathlib.Path) -> tuple[int, int]:
+    etats = [ligne.split()[1] for ligne in chemin.read_text(encoding="utf-8").splitlines() if ligne.strip()]
+    return etats.count("up"), etats.count("down")
+
+
+def _present() -> None:
+    assert SCRIPT.is_file(), message(
+        en="rapport.sh is missing from the lab's work folder.",
+        fr="rapport.sh est absent du dossier de travail du lab.",
     )
 
 
-def _counts(stdout: str) -> tuple[int, int]:
-    up = re.search(r"UP=(\d+)", stdout)
-    down = re.search(r"DOWN=(\d+)", stdout)
-    assert up and down, message(
-        en=f"The output must contain \"UP=<n>\" and \"DOWN=<n>\". Got:\n{stdout}",
-        fr=f"La sortie doit contenir « UP=<n> » et « DOWN=<n> ». Obtenu :\n{stdout}",
-    )
-    return int(up.group(1)), int(down.group(1))
+def _lancer(fichier: pathlib.Path) -> subprocess.CompletedProcess[str]:
+    _present()
+    try:
+        return subprocess.run(
+            ["./rapport.sh", str(fichier)],
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+    except PermissionError:
+        raise AssertionError(message(
+            en="rapport.sh cannot be run: it is not executable.",
+            fr="rapport.sh ne peut pas être lancé : il n'est pas exécutable.",
+        )) from None
+    except OSError:
+        raise AssertionError(message(
+            en="rapport.sh cannot be run: its first line does not name the "
+            "program that must read it.",
+            fr="rapport.sh ne peut pas être lancé : sa première ligne ne nomme "
+            "pas le programme qui doit le lire.",
+        )) from None
 
 
-def test_script_exists_shebang_executable() -> None:
-    assert SCRIPT.exists(), message(
-        en="rapport.sh is missing. Create the script in challenge/work/.",
-        fr="rapport.sh manquant. Crée le script dans challenge/work/.",
+def _comptes(res: subprocess.CompletedProcess[str]) -> tuple[int, int]:
+    lignes = [ligne.strip() for ligne in res.stdout.splitlines() if ligne.strip()]
+    forme = (
+        len(lignes) == 2
+        and lignes[0].startswith("UP=") and lignes[0][3:].isdigit()
+        and lignes[1].startswith("DOWN=") and lignes[1][5:].isdigit()
     )
-    first = SCRIPT.read_text(encoding="utf-8").splitlines()[:1]
-    assert first and first[0].startswith("#!"), message(
-        en="rapport.sh must start with a shebang, e.g. #!/usr/bin/env bash",
-        fr="rapport.sh doit commencer par un shebang, ex. #!/usr/bin/env bash",
+    assert forme, message(
+        en="rapport.sh must print exactly two lines, UP=<n> then DOWN=<n>, "
+        f"and nothing else. It printed {len(lignes)} line(s).",
+        fr="rapport.sh doit afficher exactement deux lignes, UP=<n> puis "
+        f"DOWN=<n>, et rien d'autre. Il a affiché {len(lignes)} ligne(s).",
     )
+    return int(lignes[0][3:]), int(lignes[1][5:])
+
+
+def test_shebang() -> None:
+    """rapport.sh commence par un shebang."""
+    _present()
+    premiere = SCRIPT.read_text(encoding="utf-8").splitlines()[:1]
+    assert premiere and premiere[0].startswith("#!"), message(
+        en="The first line of rapport.sh must say which program reads the "
+        "script: it starts with #!.",
+        fr="La première ligne de rapport.sh doit dire quel programme lit le "
+        "script : elle commence par #!.",
+    )
+
+
+def test_executable() -> None:
+    """rapport.sh porte le bit exécutable pour son propriétaire."""
+    _present()
     assert stat.S_IMODE(SCRIPT.stat().st_mode) & 0o100, message(
-        en="rapport.sh must be executable: chmod +x rapport.sh",
-        fr="rapport.sh doit être exécutable : chmod +x rapport.sh",
+        en="rapport.sh is not executable for you: ./rapport.sh would be refused.",
+        fr="rapport.sh n'est pas exécutable pour vous : ./rapport.sh serait "
+        "refusé.",
     )
 
 
-def test_counts_and_exit_on_down() -> None:
-    """Sur serveurs.txt : UP=3, DOWN=2, et code de retour non nul (des hôtes down)."""
-    res = _run("serveurs.txt")
-    up, down = _counts(res.stdout)
-    assert (up, down) == (3, 2), message(
-        en=f"UP=3 DOWN=2 expected on serveurs.txt, got UP={up} DOWN={down}.",
-        fr=f"Attendu UP=3 DOWN=2 sur serveurs.txt, obtenu UP={up} DOWN={down}.",
+def test_comptes_en_deux_lignes() -> None:
+    """Sur le fichier de départ : les bons comptes, en exactement deux lignes."""
+    up, down = _comptes(_lancer(DEPART))
+    attendu_up, attendu_down = _attendu(DEPART)
+    assert (up, down) == (attendu_up, attendu_down), message(
+        en=f"On serveurs.txt, rapport.sh prints UP={up} DOWN={down}: the counts "
+        "do not match the file. Count the up and the down lines again by hand.",
+        fr=f"Sur serveurs.txt, rapport.sh affiche UP={up} DOWN={down} : les "
+        "comptes ne correspondent pas au fichier. Recomptez à la main les "
+        "lignes up et down.",
     )
+
+
+def test_code_non_nul_si_down() -> None:
+    """Sur le fichier de départ, qui contient des down : code de retour non nul."""
+    res = _lancer(DEPART)
     assert res.returncode != 0, message(
-        en="The script must exit with an error (code != 0) when at least one host is down.",
-        fr="Le script doit sortir en erreur (code != 0) quand au moins un hôte est down.",
+        en="On serveurs.txt, which has down hosts, rapport.sh exits with code 0. "
+        "It must exit with an error code when at least one host is down.",
+        fr="Sur serveurs.txt, qui contient des hôtes down, rapport.sh sort avec "
+        "le code 0. Il doit sortir en erreur quand au moins un hôte est down.",
     )
 
 
-def test_exit_zero_when_all_up(tmp_path: pathlib.Path) -> None:
-    """Sur un fichier tout-up généré : DOWN=0 et code de retour 0 (condition réelle)."""
-    f = tmp_path / "tout-up.txt"
-    f.write_text("a up\nb up\nc up\n", encoding="utf-8")
-    res = _run(str(f))
-    up, down = _counts(res.stdout)
+def test_tout_up(tmp_path: pathlib.Path) -> None:
+    """Sur un fichier sans down : DOWN=0 et code de retour 0."""
+    fichier = tmp_path / "tout-up.txt"
+    fichier.write_text("alpha up\nbeta up\ngamma up\n", encoding="utf-8")
+    up, down = _comptes(_lancer(fichier))
     assert (up, down) == (3, 0), message(
-        en=f"UP=3 DOWN=0 expected on an all-up file, got UP={up} DOWN={down}.",
-        fr=f"Attendu UP=3 DOWN=0 sur un fichier tout-up, obtenu UP={up} DOWN={down}.",
+        en=f"On another file, with three up hosts, rapport.sh prints UP={up} "
+        f"DOWN={down}: it must read the file it receives as first argument.",
+        fr=f"Sur un autre fichier, avec trois hôtes up, rapport.sh affiche "
+        f"UP={up} DOWN={down} : il doit lire le fichier reçu en premier "
+        "argument.",
     )
+    res = _lancer(fichier)
     assert res.returncode == 0, message(
-        en="The script must exit with code 0 when no host is down "
-        "(the condition must depend on the real number of downs, not be hard-coded).",
-        fr="Le script doit sortir avec le code 0 quand aucun hôte n'est down "
-        "(la condition doit dépendre du nombre réel de down, pas être codée en dur).",
+        en="On a file without any down host, rapport.sh exits with an error. "
+        "The exit code must depend on the real count, not be written in advance.",
+        fr="Sur un fichier sans hôte down, rapport.sh sort en erreur. Le code de "
+        "sortie doit dépendre du vrai comptage, pas être écrit d'avance.",
     )
