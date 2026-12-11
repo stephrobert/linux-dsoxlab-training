@@ -95,8 +95,9 @@ echo "ligne A" > important.txt
 cat important.txt
 ```
 
-Before running the next line, predict: what will `important.txt` hold
-afterwards?
+`grep WARN file` prints the lines of the file that contain the word `WARN`.
+Here, the file `absent.txt` does not exist. Before running the next line,
+predict: what will `important.txt` hold afterwards?
 
 ```bash
 grep WARN absent.txt > important.txt

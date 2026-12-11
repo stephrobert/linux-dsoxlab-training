@@ -1,89 +1,173 @@
 ---
-# État initial : le disque supplémentaire est formaté en XFS (avec un fichier
-# temoin) mais NON monté, autofs installé, aucune carte pour /autofs. L'apprenant
-# configure l'automontage. Joué par dsoxlab run (ansible-runner).
-#
-# Les tâches shell utilisent la forme dict `cmd:` (et non `shell: |` free-form)
-# pour éviter le split_args d'Ansible sur les blocs longs à quotes/globs.
-- name: Setup autofs-ondemand lab
+# Lab sur deux machines (rôles dsoxlab) :
+#   - lab_server (alma-rhcsa-2) : exporte /srv/essai et /srv/archives en NFS,
+#     pour le cas NFS du cours (fichier /etc/exports.d/l2-autofs.exports).
+#   - lab_target (alma-rhcsa-1) : autofs installé, aucune carte du lab ; le
+#     disque de réserve porte deux partitions XFS non montées : vdb1 pour le
+#     challenge (témoin marker.txt), vdb2 pour le cours (bienvenue.txt).
+# Joué par dsoxlab run (ansible-runner).
+
+- name: NFS server, test exports for the course (lab_server)
+  hosts: lab_server
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Install nfs-utils
+      ansible.builtin.package:
+        name: nfs-utils
+        state: present
+
+    - name: Create the exported directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /srv/essai
+        - /srv/archives
+
+    - name: Put the served files
+      ansible.builtin.copy:
+        dest: "{{ item.fichier }}"
+        content: "{{ item.texte }}"
+        mode: "0644"
+      loop:
+        - { fichier: /srv/essai/bienvenue.txt, texte: "partage d'essai du cours\n" }
+        - { fichier: /srv/archives/2025.txt, texte: "archives en lecture seule\n" }
+
+    - name: Declare the exports of the course
+      ansible.builtin.copy:
+        dest: /etc/exports.d/l2-autofs.exports
+        mode: "0644"
+        content: |
+          /srv/essai    10.10.30.0/24(rw,sync,no_subtree_check)
+          /srv/archives 10.10.30.0/24(ro,sync,no_subtree_check)
+
+    - name: Enable and start nfs-server
+      ansible.builtin.systemd_service:
+        name: nfs-server
+        enabled: true
+        state: started
+
+    - name: Re-export all shares
+      ansible.builtin.command: exportfs -ra
+      changed_when: false
+
+    - name: Open the firewall for NFS
+      ansible.builtin.shell: |
+        set -e
+        if ! systemctl -q is-active firewalld; then exit 0; fi
+        for s in nfs rpc-bind mountd; do
+          firewall-cmd -q --permanent --add-service="$s"
+        done
+        firewall-cmd -q --reload
+      changed_when: false
+
+- name: Client, autofs and the two partitions (lab_target)
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Install autofs + xfsprogs + parted
+    - name: Install autofs and the storage tools
       ansible.builtin.package:
         name:
           - autofs
+          - nfs-utils
           - xfsprogs
           - parted
           - util-linux
+          - psmisc
         state: present
 
-    - name: Detect the additional block device (not the root disk)
-      ansible.builtin.shell:
-        cmd: |
-          set -e
-          root_src=$(findmnt -no SOURCE /)
-          root_disk=$(lsblk -no pkname "$root_src" 2>/dev/null | head -1)
-          extra=$(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}' \
-                  | grep -v "^${root_disk}$" | head -1)
-          [ -n "$extra" ] || { echo "no additional disk found" >&2; exit 1; }
-          echo "DISK=/dev/${extra}" > /root/autofs-disk.env
-        creates: /root/autofs-disk.env
-
-    - name: Prepare an XFS partition with a marker file, left UNMOUNTED
-      ansible.builtin.shell:
-        cmd: |
-          set -e
-          . /root/autofs-disk.env
-          umount /autofs/data 2>/dev/null || true
-          umount "${DISK}"* 2>/dev/null || true
-          wipefs -a "$DISK"
-          sgdisk --zap-all "$DISK" 2>/dev/null || true
-          parted -s "$DISK" mklabel gpt
-          parted -s "$DISK" mkpart primary 1MiB 1025MiB
-          partprobe "$DISK"
-          # Le noeud de la partition est cree par udev, de facon ASYNCHRONE : juste
-          # apres partprobe, /dev/vdb1 peut ne pas exister encore. Une version
-          # anterieure testait dans la milliseconde et retombait sur un repli
-          # ${DISK}p1, valable pour nvme0n1p1 ou mmcblk0p1 mais jamais
-          # pour un disque virtio : le nom faux partait ensuite dans un fichier,
-          # et la solution echouait sur « No such file or directory ». On attend
-          # donc un noeud qui EXISTE, au lieu de deviner son nom.
-          udevadm settle --timeout=30 2>/dev/null || true
-          part=""
-          for _ in $(seq 1 30); do
-            if [ -b "${DISK}1" ]; then part="${DISK}1"; break; fi
-            if [ -b "${DISK}p1" ]; then part="${DISK}p1"; break; fi
-            sleep 1
-          done
-          if [ -z "$part" ]; then
-            echo "Aucune partition apparue sur $DISK apres partprobe." >&2
-            exit 1
-          fi
-          mkfs.xfs -f "$part"
-          mkdir -p /mnt/seed && mount "$part" /mnt/seed
-          echo "monte par autofs" > /mnt/seed/marker.txt
-          umount /mnt/seed && rmdir /mnt/seed
-          echo "PART=${part}" >> /root/autofs-disk.env
-          touch /root/.autofs-lab-ready
-        creates: /root/.autofs-lab-ready
-
-    - name: Clean any leftover autofs config for /autofs
-      ansible.builtin.shell:
-        cmd: |
-          rm -f /etc/auto.master.d/lab.autofs /etc/auto.lab
-          systemctl restart autofs 2>/dev/null || true
+    - name: Remove the maps of the lab and of the course, then reload autofs
+      ansible.builtin.shell: |
+        set -e
+        rm -f /etc/auto.master.d/lab.autofs /etc/auto.lab
+        rm -f /etc/auto.master.d/essai.autofs /etc/auto.essai /etc/auto.tardif /etc/auto.partages
+        systemctl enable --now autofs
+        systemctl restart autofs
       changed_when: false
 
+    - name: Check whether the disk is already prepared
+      ansible.builtin.shell: |
+        [ -f /root/.autofs-lab-ready ] && [ -f /root/autofs-disk.env ] || exit 1
+        . /root/autofs-disk.env
+        [ "$(lsblk -no LABEL "$PART")" = defi ] && [ "$(lsblk -no LABEL "$PART_COURS")" = essai ]
+      register: deja_pret
+      changed_when: false
+      failed_when: false
+
+    - name: Build the two XFS partitions, left unmounted
+      ansible.builtin.shell: |
+        set -e
+        root_src=$(findmnt -no SOURCE /)
+        root_disk=$(lsblk -no pkname "$root_src" 2>/dev/null | head -1)
+        extra=$(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}' \
+                | grep -v "^${root_disk}$" | head -1)
+        [ -n "$extra" ] || { echo "no additional disk found" >&2; exit 1; }
+        DISK="/dev/${extra}"
+        # Le disque sert à tous les labs de stockage : un processus laissé par un
+        # autre lab peut tenir un de ses montages. On arrête ce processus, puis on démonte.
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
+        done
+        # Lignes de /etc/fstab qui désignent un système de fichiers de ce disque : elles
+        # ne désigneraient plus rien après effacement. On les retire tant que leur
+        # source se résout encore.
+        sur_disque=$(lsblk -lnpo NAME "$DISK" | xargs -n1 realpath)
+        for cible in $(awk '$1 !~ /^#/ && NF >= 2 {print $1 "|" $2}' /etc/fstab); do
+          src=${cible%%|*}
+          pt=${cible#*|}
+          dev=$(findfs "$src" 2>/dev/null || true)
+          [ -n "$dev" ] || continue
+          if echo "$sur_disque" | grep -qx "$(realpath "$dev")"; then
+            awk -v p="$pt" '$1 ~ /^#/ || $2 != p' /etc/fstab > /etc/fstab.tmp
+            cat /etc/fstab.tmp > /etc/fstab
+            rm -f /etc/fstab.tmp
+          fi
+        done
+        systemctl daemon-reload
+        # Groupes LVM dont un volume physique est sur ce disque, et seulement eux.
+        for vg in $(pvs --noheadings -o pv_name,vg_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 && $2 != "" {print $2}' | sort -u); do
+          vgremove -ff -y "$vg"
+        done
+        for pv in $(pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
+          pvremove -ff -y "$pv"
+        done
+        # Grappes RAID dont un membre est sur ce disque, et seulement elles.
+        for md in $(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2 ~ /^raid/ {print $1}' | sort -u); do
+          mdadm --stop "$md"
+        done
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
+        done
+        wipefs -a "$DISK"
+        parted -s "$DISK" mklabel gpt
+        parted -s "$DISK" mkpart defi 1MiB 1025MiB
+        parted -s "$DISK" mkpart essai 1025MiB 2049MiB
+        udevadm settle --timeout=30
+        for n in 1 2; do
+          for _ in $(seq 1 30); do [ -b "${DISK}${n}" ] && break; sleep 1; done
+          [ -b "${DISK}${n}" ] || { echo "partition ${DISK}${n} absente" >&2; exit 1; }
+        done
+        mkfs.xfs -q -f -L defi "${DISK}1"
+        mkfs.xfs -q -f -L essai "${DISK}2"
+        mkdir -p /mnt/amorce
+        mount "${DISK}1" /mnt/amorce
+        echo "monte par autofs" > /mnt/amorce/marker.txt
+        umount /mnt/amorce
+        mount "${DISK}2" /mnt/amorce
+        echo "partition d'essai du cours" > /mnt/amorce/bienvenue.txt
+        umount /mnt/amorce
+        rmdir /mnt/amorce
+        printf 'DISK=%s\nPART=%s\nPART_COURS=%s\n' "$DISK" "${DISK}1" "${DISK}2" > /root/autofs-disk.env
+        chmod 600 /root/autofs-disk.env
+        touch /root/.autofs-lab-ready
+      when: deja_pret.rc != 0
+
     - name: Brief the learner
-      # Le brief décrit l'ÉTAT DE DÉPART, pas la solution : les lignes de cartes
-      # sont le contenu des indices payants (challenge/hints.yaml), les donner
-      # ici reviendrait à offrir le challenge.
       ansible.builtin.debug:
         msg: >-
-          VM prête : autofs est installé, aucune carte ne déclare /autofs, et le
-          disque supplémentaire porte un XFS (avec un témoin marker.txt) qui
-          n'est pas monté. Sa partition est indiquée dans /root/autofs-disk.env.
-          Configure autofs pour qu'un accès à /autofs/data monte ce disque à la
-          demande.
+          autofs est installé, et aucune carte ne déclare /autofs. La partition du
+          challenge est indiquée dans /root/autofs-disk.env.

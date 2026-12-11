@@ -130,12 +130,12 @@ sections:
       - linux/l1/l1-links-hard-sym
       - linux/l1/l1-redirections-pipes
       - linux/l1/l1-find-files
-      - linux/l1/l1-grep-regex
-      - linux/l1/l1-tar-archives
-      - linux/l1/l1-env-profiles
-      - linux/l1/l1-permissions-ugo
-      - linux/l1/l1-bash-script
       - linux/l1/l1-text-processing
+      - linux/l1/l1-tar-archives
+      - linux/l1/l1-permissions-ugo
+      - linux/l1/l1-env-profiles
+      - linux/l1/l1-bash-script
+      - linux/l1/l1-grep-regex
       - linux/l1/l1-git-basics
       - linux/l1/l1-ssl-certificates
 
@@ -144,24 +144,24 @@ sections:
     description: >-
       Scripts, services, packages, networking, baseline security. Runtime: vm.
     labs:
+      - linux/l2/l2-repo-configure
+      - linux/l2/l2-package-management
+      - linux/l2/l2-disk-space-troubleshoot
       - linux/l2/l2-partition-gpt
       - linux/l2/l2-filesystem-create-xfs
       - linux/l2/l2-fstab-persist-uuid
-      - linux/l2/l2-swap-management
-      - linux/l2/l2-disk-space-troubleshoot
-      - linux/l2/l2-storage-performance
-      - linux/l2/l2-lvm-extend-persist
-      - linux/l2/l2-nfs-mount-persist
       - linux/l2/l2-autofs-ondemand
+      - linux/l2/l2-swap-management
+      - linux/l2/l2-lvm-extend-persist
       - linux/l2/l2-raid-mdadm
       - linux/l2/l2-luks-encryption
+      - linux/l2/l2-nfs-mount-persist
+      - linux/l2/l2-storage-performance
       - linux/l2/l2-user-lifecycle
       - linux/l2/l2-password-policy
       - linux/l2/l2-sudo-delegation
       - linux/l2/l2-acl-posix
       - linux/l2/l2-collaborative-setgid
-      - linux/l2/l2-package-management
-      - linux/l2/l2-repo-configure
 
   - id: l3
     title: "Services and troubleshooting (l3)"

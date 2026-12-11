@@ -1,28 +1,73 @@
 ---
+# Remise à zéro : démonte, arrête toute grappe du disque de réserve, efface les
+# superblocs, retire les lignes ARRAY et fstab du lab, régénère l'initramfs, puis
+# vérifie qu'il ne reste rien. Joué par dsoxlab clean.
 - name: Cleanup raid-mdadm lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Unmount /mnt/raid
-      ansible.builtin.command: umount /mnt/raid
-      changed_when: false
-      failed_when: false
-    - name: Stop the array
-      ansible.builtin.command: mdadm --stop /dev/md0
-      changed_when: false
-      failed_when: false
-    - name: Detach loop devices, zero superblocks, remove files
+    - name: Unmount the mounts of the lab
       ansible.builtin.shell: |
-        set +e
-        if [ -f /root/raid-disks.env ]; then . /root/raid-disks.env
-          for d in "$DISK1" "$DISK2"; do mdadm --zero-superblock "$d" 2>/dev/null; losetup -d "$d" 2>/dev/null; done
-        fi
-        rm -f /root/raid1.img /root/raid2.img /root/raid-disks.env
+        for m in /mnt/raid /srv/miroir-demo; do
+          if mountpoint -q "$m"; then umount "$m"; fi
+        done
+        for m in /mnt/raid /srv/miroir-demo; do
+          if mountpoint -q "$m"; then echo "$m est encore monté" >&2; exit 1; fi
+        done
       changed_when: false
-    - name: Remove ARRAY line from /etc/mdadm.conf
+
+    - name: Stop the arrays of the spare disk and wipe their members
+      ansible.builtin.shell: |
+        set -e
+        [ -f /root/raid-disks.env ] || exit 0
+        . /root/raid-disks.env
+        DISK=${DISK1%1}
+        for md in $(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2 ~ /^raid/ {print $1}' | sort -u); do
+          mdadm --stop "$md"
+        done
+        for part in $(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2 == "part" {print $1}'); do
+          mdadm --zero-superblock "$part" 2>/dev/null || true
+          wipefs -a "$part" >/dev/null
+        done
+        wipefs -a "$DISK" >/dev/null
+      changed_when: false
+
+    - name: Remove the fstab line of the lab
       ansible.builtin.lineinfile:
-        path: /etc/mdadm.conf
-        regexp: '^ARRAY /dev/md0'
+        path: /etc/fstab
+        regexp: '\s/mnt/raid\s'
         state: absent
-      failed_when: false
+
+    - name: Remove the ARRAY lines of the lab
+      ansible.builtin.shell: |
+        if [ -f /etc/mdadm.conf ]; then
+          sed -i -e '\#^ARRAY /dev/md/\?0[[:space:]]#d' -e '\#^ARRAY /dev/md/\?10[[:space:]]#d' /etc/mdadm.conf
+        fi
+      changed_when: false
+
+    - name: Reload systemd and rebuild the initramfs without the arrays of the lab
+      ansible.builtin.shell: |
+        set -e
+        systemctl daemon-reload
+        dracut --force
+      changed_when: true
+
+    - name: Check that nothing of the lab is left
+      ansible.builtin.shell: |
+        if grep -E '^md(0|10) ' /proc/mdstat; then echo "une grappe du lab est encore active" >&2; exit 1; fi
+        if [ -f /etc/mdadm.conf ] && grep -E '^ARRAY /dev/md/?(0|10)[[:space:]]' /etc/mdadm.conf; then
+          echo "une ligne ARRAY du lab reste dans /etc/mdadm.conf" >&2; exit 1
+        fi
+        if grep -E '[[:space:]]/mnt/raid[[:space:]]' /etc/fstab; then echo "la ligne /mnt/raid reste dans /etc/fstab" >&2; exit 1; fi
+      changed_when: false
+
+    - name: Remove the mount points and the markers
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /mnt/raid
+        - /srv/miroir-demo
+        - /root/raid-disks.env
+        - /root/.raid-lab-ready

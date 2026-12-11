@@ -2,39 +2,31 @@
 
 ## La situation
 
-Certains filesystems ne doivent pas rester montés en permanence : un disque
-rarement utilisé, un partage réseau. **autofs** les monte **à l'accès** et les
-démonte après un délai d'inactivité, économisant les ressources et évitant les
-montages fantômes. Ici, le disque supplémentaire porte un XFS ; câble-le pour
-qu'un accès à `/autofs/data` le monte.
-
-L'idée : autofs ne monte rien tant que le chemin n'est pas sollicité, et il
-démonte de lui-même quand plus personne ne s'en sert. Encore faut-il lui décrire
-ce qu'il doit monter, et sous quel chemin.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/autofs/
+Sur `alma-rhcsa-1.lab`, le disque de réserve porte une partition XFS que
+l'équipe consulte rarement. Elle ne doit pas rester montée en permanence : on
+veut qu'elle se monte au moment où quelqu'un ouvre `/autofs/data`. La
+partition à utiliser est indiquée dans `/root/autofs-disk.env`.
 
 ## Ce qui est demandé
 
-### Mission
+1. Une carte maître active associe `/autofs` à la carte de montage
+   `/etc/auto.lab`.
+2. `/etc/auto.lab` porte une ligne pour la clé `data`, qui décrit la
+   partition du challenge.
+3. Accéder à `/autofs/data` monte cette partition, par autofs : son fichier
+   `marker.txt` devient lisible.
+4. Le service autofs tourne.
 
-Configure autofs pour monter le disque supplémentaire à la demande sous
-`/autofs/data`.
+## Contraintes
 
-### Objectif (état attendu)
+- Ne montez pas la partition à la main, et ne la déclarez pas dans
+  `/etc/fstab`.
+- La validation déclenche elle-même l'accès à `/autofs/data` et lit l'état de
+  la machine.
 
-1. Le service **autofs** tourne.
-2. Une carte **maître** associe `/autofs` à `/etc/auto.lab`.
-3. La carte **de montage** `/etc/auto.lab` décrit `data` en `xfs` vers la partition.
-4. Accéder à `/autofs/data` **déclenche** le montage (`marker.txt` lisible, type xfs).
+## Validation
 
-### Contraintes
-
-- Partition cible dans `/root/autofs-disk.env`. `systemctl restart autofs` après
-  édition des cartes. La validation **déclenche l'accès** et lit l'état réel.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-autofs-ondemand

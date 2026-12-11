@@ -97,8 +97,9 @@ echo "ligne A" > important.txt
 cat important.txt
 ```
 
-Avant de lancer la ligne suivante, prédisez : que contiendra `important.txt`
-après ?
+`grep WARN fichier` affiche les lignes du fichier qui contiennent le mot `WARN`.
+Ici, le fichier `absent.txt` n'existe pas. Avant de lancer la ligne suivante,
+prédisez : que contiendra `important.txt` après ?
 
 ```bash
 grep WARN absent.txt > important.txt

@@ -1,13 +1,13 @@
 """Tests pytest+testinfra — l2-autofs-ondemand.
 
-La fixture autouse `_apply_lab_state` (conftest.py racine) joue le
-`solution.yaml` chiffré du formateur avant les tests (mode CI). En
-`dsoxlab check`, elle est désactivée (LAB_NO_REPLAY=1).
+La fixture autouse `_apply_lab_state` (conftest.py racine) joue
+solution/linux/l2/l2-autofs-ondemand/solution.yaml (chiffré) avant les tests
+en mode formateur. En `dsoxlab check`, elle est désactivée (LAB_NO_REPLAY=1).
 
-On prouve l'ÉTAT : autofs tourne, les cartes existent, et surtout accéder à
-/autofs/data DÉCLENCHE réellement le montage du bon disque (le témoin est
-lisible) *par autofs*, et non par un mount posé à la main. C'est le comportement
-à la demande, pas juste la config.
+On prouve l'ÉTAT : une carte maître active associe /autofs à /etc/auto.lab ;
+/etc/auto.lab est un fichier avec une ligne active pour la clé data ; et
+accéder à /autofs/data déclenche réellement le montage de la partition
+préparée, par autofs. Garde-fou : le service autofs tourne.
 """
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ import pytest
 from conftest import lab_host, message
 
 TARGET_HOST = "alma-rhcsa-1.lab"
-MOUNT_POINT = "/autofs"
-KEY = "/autofs/data"
-# Témoin écrit par setup.yaml sur le XFS du disque supplémentaire : sa présence
-# prouve que c'est bien CE filesystem qui a été monté.
-MARKER = "monte par autofs"
+PARENT = "/autofs"
+CARTE = "/etc/auto.lab"
+CLE = "/autofs/data"
+# Témoin écrit par setup.yaml sur la partition du challenge.
+TEMOIN = "monte par autofs\n"
 
 
 @pytest.fixture(scope="module")
@@ -28,87 +28,70 @@ def host():
     return lab_host(TARGET_HOST)
 
 
-@pytest.mark.garde_fou
-def test_autofs_running(host):
-    """Le service autofs doit tourner."""
-    assert host.service("autofs").is_running, message(
-        en="autofs must be started: systemctl enable --now autofs",
-        fr="autofs doit être démarré : systemctl enable --now autofs",
+def _lignes_actives(texte: str) -> list[list[str]]:
+    return [
+        ligne.split()
+        for ligne in texte.splitlines()
+        if ligne.strip() and not ligne.lstrip().startswith("#")
+    ]
+
+
+def test_carte_maitre(host):
+    """Une carte maître active associe /autofs à /etc/auto.lab."""
+    sortie = host.run(
+        "cat /etc/auto.master /etc/auto.master.d/*.autofs 2>/dev/null"
+    ).stdout
+    lignes = [c for c in _lignes_actives(sortie) if c and c[0] == PARENT]
+    assert lignes, message(
+        en=f"No active master map line declares {PARENT}.",
+        fr=f"Aucune ligne active d'une carte maître ne déclare {PARENT}.",
+    )
+    cartes = [c[1] for c in lignes if len(c) >= 2]
+    assert CARTE in cartes, message(
+        en=f"The master map line of {PARENT} points to {', '.join(cartes) or 'no map'}.",
+        fr=f"La ligne de carte maître de {PARENT} renvoie à {', '.join(cartes) or 'aucune carte'}.",
     )
 
 
-def test_master_map(host):
-    """La carte maître doit associer /autofs à une carte de montage.
-
-    L'énoncé ne dicte pas le NOM du fichier : on accepte /etc/auto.master
-    comme n'importe quel fichier de /etc/auto.master.d/. La ligne doit être
-    active (une ligne commentée ne compte pas).
-    """
-    declared = host.run(
-        "grep -rhs -e '^[[:space:]]*/autofs' "
-        "/etc/auto.master /etc/auto.master.d/"
-    ).stdout.strip()
-    assert declared, message(
-        en="No active master map declares /autofs. Create "
-        "/etc/auto.master.d/lab.autofs: /autofs  /etc/auto.lab",
-        fr="Aucune carte maître active ne déclare /autofs. Crée "
-        "/etc/auto.master.d/lab.autofs : /autofs  /etc/auto.lab",
+def test_carte_de_montage(host):
+    """/etc/auto.lab est un fichier qui porte une ligne active pour la clé data."""
+    f = host.file(CARTE)
+    assert f.is_file, message(
+        en=f"{CARTE} is not a file.",
+        fr=f"{CARTE} n'est pas un fichier.",
+    )
+    cles = [c[0] for c in _lignes_actives(f.content_string) if c]
+    assert "data" in cles, message(
+        en=f"{CARTE} has no active line for the data key (keys seen: {', '.join(cles) or 'none'}).",
+        fr=f"{CARTE} n'a aucune ligne active pour la clé data (clés vues : {', '.join(cles) or 'aucune'}).",
     )
 
 
-def test_mount_map(host):
-    """La carte de montage doit décrire la clé 'data' en xfs."""
-    f = host.file("/etc/auto.lab")
-    assert f.exists, message(
-        en="The mount map /etc/auto.lab is missing.",
-        fr="La carte de montage /etc/auto.lab manque.",
+def test_montage_a_la_demande(host):
+    """Accéder à /autofs/data monte la partition préparée, par autofs."""
+    lu = host.run("cat %s/marker.txt", CLE)
+    assert lu.rc == 0 and lu.stdout == TEMOIN, message(
+        en=f"Accessing {CLE} does not make the marker of the prepared partition readable.",
+        fr=f"Accéder à {CLE} ne rend pas lisible le témoin de la partition préparée.",
     )
-    content = f.content_string
-    assert "data" in content and "xfs" in content, message(
-        en="The map /etc/auto.lab must describe 'data' with fstype xfs pointing at the "
-        f"disk. Seen:\n{content}",
-        fr="La carte /etc/auto.lab doit décrire 'data' en fstype xfs vers le "
-        f"disque. Vu :\n{content}",
-    )
-
-
-def test_ondemand_mount_works(host):
-    """Accéder à /autofs/data doit DÉCLENCHER le montage et servir le témoin.
-
-    Trois preuves distinctes, dans cet ordre :
-
-    1. l'accès rend le témoin du disque lisible (le montage s'est produit) ;
-    2. /autofs est un point de montage de type ``autofs`` (c'est donc bien
-       l'automonteur qui gère le chemin, et non un ``mount`` posé à la main) ;
-    3. ce que l'accès a monté sous la clé est bien le XFS du disque.
-
-    Les trois lectures sont faites séparément : une commande unique dont la
-    sortie contient le chemin ``/autofs`` rendait l'assertion « autofs dans la
-    sortie » toujours vraie, y compris sur le message d'erreur de ``cat``.
-    """
-    # 1. C'est cet accès qui déclenche le montage.
-    marker = host.run("cat /autofs/data/marker.txt 2>&1")
-    assert MARKER in marker.stdout, message(
-        en=f"Accessing {KEY} must mount the disk and make marker.txt readable "
-        f"(on-demand automount). Got:\n{marker.stdout or marker.stderr}",
-        fr=f"Accéder à {KEY} doit monter le disque et rendre marker.txt lisible "
-        f"(automontage à la demande). Obtenu :\n{marker.stdout or marker.stderr}",
-    )
-
-    # 2. Le chemin est géré par l'automonteur, pas monté à la main.
-    parent = host.run("findmnt -no FSTYPE %s", MOUNT_POINT).stdout.strip()
+    parent = host.run("findmnt -no FSTYPE %s", PARENT).stdout.strip()
     assert parent == "autofs", message(
-        en=f"{MOUNT_POINT} must be a mount point of type 'autofs': without "
-        "that, the mount is not on demand, it is a static mount. "
-        f"findmnt sees {parent!r} there.",
-        fr=f"{MOUNT_POINT} doit être un point de montage de type 'autofs' : sans "
-        "cela le montage n'est pas à la demande, c'est un mount statique. "
-        f"findmnt y voit {parent!r}.",
+        en=f"{PARENT} is not an autofs mount point (seen: {parent or 'nothing'}): the mount "
+        "is not on demand.",
+        fr=f"{PARENT} n'est pas un point de montage autofs (vu : {parent or 'rien'}) : le "
+        "montage n'est pas à la demande.",
+    )
+    fstype = host.run("findmnt -no FSTYPE %s", CLE).stdout.strip()
+    assert fstype == "xfs", message(
+        en=f"Once triggered, {CLE} is mounted as {fstype or 'nothing'}.",
+        fr=f"Une fois déclenché, {CLE} est monté en {fstype or 'rien'}.",
     )
 
-    # 3. Et le filesystem monté sous la clé est bien le XFS du disque.
-    fstype = host.run("findmnt -no FSTYPE %s", KEY).stdout.strip()
-    assert fstype == "xfs", message(
-        en=f"{KEY} must be mounted as xfs once triggered. Seen: {fstype!r}.",
-        fr=f"{KEY} doit être monté en xfs une fois déclenché. Vu : {fstype!r}.",
+
+@pytest.mark.garde_fou
+def test_service_actif(host):
+    """Le service autofs tourne."""
+    assert host.service("autofs").is_running, message(
+        en="The autofs service is not running.",
+        fr="Le service autofs ne tourne pas.",
     )

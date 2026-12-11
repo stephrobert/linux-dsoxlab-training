@@ -72,6 +72,10 @@
         for pv in $(pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
           pvremove -ff -y "$pv"
         done
+        # Grappes RAID dont un membre est sur ce disque, et seulement elles.
+        for md in $(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2 ~ /^raid/ {print $1}' | sort -u); do
+          mdadm --stop "$md"
+        done
         wipefs -a "$DISK"
         sgdisk --zap-all "$DISK" 2>/dev/null || true
         parted -s "$DISK" mklabel gpt

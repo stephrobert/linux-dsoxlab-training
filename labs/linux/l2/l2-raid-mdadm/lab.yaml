@@ -1,6 +1,6 @@
 id: l2-raid-mdadm
 title: "Build a software RAID 1 with mdadm"
-description: "Assemble two disks into a redundant RAID 1 array with mdadm, format and mount it, and make it persistent."
+description: "Assemble two partitions into a redundant RAID 1 with mdadm, format and mount it, and make it come back at boot: ARRAY line and fstab line by UUID, proven by stopping and assembling it again."
 section: l2
 lab_type: lab
 level: l2
@@ -12,7 +12,7 @@ skills:
   - mkfs
   - storage-redundancy
 difficulty: intermediate
-estimated_time: 30m
+estimated_time: 50m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -28,7 +28,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/raid-mdadm/
 validation:
   functional: true

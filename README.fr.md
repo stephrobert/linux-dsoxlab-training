@@ -219,12 +219,12 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 | `l1-links-hard-sym` | Créer des liens physiques et symboliques et les distinguer | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/liens-fichiers/) |
 | `l1-redirections-pipes` | Rediriger les flux et chaîner des commandes avec des pipes | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/redirections-pipes/) |
 | `l1-find-files` | Localiser des fichiers avec find par nom, taille et permissions | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/rechercher-fichiers/) |
-| `l1-grep-regex` | Filtrer un journal avec grep et les expressions régulières | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/regex-base/) |
-| `l1-tar-archives` | Archiver, compresser et extraire sélectivement avec tar, gzip et xz | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/archives-compression/) |
-| `l1-env-profiles` | Variables d'environnement : export, PATH et un fichier env sourcé | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/efficace-shell/variables-environnement/) |
-| `l1-permissions-ugo` | Poser les permissions exactes avec chmod | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/utilisateurs-droits-processus/modifier-droits/) |
-| `l1-bash-script` | Écrire un premier script Bash : variables, boucle et condition | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/efficace-shell/premier-script/) |
 | `l1-text-processing` | Transformer et agréger du texte avec cut, sort, uniq, sed et awk | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/filtrer-texte/) |
+| `l1-tar-archives` | Archiver, compresser et extraire sélectivement avec tar, gzip et xz | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/archives-compression/) |
+| `l1-permissions-ugo` | Poser les permissions exactes avec chmod | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/utilisateurs-droits-processus/modifier-droits/) |
+| `l1-env-profiles` | Variables d'environnement : export, PATH et un fichier env sourcé | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/efficace-shell/variables-environnement/) |
+| `l1-bash-script` | Écrire un premier script Bash : variables, boucle et condition | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/efficace-shell/premier-script/) |
+| `l1-grep-regex` | Filtrer un journal avec grep et les expressions régulières | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/regex-base/) |
 | `l1-git-basics` | Initialiser un dépôt Git : commit, historique et branche | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/docs/developper/version/git/enregistrer-modifications/) |
 | `l1-ssl-certificates` | Inspecter un certificat TLS avec openssl | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/docs/reseaux/fondamentaux/tls-diagnostic/) |
 
@@ -232,24 +232,24 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 
 | Lab (id) | Titre | Niveau | Certif | Runtime | Guide compagnon |
 |---|---|---|---|---|---|
+| `l2-repo-configure` | Configurer un dépôt dnf avec un fichier .repo | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/maintenir/paquets/dnf/) |
+| `l2-package-management` | Installer, supprimer et interroger des paquets avec dnf | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/maintenir/paquets/dnf/) |
+| `l2-disk-space-troubleshoot` | Diagnostiquer un système de fichiers plein et récupérer de l'espace | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/espace-disque/) |
 | `l2-partition-gpt` | Créer des partitions GPT sur un disque avec parted | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/partitions/) |
 | `l2-filesystem-create-xfs` | Créer et étiqueter un système de fichiers XFS, puis le monter | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/xfs/) |
 | `l2-fstab-persist-uuid` | Monter un système de fichiers de façon persistante par UUID dans /etc/fstab | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/montage-persistance/) |
-| `l2-swap-management` | Ajouter et gérer le swap | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/swap/) |
-| `l2-disk-space-troubleshoot` | Diagnostiquer un système de fichiers plein et récupérer de l'espace | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/espace-disque/) |
-| `l2-storage-performance` | Optimiser un montage avec noatime (de façon persistante) | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/performances-disques/) |
-| `l2-lvm-extend-persist` | Étendre un volume logique et vérifier que le montage survit au reboot | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/lvm/) |
-| `l2-nfs-mount-persist` | Monter un export NFS de façon persistante depuis un serveur | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/services/stockage/nfs/) |
 | `l2-autofs-ondemand` | Monter un système de fichiers à la demande avec autofs | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/autofs/) |
+| `l2-swap-management` | Ajouter et gérer le swap | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/swap/) |
+| `l2-lvm-extend-persist` | Étendre un volume logique et vérifier que le montage survit au reboot | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/lvm/) |
 | `l2-raid-mdadm` | Construire un RAID 1 logiciel avec mdadm | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/raid-mdadm/) |
 | `l2-luks-encryption` | Chiffrer un disque avec LUKS | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/chiffrement-luks/) |
+| `l2-nfs-mount-persist` | Monter un export NFS de façon persistante depuis un serveur | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/services/stockage/nfs/) |
+| `l2-storage-performance` | Optimiser un montage avec noatime (de façon persistante) | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/performances-disques/) |
 | `l2-user-lifecycle` | Créer un compte local avec UID, shell et groupes exacts | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/utilisateurs-groupes/) |
 | `l2-password-policy` | Appliquer une politique d'expiration et de complexité des mots de passe | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/utilisateurs-groupes/) |
 | `l2-sudo-delegation` | Déléguer des droits sudo limités via un drop-in sudoers | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/sudo/) |
 | `l2-acl-posix` | Accorder un accès fin avec les ACL POSIX | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/acl/) |
 | `l2-collaborative-setgid` | Mettre en place un répertoire collaboratif avec le bit set-GID | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/securiser/durcissement/permissions-ownership/) |
-| `l2-package-management` | Installer, supprimer et interroger des paquets avec dnf | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/maintenir/paquets/dnf/) |
-| `l2-repo-configure` | Configurer un dépôt dnf avec un fichier .repo | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/maintenir/paquets/dnf/) |
 
 ### Services + Dépannage (l3)
 

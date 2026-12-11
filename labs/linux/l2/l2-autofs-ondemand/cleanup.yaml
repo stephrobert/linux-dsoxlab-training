@@ -1,25 +1,57 @@
 ---
-# Reset idempotent : retire les cartes autofs, arrête autofs, démonte, efface FS.
-# Joué par dsoxlab clean.
-- name: Cleanup autofs-ondemand lab
+# Remise à zéro sur les deux machines : le client retire les cartes du lab et du
+# cours, recharge autofs, efface le disque de réserve ; le serveur retire les
+# exports du cours, et eux seuls. Joué par dsoxlab clean.
+- name: Client cleanup (lab_target)
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Remove autofs maps and restart
+    - name: Remove the maps of the lab and of the course, then restart autofs
       ansible.builtin.shell: |
+        set -e
         rm -f /etc/auto.master.d/lab.autofs /etc/auto.lab
-        systemctl restart autofs 2>/dev/null || true
-        umount /autofs/data 2>/dev/null || true
+        rm -f /etc/auto.master.d/essai.autofs /etc/auto.essai /etc/auto.tardif /etc/auto.partages
+        if systemctl -q is-enabled autofs 2>/dev/null; then systemctl restart autofs; fi
       changed_when: false
 
-    - name: Wipe the filesystem + markers
+    - name: Check that no map of the lab is still mounted
       ansible.builtin.shell: |
+        if findmnt -rn -o TARGET -t autofs | grep -E '^/(autofs|mnt/auto|mnt/tardif|mnt/partages)$'; then
+          echo "une carte du lab est encore active" >&2; exit 1
+        fi
+      changed_when: false
+
+    - name: Wipe the spare disk
+      ansible.builtin.shell: |
+        set -e
         [ -f /root/autofs-disk.env ] || exit 0
         . /root/autofs-disk.env
-        part="${DISK}1"; [ -b "$part" ] || part="${DISK}p1"
-        wipefs -a "$part" 2>/dev/null || true
-        wipefs -a "$DISK" 2>/dev/null || true
-        partprobe "$DISK" 2>/dev/null || true
-        rm -f /root/.autofs-lab-ready /root/autofs-disk.env
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do umount "$m"; done
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
+        done
+        wipefs -a "$DISK"
+      changed_when: false
+
+    - name: Remove the markers
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /root/.autofs-lab-ready
+        - /root/autofs-disk.env
+
+- name: Server cleanup (lab_server)
+  hosts: lab_server
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Remove the exports of the course
+      ansible.builtin.file:
+        path: /etc/exports.d/l2-autofs.exports
+        state: absent
+
+    - name: Re-export what is left
+      ansible.builtin.command: exportfs -ra
       changed_when: false

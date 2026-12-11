@@ -215,12 +215,12 @@ to refresh it.
 | `l1-links-hard-sym` | Create hard and symbolic links and tell them apart | l1 | RHCSA | shell | [guide (FR)](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/liens-fichiers/) |
 | `l1-redirections-pipes` | Redirect streams and chain commands with pipes | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/redirections-pipes/) |
 | `l1-find-files` | Locate files with find by name, size and permissions | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/find-files/) |
-| `l1-grep-regex` | Filter a log with grep and regular expressions | l1 | RHCSA · LFCS | shell | [guide (FR)](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/regex-base/) |
-| `l1-tar-archives` | Archive, compress and selectively extract with tar, gzip and xz | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/archive-compress/) |
-| `l1-env-profiles` | Environment variables: export, PATH and a sourced env file | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/shell-efficiency/environment-variables/) |
-| `l1-permissions-ugo` | Set exact file permissions with chmod | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/users-permissions-processes/change-permissions/) |
-| `l1-bash-script` | Write a first Bash script: variables, a loop and a condition | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/shell-efficiency/first-script/) |
 | `l1-text-processing` | Transform and aggregate text with cut, sort, uniq, sed and awk | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/filter-text/) |
+| `l1-tar-archives` | Archive, compress and selectively extract with tar, gzip and xz | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/archive-compress/) |
+| `l1-permissions-ugo` | Set exact file permissions with chmod | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/users-permissions-processes/change-permissions/) |
+| `l1-env-profiles` | Environment variables: export, PATH and a sourced env file | l1 | LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/shell-efficiency/environment-variables/) |
+| `l1-bash-script` | Write a first Bash script: variables, a loop and a condition | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/shell-efficiency/first-script/) |
+| `l1-grep-regex` | Filter a log with grep and regular expressions | l1 | RHCSA · LFCS | shell | [guide (FR)](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/regex-base/) |
 | `l1-git-basics` | Initialize a Git repo: commit, history and a branch | l1 | LFCS | shell | [guide (FR)](https://www.stephane-robert.info/docs/developper/version/git/enregistrer-modifications/) |
 | `l1-ssl-certificates` | Inspect a TLS certificate with openssl | l1 | LFCS | shell | [guide (FR)](https://www.stephane-robert.info/docs/reseaux/fondamentaux/tls-diagnostic/) |
 
@@ -228,24 +228,24 @@ to refresh it.
 
 | Lab (id) | Title | Level | Certif | Runtime | Companion guide |
 |---|---|---|---|---|---|
+| `l2-repo-configure` | Configure a dnf repository with a .repo file | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/en/docs/linux/maintain/packages/dnf/) |
+| `l2-package-management` | Install, remove and query packages with dnf | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/en/docs/linux/maintain/packages/dnf/) |
+| `l2-disk-space-troubleshoot` | Diagnose a full filesystem and reclaim space | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/disk-space/) |
 | `l2-partition-gpt` | Create GPT partitions on a disk with parted | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/partitions/) |
 | `l2-filesystem-create-xfs` | Create and label an XFS filesystem, then mount it | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/xfs/) |
 | `l2-fstab-persist-uuid` | Mount a filesystem persistently by UUID in /etc/fstab | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/mount-persistence/) |
-| `l2-swap-management` | Add and manage swap space | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/swap/) |
-| `l2-disk-space-troubleshoot` | Diagnose a full filesystem and reclaim space | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/disk-space/) |
-| `l2-storage-performance` | Tune a mount for performance with noatime (persistently) | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/disk-performance/) |
-| `l2-lvm-extend-persist` | Extend a logical volume and check the mount survives a reboot | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/lvm/) |
-| `l2-nfs-mount-persist` | Mount an NFS export persistently from a server | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/nfs/) |
 | `l2-autofs-ondemand` | Mount a filesystem on demand with autofs | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/autofs/) |
+| `l2-swap-management` | Add and manage swap space | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/swap/) |
+| `l2-lvm-extend-persist` | Extend a logical volume and check the mount survives a reboot | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/lvm/) |
 | `l2-raid-mdadm` | Build a software RAID 1 with mdadm | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/raid-mdadm/) |
 | `l2-luks-encryption` | Encrypt a disk with LUKS | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/luks-encryption/) |
+| `l2-nfs-mount-persist` | Mount an NFS export persistently from a server | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/nfs/) |
+| `l2-storage-performance` | Tune a mount for performance with noatime (persistently) | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/disk-performance/) |
 | `l2-user-lifecycle` | Create a local account with exact UID, shell and groups | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/secure/users-groups/) |
 | `l2-password-policy` | Enforce password aging and complexity policy | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/secure/users-groups/) |
 | `l2-sudo-delegation` | Delegate limited sudo rights with a sudoers drop-in | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/secure/sudo/) |
 | `l2-acl-posix` | Grant fine-grained access with POSIX ACLs | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/secure/acl/) |
 | `l2-collaborative-setgid` | Set up a collaborative directory with the set-GID bit | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/secure/permissions-ownership/) |
-| `l2-package-management` | Install, remove and query packages with dnf | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/en/docs/linux/maintain/packages/dnf/) |
-| `l2-repo-configure` | Configure a dnf repository with a .repo file | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/en/docs/linux/maintain/packages/dnf/) |
 
 ### Services and troubleshooting (l3)
 

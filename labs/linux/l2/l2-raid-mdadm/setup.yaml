@@ -1,38 +1,104 @@
 ---
-# Prepare deux disques virtuels (loop) et expose leurs noms dans
-# /root/raid-disks.env. L'apprenant construit le RAID dessus.
-- name: Setup raid-mdadm lab (two backing disks)
+# État initial, sur le disque de réserve (effacé, il sert à tous les labs de stockage) :
+# - vdb1 et vdb2 (1 Gio chacune) : les deux membres du RAID 1 du challenge,
+#   nommés dans /root/raid-disks.env ;
+# - vdb3 à vdb6 (512 Mio chacune) : les partitions du cours.
+# Aucune grappe, aucune ligne ARRAY du lab, aucune ligne /mnt/raid dans fstab.
+# Joué par dsoxlab run (ansible-runner).
+- name: Setup raid-mdadm lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    # mdadm ships with neither the AlmaLinux 10 nor the Ubuntu 24.04 cloud
-    # image, and nothing in the challenge tells the learner to install it.
-    # Fail loudly if the package cannot be installed: a silent skip would leave
-    # the learner facing "command not found" with no clue why.
-    - name: Ensure mdadm + xfsprogs
+    # mdadm n'est pas livré par l'image AlmaLinux 10 du catalogue.
+    - name: Ensure mdadm and the storage tools
       ansible.builtin.package:
         name:
           - mdadm
           - xfsprogs
+          - parted
+          - psmisc
         state: present
 
-    - name: Create two 512 MiB backing files
-      ansible.builtin.command:
-        cmd: "dd if=/dev/zero of=/root/raid{{ item }}.img bs=1M count=512"
-        creates: "/root/raid{{ item }}.img"
-      loop: [1, 2]
-    - name: Attach backing files as loop devices and record their names
+    - name: Check whether the lab is already prepared
+      ansible.builtin.shell: |
+        [ -f /root/.raid-lab-ready ] && [ -f /root/raid-disks.env ] || exit 1
+        . /root/raid-disks.env
+        [ -b "$DISK1" ] && [ -b "$DISK2" ] && [ "$(lsblk -no PARTLABEL "$DISK1")" = raid-a ]
+      register: deja_pret
+      changed_when: false
+      failed_when: false
+
+    - name: Build the six partitions on the spare disk
       ansible.builtin.shell: |
         set -e
-        d1=$(losetup -j /root/raid1.img | cut -d: -f1); [ -n "$d1" ] || d1=$(losetup -f --show /root/raid1.img)
-        d2=$(losetup -j /root/raid2.img | cut -d: -f1); [ -n "$d2" ] || d2=$(losetup -f --show /root/raid2.img)
-        printf 'DISK1=%s\nDISK2=%s\n' "$d1" "$d2" > /root/raid-disks.env
-      args:
-        creates: /root/raid-disks.env
+        root_src=$(findmnt -no SOURCE /)
+        root_disk=$(lsblk -no pkname "$root_src" 2>/dev/null | head -1)
+        extra=$(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}' \
+                | grep -v "^${root_disk}$" | head -1)
+        [ -n "$extra" ] || { echo "no additional disk found" >&2; exit 1; }
+        DISK="/dev/${extra}"
+        # Le disque sert à tous les labs de stockage : un processus laissé par un
+        # autre lab peut tenir un de ses montages. On arrête ce processus, puis on démonte.
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
+        done
+        # Lignes de /etc/fstab qui désignent un système de fichiers de ce disque : elles
+        # ne désigneraient plus rien après effacement. On les retire tant que leur
+        # source se résout encore.
+        sur_disque=$(lsblk -lnpo NAME "$DISK" | xargs -n1 realpath)
+        for cible in $(awk '$1 !~ /^#/ && NF >= 2 {print $1 "|" $2}' /etc/fstab); do
+          src=${cible%%|*}
+          pt=${cible#*|}
+          dev=$(findfs "$src" 2>/dev/null || true)
+          [ -n "$dev" ] || continue
+          if echo "$sur_disque" | grep -qx "$(realpath "$dev")"; then
+            awk -v p="$pt" '$1 ~ /^#/ || $2 != p' /etc/fstab > /etc/fstab.tmp
+            cat /etc/fstab.tmp > /etc/fstab
+            rm -f /etc/fstab.tmp
+          fi
+        done
+        sed -i '\#[[:space:]]/mnt/raid[[:space:]]#d' /etc/fstab
+        systemctl daemon-reload
+        # Groupes LVM dont un volume physique est sur ce disque, et seulement eux.
+        for vg in $(pvs --noheadings -o pv_name,vg_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 && $2 != "" {print $2}' | sort -u); do
+          vgremove -ff -y "$vg"
+        done
+        for pv in $(pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
+          pvremove -ff -y "$pv"
+        done
+        # Grappes RAID dont un membre est sur ce disque, et seulement elles.
+        for md in $(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2 ~ /^raid/ {print $1}' | sort -u); do
+          mdadm --stop "$md"
+        done
+        if [ -f /etc/mdadm.conf ]; then
+          sed -i -e '\#^ARRAY /dev/md/\?0[[:space:]]#d' -e '\#^ARRAY /dev/md/\?10[[:space:]]#d' /etc/mdadm.conf
+        fi
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
+        done
+        wipefs -a "$DISK"
+        parted -s "$DISK" mklabel gpt
+        parted -s "$DISK" mkpart raid-a 1MiB 1025MiB
+        parted -s "$DISK" mkpart raid-b 1025MiB 2049MiB
+        parted -s "$DISK" mkpart essai-1 2049MiB 2561MiB
+        parted -s "$DISK" mkpart essai-2 2561MiB 3073MiB
+        parted -s "$DISK" mkpart essai-3 3073MiB 3585MiB
+        parted -s "$DISK" mkpart essai-4 3585MiB 4097MiB
+        udevadm settle --timeout=30
+        for n in 1 2 3 4 5 6; do
+          for _ in $(seq 1 30); do [ -b "${DISK}${n}" ] && break; sleep 1; done
+          [ -b "${DISK}${n}" ] || { echo "partition ${DISK}${n} absente" >&2; exit 1; }
+        done
+        printf 'DISK1=%s\nDISK2=%s\n' "${DISK}1" "${DISK}2" > /root/raid-disks.env
+        chmod 600 /root/raid-disks.env
+        touch /root/.raid-lab-ready
+      when: deja_pret.rc != 0
+
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Deux disques sont disponibles (voir /root/raid-disks.env).
-          Creez un RAID 1 /dev/md0 dessus, formatez-le en xfs, montez-le sur
-          /mnt/raid et rendez-le persistant (mdadm.conf).
+          Les deux membres du RAID du challenge sont nommés dans
+          /root/raid-disks.env. Les partitions 3 à 6 du disque de réserve servent
+          au cours.
