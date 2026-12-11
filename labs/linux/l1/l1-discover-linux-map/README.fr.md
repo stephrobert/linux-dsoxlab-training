@@ -24,8 +24,9 @@ Affichez le chemin du dossier de travail avec `pwd` et gardez-le sous les
 yeux : vous y reviendrez pour le challenge. Puis allez dans votre répertoire
 personnel avec `cd`.
 
-Toutes les commandes du cours lisent sans rien modifier. Aucune ne demande
-`sudo`.
+Les cinq premiers exercices lisent sans rien modifier. Au sixième, vous
+écrivez un fichier d'essai, que vous effacez ensuite. Aucune commande ne
+demande `sudo`.
 
 Chez vous, les numéros et les noms de fichiers seront différents de ceux des
 exemples : c'est le but, vous relevez votre propre machine.
@@ -81,12 +82,13 @@ nouveau noyau est installé mais pas encore utilisé : il attend un
 redémarrage. Installer un noyau ne le fait pas tourner.
 
 Sur Ubuntu, `vmlinuz` et `vmlinuz.old`, sans numéro, sont des raccourcis vers
-un noyau. Debian et RHEL ne les ont pas.
+un noyau. Debian range ce raccourci à la racine, `/vmlinuz`, et non dans
+`/boot`. AlmaLinux n'en a pas.
 
 ## 📚 3. Lire la carte d'identité de la distribution
 
-Le fichier `/etc/os-release` décrit la distribution installée. Affichez-le
-avec `cat`, la commande vue au lab précédent :
+Le fichier `/etc/os-release` décrit la distribution installée. `cat` affiche
+le contenu d'un fichier :
 
 ```bash
 cat /etc/os-release
@@ -205,8 +207,9 @@ ls: cannot access '/boot/vmlinux': No such file or directory
 Le système dit que ce nom n'existe pas. Le message peut être en français sur
 votre machine.
 
-À vous : corrigez la commande sans la retaper en entier, avec les touches
-apprises au lab précédent.
+Deux touches évitent de tout retaper. La flèche Haut rappelle la commande
+précédente. Tab complète un nom de fichier commencé. À vous : corrigez la
+commande avec ces deux touches.
 
 **Réponse :**
 
@@ -222,8 +225,8 @@ recopier un nom sans faute.
 
 ## 📚 6. Reporter ses relevés dans un fichier
 
-Le challenge se rend dans un fichier à compléter. Le geste a été appris au lab
-précédent : ici, vous le faites seul.
+Le challenge se rend dans un fichier à compléter. La leçon d'accueil de la
+formation présente l'éditeur nano : ici, vous vous en servez seul.
 
 Créez `/tmp/carte.txt` avec votre éditeur, avec ces trois lignes :
 

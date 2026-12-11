@@ -6,8 +6,8 @@ Vous découvrez une machine Linux. Avant d'y toucher, vous relevez quatre
 faits : la version du noyau qui tourne, l'identifiant de la distribution, un
 fichier de configuration et un fichier de journal.
 
-La validation compare vos réponses à l'état réel de la machine. Une valeur
-recopiée d'un tutoriel échoue.
+La validation compare vos réponses à l'état réel de la machine. Pour la
+version du noyau, une valeur recopiée d'un tutoriel échoue.
 
 Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/notions/
@@ -28,10 +28,11 @@ remplacez chaque `<value>` :
 1. `KERNEL` : la version du noyau qui tourne.
 2. `DISTRO_ID` : l'identifiant de la distribution, c'est-à-dire la valeur de
    la ligne `ID=` du fichier `/etc/os-release`, sans `ID=`.
-3. `ETC_FILE` : le nom d'**un fichier** présent dans `/etc`. Un dossier ne
-   compte pas.
-4. `LOG_FILE` : le nom d'**un fichier** présent dans `/var/log`. Un dossier ne
-   compte pas.
+3. `ETC_FILE` : le nom d'**un fichier ordinaire** présent dans `/etc` : sa
+   ligne dans `ls -l` commence par `-`. Un dossier ou un lien ne compte pas.
+4. `LOG_FILE` : le nom d'**un fichier ordinaire** présent dans `/var/log` :
+   sa ligne dans `ls -l` commence par `-`. Un dossier ou un lien ne compte
+   pas.
 
 ## Contraintes
 
