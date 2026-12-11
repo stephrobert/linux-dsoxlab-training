@@ -37,6 +37,29 @@
           fuser -km "$m" 2>/dev/null || true
           umount "$m"
         done
+        # Lignes de /etc/fstab qui désignent un système de fichiers de ce disque : elles
+        # ne désigneraient plus rien après effacement. On les retire tant que leur
+        # source se résout encore.
+        sur_disque=$(lsblk -lnpo NAME "$DISK" | xargs -n1 realpath)
+        for cible in $(awk '$1 !~ /^#/ && NF >= 2 {print $1 "|" $2}' /etc/fstab); do
+          src=${cible%%|*}
+          pt=${cible#*|}
+          dev=$(findfs "$src" 2>/dev/null || true)
+          [ -n "$dev" ] || continue
+          if echo "$sur_disque" | grep -qx "$(realpath "$dev")"; then
+            awk -v p="$pt" '$1 ~ /^#/ || $2 != p' /etc/fstab > /etc/fstab.tmp
+            cat /etc/fstab.tmp > /etc/fstab
+            rm -f /etc/fstab.tmp
+          fi
+        done
+        systemctl daemon-reload
+        # Groupes LVM dont un volume physique est sur ce disque, et seulement eux.
+        for vg in $(pvs --noheadings -o pv_name,vg_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 && $2 != "" {print $2}' | sort -u); do
+          vgremove -ff -y "$vg"
+        done
+        for pv in $(pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
+          pvremove -ff -y "$pv"
+        done
         # Wipe the signatures INSIDE the partitions first: a filesystem header
         # sitting at an offset the disk-level wipefs never reads would survive
         # and resurface the moment a new partition covers it again.
