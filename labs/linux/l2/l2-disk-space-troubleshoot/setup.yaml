@@ -1,19 +1,25 @@
 ---
-# État initial : un petit filesystem XFS monté sur /srv/data, REMPLI à ~80 % par
-# un gros fichier de cache dans un sous-répertoire. Un fichier légitime
-# (app.log) doit être conservé. L'apprenant diagnostique (df/du) et récupère de
-# l'espace. Disque détecté dynamiquement. Joué par dsoxlab run (ansible-runner).
-- name: Setup disk-space-troubleshoot lab (small full filesystem)
+# État initial, sur le disque de réserve (effacé, il sert à tous les labs de stockage) :
+# - challenge : un XFS de 400 Mio sur /srv/data, rempli par un cache présent ET par
+#   un journal supprimé que le service `collecteur` tient encore ouvert ;
+# - cours : un ext4 de 64 Mio sur /mnt/demo (dossiers remplis + service
+#   `demo-ecrivain`) et un ext4 pauvre en inodes sur /mnt/demo-inodes, saturé de
+#   petits fichiers.
+# Les montages ne sont pas déclarés dans /etc/fstab : un redémarrage les retire.
+# Joué par dsoxlab run (ansible-runner).
+- name: Setup disk-space-troubleshoot lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Ensure parted + xfsprogs
+    - name: Ensure the tools of the lab
       ansible.builtin.package:
         name:
           - parted
           - xfsprogs
+          - e2fsprogs
           - util-linux
+          - lsof
         state: present
 
     - name: Detect the additional block device (not the root disk)
@@ -25,54 +31,116 @@
                 | grep -v "^${root_disk}$" | head -1)
         [ -n "$extra" ] || { echo "no additional disk found" >&2; exit 1; }
         echo "DISK=/dev/${extra}" > /root/dsk-disk.env
-      args:
-        creates: /root/dsk-disk.env
+      changed_when: false
 
-    - name: Build a small 400 MiB XFS on /srv/data and fill it to ~80%
+    - name: Check whether the lab is already in place
+      ansible.builtin.shell: |
+        [ -f /root/.dsk-lab-ready ] \
+          && mountpoint -q /srv/data \
+          && mountpoint -q /mnt/demo \
+          && mountpoint -q /mnt/demo-inodes \
+          && systemctl -q is-active collecteur \
+          && systemctl -q is-active demo-ecrivain
+      register: deja_pret
+      changed_when: false
+      failed_when: false
+
+    - name: Install the two writer scripts
+      ansible.builtin.copy:
+        dest: "/usr/local/bin/{{ item.nom }}"
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          # Ecrit une ligne horodatee toutes les 20 secondes dans son journal.
+          exec >>"{{ item.journal }}" 2>&1
+          while true; do
+            date '+%F %T {{ item.nom }} en service'
+            sleep 20
+          done
+      loop:
+        - { nom: collecteur, journal: /srv/data/journal/collecte.log }
+        - { nom: demo-ecrivain, journal: /mnt/demo/journal/ecrivain.log }
+      when: deja_pret.rc != 0
+
+    - name: Install the two services
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item }}.service"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Lab disk-space: {{ item }}
+
+          [Service]
+          ExecStart=/usr/local/bin/{{ item }}
+          Restart=no
+      loop:
+        - collecteur
+        - demo-ecrivain
+      when: deja_pret.rc != 0
+
+    - name: Build the disk, the filesystems and the content
       ansible.builtin.shell: |
         set -e
         . /root/dsk-disk.env
-        umount /srv/data 2>/dev/null || true
+        systemctl stop collecteur demo-ecrivain 2>/dev/null || true
+        for m in /srv/data /mnt/demo-inodes /mnt/demo; do umount "$m" 2>/dev/null || true; done
         umount "${DISK}"* 2>/dev/null || true
-        wipefs -a "$DISK"
-        sgdisk --zap-all "$DISK" 2>/dev/null || true
-        parted -s "$DISK" mklabel gpt
-        parted -s "$DISK" mkpart primary 1MiB 401MiB
-        partprobe "$DISK"
-        # Le noeud de la partition est cree par udev, de facon ASYNCHRONE : juste
-        # apres partprobe, /dev/vdb1 peut ne pas exister encore. Une version
-        # anterieure testait dans la milliseconde et retombait sur un repli
-        # ${DISK}p1, valable pour nvme0n1p1 ou mmcblk0p1 mais jamais
-        # pour un disque virtio : le nom faux partait ensuite dans un fichier,
-        # et la solution echouait sur « No such file or directory ». On attend
-        # donc un noeud qui EXISTE, au lieu de deviner son nom.
-        udevadm settle --timeout=30 2>/dev/null || true
-        part=""
-        for _ in $(seq 1 30); do
-          if [ -b "${DISK}1" ]; then part="${DISK}1"; break; fi
-          if [ -b "${DISK}p1" ]; then part="${DISK}p1"; break; fi
-          sleep 1
+        # Une ligne /srv/data laissée par un autre lab désignerait un système de
+        # fichiers effacé ici : elle bloquerait le prochain démarrage.
+        sed -i '\#[[:space:]]/srv/data[[:space:]]#d' /etc/fstab
+        systemctl daemon-reload
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
         done
-        if [ -z "$part" ]; then
-          echo "Aucune partition apparue sur $DISK apres partprobe." >&2
-          exit 1
-        fi
-        mkfs.xfs -f "$part"
-        mkdir -p /srv/data
-        mountpoint -q /srv/data || mount "$part" /srv/data
-        # Donnée légitime à conserver.
-        echo "log applicatif important" > /srv/data/app.log
-        # Le coupable : un gros fichier de cache qui sature le FS.
-        mkdir -p /srv/data/cache
-        fallocate -l 300M /srv/data/cache/dump.bin
+        wipefs -a "$DISK"
+        parted -s "$DISK" mklabel gpt
+        parted -s "$DISK" mkpart donnees 1MiB 401MiB
+        parted -s "$DISK" mkpart demo 401MiB 465MiB
+        parted -s "$DISK" mkpart demo-inodes 465MiB 481MiB
+        udevadm settle --timeout=30
+        for n in 1 2 3; do
+          for _ in $(seq 1 30); do [ -b "${DISK}${n}" ] && break; sleep 1; done
+          [ -b "${DISK}${n}" ] || { echo "partition ${DISK}${n} absente" >&2; exit 1; }
+        done
+        mkfs.xfs -q -f "${DISK}1"
+        mkfs.ext4 -q -F "${DISK}2"
+        mkfs.ext4 -q -F -N 64 "${DISK}3"
+        mkdir -p /srv/data /mnt/demo /mnt/demo-inodes
+        mount "${DISK}1" /srv/data
+        mount "${DISK}2" /mnt/demo
+        mount "${DISK}3" /mnt/demo-inodes
+
+        # --- challenge : /srv/data ---
+        printf '%s\n' "2026-12-01 commande 4512 validee" \
+          "2026-12-02 commande 4513 validee" \
+          "2026-12-03 commande 4514 annulee" > /srv/data/app.log
+        mkdir -p /srv/data/cache /srv/data/journal
+        fallocate -l 150M /srv/data/cache/vignettes.bin
+        fallocate -l 150M /srv/data/journal/collecte.log
+        systemctl daemon-reload
+        systemctl start collecteur
+        sleep 1
+        rm -f /srv/data/journal/collecte.log
+
+        # --- cours : /mnt/demo ---
+        mkdir -p /mnt/demo/rapports /mnt/demo/archives /mnt/demo/exports/2026-07 /mnt/demo/journal
+        for m in janvier fevrier mars; do fallocate -l 1M "/mnt/demo/rapports/${m}.pdf"; done
+        fallocate -l 6M /mnt/demo/archives/2025.tar
+        fallocate -l 20M /mnt/demo/exports/2026-07/extraction.log
+        fallocate -l 10M /mnt/demo/journal/ecrivain.log
+        install -d -m 1777 /mnt/demo/bac-a-sable
+        systemctl start demo-ecrivain
+
+        # --- cours : /mnt/demo-inodes, saturé de petits fichiers ---
+        mkdir -p /mnt/demo-inodes/sessions
+        i=0
+        while touch "/mnt/demo-inodes/sessions/sess_${i}" 2>/dev/null; do i=$((i + 1)); done
         sync
         touch /root/.dsk-lab-ready
-      args:
-        creates: /root/.dsk-lab-ready
+      when: deja_pret.rc != 0
 
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          /srv/data est presque plein (df -h). Diagnostique ce qui l'occupe
-          (du), supprime le superflu SANS effacer app.log, et fais redescendre
-          l'occupation sous 50 %.
+          /srv/data est presque plein. Les dossiers /mnt/demo et /mnt/demo-inodes
+          servent au cours.

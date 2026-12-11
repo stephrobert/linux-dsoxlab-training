@@ -11,7 +11,7 @@ Le cours crée ses propres partitions dans l'espace libre du disque, les
 challenge vous demandera une autre étiquette, à un autre endroit, sur la
 partition que le lab a préparée.
 
-Page associée : [XFS](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/xfs/).
+Page associée : [Administrer un système de fichiers XFS](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/xfs/).
 
 ## 🔧 Avant de commencer
 

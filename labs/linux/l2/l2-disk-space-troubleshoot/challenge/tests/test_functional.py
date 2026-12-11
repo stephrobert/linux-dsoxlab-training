@@ -1,12 +1,13 @@
 """Tests pytest+testinfra — l2-disk-space-troubleshoot.
 
-La fixture autouse `_apply_lab_state` (conftest.py racine) joue le
-`solution.yaml` chiffré du formateur avant les tests (mode CI). En
-`dsoxlab check`, elle est désactivée (LAB_NO_REPLAY=1).
+La fixture autouse `_apply_lab_state` (conftest.py racine) joue
+solution/linux/l2/l2-disk-space-troubleshoot/solution.yaml (chiffré) avant les
+tests en mode formateur. En `dsoxlab check`, elle est désactivée
+(LAB_NO_REPLAY=1).
 
 On prouve l'ÉTAT : /srv/data toujours monté, occupation redescendue sous 50 %,
-et la donnée légitime (app.log) conservée — l'apprenant a récupéré de l'espace
-sans tout détruire.
+app.log intact, service `collecteur` toujours actif, et plus aucun fichier
+supprimé encore ouvert sur /srv/data.
 """
 from __future__ import annotations
 
@@ -16,6 +17,13 @@ from conftest import lab_host, message
 
 TARGET_HOST = "alma-rhcsa-1.lab"
 MOUNT = "/srv/data"
+SERVICE = "collecteur"
+# Contenu posé par setup.yaml : l'apprenant doit le retrouver à l'identique.
+APP_LOG = (
+    "2026-12-01 commande 4512 validee\n"
+    "2026-12-02 commande 4513 validee\n"
+    "2026-12-03 commande 4514 annulee\n"
+)
 
 
 @pytest.fixture(scope="module")
@@ -24,37 +32,59 @@ def host():
 
 
 @pytest.mark.garde_fou
-def test_filesystem_still_mounted(host):
-    """/srv/data doit rester monté (on ne résout pas en démontant/effaçant tout)."""
+def test_toujours_monte(host):
+    """/srv/data doit rester monté : on libère de l'espace, on ne démonte pas."""
     assert host.mount_point(MOUNT).exists, message(
-        en=f"{MOUNT} must stay mounted. The point is to free space, "
-        "not to unmount the filesystem.",
-        fr=f"{MOUNT} doit rester monté. Le but est de libérer de l'espace, "
-        "pas de démonter le filesystem.",
+        en=f"{MOUNT} must stay mounted: the point is to free space on it.",
+        fr=f"{MOUNT} doit rester monté : le but est d'y libérer de l'espace.",
     )
 
 
-def test_usage_below_50_percent(host):
-    """L'occupation de /srv/data doit être redescendue sous 50 %."""
-    pct_raw = host.check_output(
-        "df --output=pcent %s | tail -1 | tr -dc '0-9'", MOUNT
-    )
-    pct = int(pct_raw) if pct_raw.isdigit() else 100
+def test_occupation_sous_50(host):
+    """L'occupation de /srv/data, vue par df, doit être sous 50 %."""
+    sortie = host.check_output("df --output=pcent %s", MOUNT)
+    chiffres = "".join(c for c in sortie.splitlines()[-1] if c.isdigit())
+    pct = int(chiffres) if chiffres else 100
     assert pct < 50, message(
-        en=f"{MOUNT} is still {pct}% full. Find the big consumer "
-        "(du -h --max-depth=1 /srv/data) and delete it to get back under 50%.",
-        fr=f"{MOUNT} est encore occupé à {pct}%. Trouve le gros consommateur "
-        "(du -h --max-depth=1 /srv/data) et supprime-le pour repasser sous 50 %.",
+        en=f"{MOUNT} is still {pct}% full, as df counts it.",
+        fr=f"{MOUNT} est encore occupé à {pct} %, selon df.",
     )
 
 
 @pytest.mark.garde_fou
-def test_legit_data_kept(host):
-    """Le fichier légitime app.log doit être conservé."""
+def test_app_log_intact(host):
+    """Le fichier légitime app.log doit être conservé, contenu compris."""
     f = host.file(f"{MOUNT}/app.log")
     assert f.exists, message(
-        en=f"{MOUNT}/app.log has disappeared: delete only what is superfluous (the cache), "
-        "not legitimate data.",
-        fr=f"{MOUNT}/app.log a disparu : ne supprime que le superflu (le cache), "
-        "pas les données légitimes.",
+        en=f"{MOUNT}/app.log has disappeared: it is legitimate data.",
+        fr=f"{MOUNT}/app.log a disparu : ce sont des données légitimes.",
+    )
+    assert f.content_string == APP_LOG, message(
+        en=f"{MOUNT}/app.log is still there, but its content has changed.",
+        fr=f"{MOUNT}/app.log est toujours là, mais son contenu a changé.",
+    )
+
+
+@pytest.mark.garde_fou
+def test_service_actif(host):
+    """Le service collecteur doit toujours tourner."""
+    etat = host.run("systemctl is-active %s", SERVICE).stdout.strip()
+    assert etat == "active", message(
+        en=f"The {SERVICE} service is {etat or 'unknown'}: it must keep running.",
+        fr=f"Le service {SERVICE} est {etat or 'inconnu'} : il doit continuer de tourner.",
+    )
+
+
+def test_aucun_fichier_supprime_ouvert(host):
+    """Plus aucun processus ne tient un fichier supprimé sur /srv/data."""
+    sortie = host.run("lsof -nP -a +L1 %s", MOUNT).stdout
+    tenus = sorted({
+        ligne.split(None, 9)[-1]
+        for ligne in sortie.splitlines()[1:]
+        if ligne.strip()
+    })
+    assert not tenus, message(
+        en=f"Processes still hold deleted files on {MOUNT}: {', '.join(tenus)}.",
+        fr=f"Des processus tiennent encore des fichiers supprimés sur {MOUNT} : "
+        f"{', '.join(tenus)}.",
     )

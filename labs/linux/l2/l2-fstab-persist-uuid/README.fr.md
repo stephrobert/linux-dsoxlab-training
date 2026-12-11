@@ -11,7 +11,7 @@ Le cours travaille sur une partition XFS d'essai, montée sur `/mnt/essai`. Le
 challenge vous demandera une autre partition, d'un autre type, à un autre
 endroit.
 
-Page associée : [Monter et rendre persistant](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/montage-persistance/).
+Page associée : [Monter un système de fichiers et le rendre persistant](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/montage-persistance/).
 
 ## 🔧 Avant de commencer
 

@@ -1,6 +1,6 @@
 id: l2-disk-space-troubleshoot
 title: "Diagnose a full filesystem and reclaim space"
-description: "A filesystem is full. Find the culprit with df/du, remove the junk without deleting the legitimate data, and bring usage back down."
+description: "A filesystem is full. Find what takes the space with df, du and lsof, including a deleted file a service still holds, and bring usage back down without losing data or stopping the service."
 section: l2
 lab_type: lab
 level: l2
@@ -10,9 +10,11 @@ skills:
   - df
   - du
   - disk-space
+  - inodes
+  - lsof
   - troubleshooting
 difficulty: intermediate
-estimated_time: 25m
+estimated_time: 45m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -28,7 +30,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/espace-disque/
 validation:
   functional: true

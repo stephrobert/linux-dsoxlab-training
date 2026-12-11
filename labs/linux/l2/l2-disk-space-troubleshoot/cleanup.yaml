@@ -1,32 +1,45 @@
 ---
-# Reset idempotent : démonte /srv/data et efface le FS. Joué par dsoxlab clean.
+# Remise à zéro : arrête les deux services, démonte les trois systèmes de fichiers,
+# efface le disque de réserve. Joué par dsoxlab clean.
 - name: Cleanup disk-space-troubleshoot lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Unmount /srv/data if mounted
-      ansible.builtin.command: umount /srv/data
+    - name: Stop and remove the two services
+      ansible.builtin.shell: |
+        systemctl stop collecteur demo-ecrivain 2>/dev/null || true
+        rm -f /etc/systemd/system/collecteur.service /etc/systemd/system/demo-ecrivain.service
+        rm -f /usr/local/bin/collecteur /usr/local/bin/demo-ecrivain
+        systemctl daemon-reload
       changed_when: false
-      failed_when: false
 
-    - name: Wipe the filesystem on the target partition
+    - name: Unmount the three filesystems
+      ansible.builtin.shell: |
+        for m in /srv/data /mnt/demo-inodes /mnt/demo; do umount "$m" 2>/dev/null || true; done
+        for m in /srv/data /mnt/demo-inodes /mnt/demo; do
+          if mountpoint -q "$m"; then echo "$m est encore monté" >&2; exit 1; fi
+        done
+      changed_when: false
+
+    - name: Wipe the spare disk
       ansible.builtin.shell: |
         [ -f /root/dsk-disk.env ] || exit 0
         . /root/dsk-disk.env
-        part="${DISK}1"; [ -b "$part" ] || part="${DISK}p1"
-        wipefs -a "$part" 2>/dev/null || true
+        for part in $(lsblk -lno NAME "$DISK" | tail -n +2); do
+          wipefs -a "/dev/${part}" 2>/dev/null || true
+        done
         wipefs -a "$DISK" 2>/dev/null || true
         partprobe "$DISK" 2>/dev/null || true
       changed_when: false
 
-    - name: Remove the mount point and ready marker
+    - name: Remove the mount points and the markers
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop:
         - /srv/data
+        - /mnt/demo
+        - /mnt/demo-inodes
         - /root/.dsk-lab-ready
-        # Lu plus haut pour connaître le disque : il doit partir avec
-        # le reste, sinon le prochain setup saute la détection.
         - /root/dsk-disk.env
