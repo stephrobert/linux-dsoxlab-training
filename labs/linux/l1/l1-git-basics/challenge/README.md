@@ -1,42 +1,49 @@
-# Put a project under version control
+# Initialize a Git repo: commit, history and a branch
 
 ## The situation
 
-Start a Git repository from scratch, record two meaningful commits, and open a
-branch to work on a feature without touching the main line. This is the loop you
-repeat on every real project.
+You start a small project and want to keep the history of each version. The
+project must be recorded in Git, in at least two steps, with a branch open for
+a future feature, and nothing left pending.
 
-The tests inspect the **repository state** — commits, tracked files, branches —
-not the commands you typed to get there.
+Validation queries the state of the repository itself: commits, tracked
+files, branches, pending changes.
 
-If Git complains it needs an identity, set it once:
-`git config user.name "You"` and `git config user.email "you@example.com"`.
+Related lesson:
+https://www.stephane-robert.info/en/docs/developper/version/git/record-changes/
 
-Method in the companion guide:
-https://www.stephane-robert.info/docs/developper/version/git/bases-git/ (in French)
+## Mission
 
-## What is asked
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-### Mission
+```bash
+dsoxlab run l1-git-basics
+```
 
-In `challenge/work/`, create a Git repository `monprojet/` and make it live.
+This folder is empty. Reach this state:
 
-### Goal (expected repository state)
+1. `monprojet` is a Git repository, created directly in the work folder.
+2. The repository holds at least two commits.
+3. The files `README.md` and `app.sh` are tracked by Git. Their content is up
+   to you.
+4. A branch named `feature` exists.
+5. Nothing is pending: no new, changed or uncommitted file.
 
-1. `monprojet/` is a Git repository (`git init`).
-2. At least **2 commits**.
-3. `README.md` and `app.sh` are **tracked**.
-4. A `feature` branch exists.
-5. Working tree is **clean** (everything committed).
+The main branch may be called `master` or `main`.
 
-### Constraints
+## Constraints
 
-- `git init`, `git add`, `git commit`, `git branch`/`git switch -c`. No remote repository.
-- Validation queries the **repository state** (log, ls-files, branch, status),
-  not the commands typed.
+- No remote repository: everything stays local.
+- If Git asks for an identity, set it for this repository only.
 
-### Validation
+`dsoxlab reset l1-git-basics` gives you the starting folder back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-git-basics
 ```
+
+Stuck? `dsoxlab hint l1-git-basics` gives a hint, which costs points.

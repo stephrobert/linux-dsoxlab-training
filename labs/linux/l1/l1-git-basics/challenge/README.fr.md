@@ -1,42 +1,50 @@
-# Mettre un projet sous gestion de version
+# Initialiser un dépôt Git : commit, historique et branche
 
 ## La situation
 
-Démarre un dépôt Git de zéro, enregistre deux commits utiles, et ouvre une
-branche pour travailler une fonctionnalité sans toucher à la ligne principale.
-C'est la boucle que tu répètes sur chaque vrai projet.
+Vous démarrez un petit projet et voulez garder l'historique de chaque
+version. Le projet doit être enregistré dans Git, en au moins deux étapes, avec
+une branche ouverte pour une future fonctionnalité, sans rien laisser en
+attente.
 
-Les tests inspectent l'**état du dépôt**, commits, fichiers suivis et branches,
-pas les commandes que tu as tapées pour y arriver.
+La validation interroge l'état du dépôt lui-même : commits, fichiers suivis,
+branches, modifications en attente.
 
-Si Git réclame une identité, règle-la une fois :
-`git config user.name "Toi"` et `git config user.email "toi@example.com"`.
+Leçon associée :
+https://www.stephane-robert.info/docs/developper/version/git/enregistrer-modifications/
 
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/developper/version/git/bases-git/
+## Mission
 
-## Ce qui est demandé
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
-### Mission
+```bash
+dsoxlab run l1-git-basics
+```
 
-Dans `challenge/work/`, crée un dépôt Git `monprojet/` et fais-le vivre.
+Ce dossier est vide. Obtenez cet état :
 
-### Objectif (état attendu du dépôt)
+1. `monprojet` est un dépôt Git, créé directement dans le dossier de travail.
+2. Le dépôt porte au moins deux commits.
+3. Les fichiers `README.md` et `app.sh` sont suivis par Git. Leur contenu est
+   libre.
+4. Une branche nommée `feature` existe.
+5. Rien n'est en attente : aucun fichier nouveau, modifié ou non commité.
 
-1. `monprojet/` est un dépôt Git (`git init`).
-2. Au moins **2 commits**.
-3. `README.md` et `app.sh` sont **suivis**.
-4. Une branche `feature` existe.
-5. Arbre de travail **propre** (tout commité).
+La branche principale peut s'appeler `master` ou `main`.
 
-### Contraintes
+## Contraintes
 
-- `git init`, `git add`, `git commit`, `git branch`/`git switch -c`. Pas de dépôt distant.
-- La validation interroge l'**état du dépôt** (log, ls-files, branch, status),
-  pas les commandes tapées.
+- Aucun dépôt distant : tout reste local.
+- Si Git vous demande une identité, réglez-la pour ce dépôt seulement.
 
-### Validation
+`dsoxlab reset l1-git-basics` vous rend le dossier de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-git-basics
 ```
+
+Bloqué ? `dsoxlab hint l1-git-basics` donne un indice, qui coûte des points.

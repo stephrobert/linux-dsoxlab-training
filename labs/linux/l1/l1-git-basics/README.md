@@ -1,243 +1,128 @@
-# Lab — Git basics
+# Initialize a Git repo: commit, history and a branch
 
-## Reminder
+Git keeps the history of a folder: each **commit** records the state of the
+tracked files at a given moment, with a message and an author. A **branch** is
+a label put on a commit, which moves forward with each new commit made on it.
+Everything happens locally: a repository needs no server.
 
-[**Git basics on the companion guide**](https://www.stephane-robert.info/docs/developper/version/git/bases-git/) (in French)
+The course has you practise each step on a practice repository, next to the
+lab's work folder. The challenge then asks you to chain them on your own.
 
-`git init` creates a repository, `git add <file>` stages changes, `git commit -m`
-records a snapshot, `git log` shows history, and `git switch -c <name>` (or
-`git branch <name>`) opens a branch. `git status` tells you what is still
-uncommitted.
+Related page: [Record changes](https://www.stephane-robert.info/en/docs/developper/version/git/record-changes/).
 
-## The course
+## 🔧 Before you start
 
-The examples below build a demonstration repository `carnet-demo/` with its own
-files and its own branch: the challenge will ask you for another repository,
-other files and another branch. The point is to learn the cycle, not to copy a
-line.
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
-All the output shown here was produced on an AlmaLinux 10 with **Git 2.52.0**
-and `LANG=en_US.UTF-8`. Two things vary from one machine to another and will
-differ on yours: the **commit hashes** (each commit gets a different one) and
-the **language of the messages**, Git being translated when the locale is.
+```bash
+dsoxlab run l1-git-basics
+```
 
-### Check that Git is there, and which one
+Print the path of the work folder with `pwd` and keep it in view: you will
+come back to it for the challenge.
 
-Git is not always installed: on a fresh machine, the command simply does not
-exist.
+## 📚 1. Check Git and create the practice folder
 
 ```bash
 git --version
 ```
 
-```text
-bash: git: command not found
-```
+A line such as `git version 2.43.0` must show. If the command does not exist,
+install Git with the package manager: `sudo apt install git` on Debian or
+Ubuntu, `sudo dnf install git` on RHEL or AlmaLinux. The lesson
+[Install and configure Git](https://www.stephane-robert.info/en/docs/developper/version/git/install-and-configure-git/)
+covers this step in detail.
 
-On a RHEL-family distribution (AlmaLinux, Rocky, Fedora), the package is
-installed with `dnf`:
+Question: the `git switch` command, used later, exists since Git 2.23. Is
+your version recent enough?
 
-```bash
-sudo dnf install git
-```
+**Answer:**
 
-On Debian and Ubuntu, the guide gives the `apt` equivalent:
+Yes if the number shown is 2.23 or more, which is the case for current
+distributions.
 
-```bash
-sudo apt update
-sudo apt install git
-```
-
-Once installed, run the check again:
+Then create the practice folder and go into it:
 
 ```bash
-git --version
+mkdir -p ~/atelier-git
+cd ~/atelier-git
 ```
 
-```text
-git version 2.52.0
-```
-
-> **Look at this number before following a tutorial.** `git switch` and
-> `git restore`, used below, only appeared in **Git 2.23** (August 2019). On an
-> older machine, you have to fall back on `git checkout`.
-
-### Create the repository with `git init`
-
-`git init <name>` creates the directory if it does not exist and installs the
-versioning machinery in it:
+## 📚 2. Create a repository and ask for its branch
 
 ```bash
 git init carnet-demo
 cd carnet-demo
+ls -a
 ```
 
-```text
-hint: Using 'master' as the name for the initial branch. This default branch name
-hint: will change to "main" in Git 3.0. To configure the initial branch name
-hint: to use in all of your new repositories, which will suppress this warning,
-hint: call:
-hint:
-hint: 	git config --global init.defaultBranch <name>
-hint:
-hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
-hint: 'development'. The just-created branch can be renamed via this command:
-hint:
-hint: 	git branch -m <name>
-hint:
-hint: Disable this message with "git config set advice.defaultBranchName false"
-Initialized empty Git repository in /home/ansible/carnet-demo/.git/
-```
+`git init` creates the folder and puts a hidden subfolder in it, `.git`: that
+is where Git keeps the whole history. Removing it erases the history. Lines
+that start with `hint:` are advice, not errors.
 
-Two lessons in this output.
-
-The last line confirms the creation. The `hint:` lines are **not an error**:
-Git warns that the initial branch is called `master` for lack of an
-`init.defaultBranch` setting, and announces that this default will become
-`main` in Git 3.0. The two names are functionally identical. Above all,
-remember that a brand new repository does **not necessarily** have the branch
-you think: ask rather than assume.
+Predict: is the starting branch called `master` or `main`?
 
 ```bash
 git branch --show-current
 ```
 
-```text
-master
-```
+**Answer:**
 
-The directory that was created is empty, with one detail:
+`master` if Git was never configured, `main` if you set `init.defaultBranch`
+by following the installation lesson. Both work the same way. Keep the habit:
+ask for the branch, do not assume it.
 
-```bash
-ls -a
-```
-
-```text
-.
-..
-.git
-```
-
-The whole of Git lives in this `.git/`. Deleting it destroys the history.
+## 📚 3. Track a file
 
 ```bash
-ls -la .git/
+echo "Carnet de bord de l atelier" > notes.txt
 ```
 
-```text
-total 16
-drwxr-xr-x. 6 ansible ansible  103 Jul 22 13:57 .
-drwxr-xr-x. 3 ansible ansible   18 Jul 22 13:57 ..
--rw-r--r--. 1 ansible ansible   92 Jul 22 13:57 config
--rw-r--r--. 1 ansible ansible   73 Jul 22 13:57 description
--rw-r--r--. 1 ansible ansible   23 Jul 22 13:57 HEAD
-drwxr-xr-x. 2 ansible ansible 4096 Jul 22 13:57 hooks
-drwxr-xr-x. 2 ansible ansible   21 Jul 22 13:57 info
-drwxr-xr-x. 4 ansible ansible   30 Jul 22 13:57 objects
-drwxr-xr-x. 4 ansible ansible   31 Jul 22 13:57 refs
-```
-
-| Item | Role |
-|---|---|
-| `HEAD` | points to the current branch |
-| `config` | configuration specific to this repository (`--local` level) |
-| `objects/` | all the Git objects: commits, trees, file contents |
-| `refs/` | the branch and tag pointers |
-| `hooks/` | scripts triggered automatically on certain events |
-| `info/` | local exclusions and miscellaneous information |
-
-`HEAD` is only a one-line text file:
-
-```bash
-cat .git/HEAD
-```
-
-```text
-ref: refs/heads/master
-```
-
-Finally, the state of a repository without any commit:
-
-```bash
-git status
-```
-
-```text
-On branch master
-
-No commits yet
-
-nothing to commit (create/copy files and use "git add" to track)
-```
-
-At this point, `git branch` returns **nothing at all**: the branch will only
-really exist at the first commit, since a branch is a pointer and there is
-nothing to point at yet.
-
-### The daily cycle: edit, stage, commit
-
-The guide sums up the whole of Git in one diagram:
-
-```text
-   Edit       →      Stage       →      Commit       →     Verify
- (editor)         (git add)         (git commit)         (git log)
-```
-
-Create a file, then ask for its state:
-
-```bash
-printf 'Carnet de bord de l atelier\n' > notes.txt
-git status
-```
-
-```text
-On branch master
-
-No commits yet
-
-Untracked files:
-  (use "git add <file>..." to include in what will be committed)
-	notes.txt
-
-nothing added to commit but untracked files present (use "git add" to track)
-```
-
-`notes.txt` is **untracked**: Git sees it but does not deal with it. The short
-form says the same thing in one line:
+`git status -s` shows the state of each file in two columns: on the left,
+what is ready for the next commit (this area is called the **index**); on the
+right, what changed in the folder. Predict the code shown in front of
+`notes.txt`:
 
 ```bash
 git status -s
 ```
 
+**Answer:**
+
 ```text
 ?? notes.txt
 ```
 
-Two columns: the left one for the index, the right one for the working
-directory. `??` flags a file unknown to Git, `A` a staged addition, `M` a
-modification.
+`??`: Git sees the file but does not track it yet.
 
-`git add` moves the file into the index, the antechamber of the next commit:
+`git add` puts a file in the index. Predict the code after these two
+commands:
 
 ```bash
 git add notes.txt
 git status -s
 ```
 
+**Answer:**
+
 ```text
 A  notes.txt
 ```
 
-The `A` is in the left column: the content is staged, ready to be recorded.
+`A` in the left column: the file is added to the index, ready to be recorded.
 
-### Identity: Git refuses to commit without it
-
-A commit carries the name and address of its author. Without them, the command
-fails:
+## 📚 4. The first commit and the identity
 
 ```bash
-git commit -m "Add the logbook"
+git commit -m "Ajoute le carnet de bord"
 ```
+
+Read Git's answer. Question: what is it missing?
+
+**Answer:**
+
+Your identity, the name and email of the commit's author:
 
 ```text
 Author identity unknown
@@ -251,348 +136,139 @@ Run
 
 to set your account's default identity.
 Omit --global to set the identity only in this repository.
-
-fatal: empty ident name (for <ansible@atelier.lab>) not allowed
 ```
 
-Git configuration has three levels, from the broadest to the most specific, the
-most specific winning:
+If the commit goes through at once, an identity is already set on your
+machine: go to exercise 5.
 
-| Level | Scope | File | Option |
-|---|---|---|---|
-| system | all users of the machine | `/etc/gitconfig` | `--system` |
-| global | your account | `~/.gitconfig` | `--global` |
-| local | this repository only | `.git/config` | `--local` |
+Your turn: the last sentence of the message says how to set the identity for
+this repository only. Type the two commands accordingly, with your name and an
+`example.com` address. Read them back, then run the commit again.
 
-Without an option, `git config` writes at the **local** level, which is exactly
-what an exercise repository needs: nothing spills over onto the rest of the
-machine.
+**Answer:**
+
+Without `--global`:
 
 ```bash
-git config user.name "Etudiant Demo"
-git config user.email "etudiant@example.lab"
-git config --list --show-origin | grep user
+git config user.name "Camille Martin"
+git config user.email "camille@example.com"
+git config user.name
+git config user.email
+git commit -m "Ajoute le carnet de bord"
 ```
 
-```text
-file:.git/config	user.name=Etudiant Demo
-file:.git/config	user.email=etudiant@example.lab
-```
+The setting goes into `.git/config` and does not touch the rest of your
+machine. The commit answers a line such as `[master (root-commit) 7d91b67]
+Ajoute le carnet de bord`. `root-commit` says this commit has no parent. The
+seven-character code is its fingerprint, different for everyone.
 
-`--show-origin` tells you which file each value comes from: it is the fastest
-way to understand why a setting is not the one you thought.
-
-The commit now goes through:
+## 📚 5. Ignore a file, read again before committing
 
 ```bash
-git commit -m "Add the logbook"
-```
-
-```text
-[master (root-commit) fc9cf0e] Add the logbook
- 1 file changed, 1 insertion(+)
- create mode 100644 notes.txt
-```
-
-This line reads as follows: branch `master`, `root-commit` because it is the
-very first commit of the repository (it has no parent), `fc9cf0e` the
-abbreviated hash, then the message. On your machine the hash will be different:
-it depends on the content, the author and the date.
-
-```bash
-git status
-```
-
-```text
-On branch master
-nothing to commit, working tree clean
-```
-
-### Excluding what must not be versioned
-
-The `.gitignore` file lists what Git must ignore. It is created **before** the
-first commit, not after.
-
-```bash
-printf 'verifier les sauvegardes\nrelire le journal\n' > taches.txt
-printf 'sortie temporaire\n' > sortie.log
-printf '*.log\n' > .gitignore
+echo "verifier les sauvegardes" > taches.txt
+echo "sortie temporaire" > sortie.log
 git status -s
 ```
 
 ```text
-?? .gitignore
+?? sortie.log
 ?? taches.txt
 ```
 
-`sortie.log` has disappeared from the list: the `*.log` pattern excludes it.
-A few common patterns:
-
-| Pattern | Matches |
-|---|---|
-| `*.log` | every file ending in `.log` |
-| `build/` | the `build` directory and all its content |
-| `/TODO` | only the `TODO` file at the root of the repository |
-| `!important.log` | exception: track this file despite `*.log` |
-
-> **Never commit a secret.** Passwords, API keys, tokens, certificates: once in
-> the history, they stay there, visible to everyone with access to the
-> repository, even if deleted afterwards. The `.gitignore` is the first
-> barrier.
-
-Before committing, inspect what is about to be recorded:
-
-```bash
-git add taches.txt .gitignore
-git diff --staged
-```
+`sortie.log` is a temporary file that does not belong in the history. A
+`.gitignore` file lists the patterns Git must ignore. Your turn: complete this
+command so that `sortie.log` disappears from `git status -s`.
 
 ```text
-diff --git a/.gitignore b/.gitignore
-new file mode 100644
-index 0000000..397b4a7
---- /dev/null
-+++ b/.gitignore
-@@ -0,0 +1 @@
-+*.log
-diff --git a/taches.txt b/taches.txt
-new file mode 100644
-index 0000000..d556b71
---- /dev/null
-+++ b/taches.txt
-@@ -0,0 +1,2 @@
-+verifier les sauvegardes
-+relire le journal
+echo '*.___' > .gitignore
 ```
 
-| Command | Compares | Shows |
-|---|---|---|
-| `git diff` | working directory and index | what is not staged yet |
-| `git diff --staged` | index and last commit | what will be committed |
-| `git diff HEAD` | working directory and last commit | everything that changed |
+**Answer:**
 
-```bash
-git commit -m "Add the task list and the gitignore"
-```
+`echo '*.log' > .gitignore`. The pattern `*.log` covers every file that ends
+with `.log`. `git status -s` now shows only `.gitignore` and `taches.txt`.
 
-```text
-[master bc410a8] Add the task list and the gitignore
- 2 files changed, 3 insertions(+)
- create mode 100644 .gitignore
- create mode 100644 taches.txt
-```
+Your turn: add `taches.txt` and `.gitignore` to the index, read what is about
+to be recorded with `git diff --staged`, then commit with your own message.
 
-### Reading the history
+**Answer:**
 
-```bash
-git log
-```
+`git add taches.txt .gitignore`, then `git diff --staged` shows the added
+lines, preceded by a `+`. `git commit -m "Ajoute les taches et ignore les
+journaux"` records it all. Reading before committing keeps you from recording
+a password or a key: once in the history, it stays there.
 
-```text
-commit bc410a8e63207e4a2fbd49a2806c9f7e6cc5203b
-Author: Etudiant Demo <etudiant@example.lab>
-Date:   Wed Jul 22 13:58:17 2026 +0000
-
-    Add the task list and the gitignore
-
-commit fc9cf0e0c61b9d8f91ac5905df9ad0e8e1e75aeb
-Author: Etudiant Demo <etudiant@example.lab>
-Date:   Wed Jul 22 13:58:11 2026 +0000
-
-    Add the logbook
-```
-
-From the most recent to the oldest. On a long history, the output goes through
-a pager: `q` to leave it.
-
-The everyday view fits on one line per commit:
+## 📚 6. Read the history
 
 ```bash
 git log --oneline
-```
-
-```text
-bc410a8 Add the task list and the gitignore
-fc9cf0e Add the logbook
-```
-
-> **Where are the `(HEAD -> master)` of the tutorials?** Git only decorates the
-> output when it goes to a terminal. In a pipe or a redirection, the decoration
-> disappears. Add `--decorate` to force it:
-> `git log --oneline --decorate` displays
-> `bc410a8 (HEAD -> master) Add the task list and the gitignore`.
-
-To find out which files each commit touched:
-
-```bash
-git log --stat --oneline
-```
-
-```text
-bc410a8 Add the task list and the gitignore
- .gitignore | 1 +
- taches.txt | 2 ++
- 2 files changed, 3 insertions(+)
-fc9cf0e Add the logbook
- notes.txt | 1 +
- 1 file changed, 1 insertion(+)
-```
-
-`git show` details a given commit, `--stat` limits the display to the files:
-
-```bash
-git show --stat HEAD
-```
-
-```text
-commit bc410a8e63207e4a2fbd49a2806c9f7e6cc5203b
-Author: Etudiant Demo <etudiant@example.lab>
-Date:   Wed Jul 22 13:58:17 2026 +0000
-
-    Add the task list and the gitignore
-
- .gitignore | 1 +
- taches.txt | 2 ++
- 2 files changed, 3 insertions(+)
-```
-
-Other useful filters, taken from the guide: `git log --author="name"`,
-`git log --since="2 weeks ago"`, `git log -- path/file`,
-`git log --grep="word"` and `git log -S "text"`, which finds the commit that
-introduced or removed a piece of code.
-
-Finally, the list of the files actually **tracked**, which is not the same
-thing as the list of the files present on disk:
-
-```bash
 git ls-files
 ```
 
-```text
-.gitignore
-notes.txt
-taches.txt
-```
+Questions: how many commits? Which one is the most recent? Is `sortie.log` in
+the list of tracked files?
 
-### Opening a branch
+**Answer:**
 
-A branch is a movable pointer to a commit. Nothing is copied:
+Two commits, the most recent at the top. `(HEAD -> master)`, or `main`, marks
+the branch you are on. `git ls-files` prints `.gitignore`, `notes.txt` and
+`taches.txt`: `sortie.log` is on disk, but Git does not track it.
+
+## 📚 7. Open a branch and work on it
 
 ```bash
 git branch brouillon
-ls -l .git/refs/heads/
-```
-
-```text
-total 8
--rw-r--r--. 1 ansible ansible 41 Jul 22 13:58 brouillon
--rw-r--r--. 1 ansible ansible 41 Jul 22 13:58 master
-```
-
-41 bytes each: the 40-character commit hash, plus the newline. That is all a
-branch is.
-
-`git branch <name>` creates the pointer **without** switching to it. The
-asterisk marks the current branch:
-
-```bash
 git branch
 ```
 
-```text
-  brouillon
-* master
-```
+Predict: in front of which branch does the asterisk `*` show?
 
-To go there:
+**Answer:**
+
+In front of the main branch. `git branch brouillon` creates the branch
+without moving onto it. `git switch brouillon` moves you onto it, and
+`git switch -c name` does both at once.
+
+Your turn: move onto `brouillon`, add a line to `notes.txt` with `>>`, and
+commit it on that branch.
+
+**Answer:**
 
 ```bash
 git switch brouillon
+echo "une idee a creuser" >> notes.txt
+git commit -am "Note une idee"
 ```
+
+`-a` adds the already tracked files that changed to the index, before the
+commit.
+
+`git log --oneline --all` shows `brouillon` one commit ahead of the main
+branch. Go back to the main branch with `git switch -`, where the dash stands
+for the previous branch. Predict what `cat notes.txt` prints.
+
+**Answer:**
 
 ```text
-Switched to branch 'brouillon'
+Carnet de bord de l atelier
 ```
+
+The added line only exists on `brouillon`. Git put the file back in the state
+of the main branch's commit.
+
+Now predict: will `git branch -d brouillon` delete the branch?
+
+**Answer:**
+
+No. Git refuses with an error saying that the branch `brouillon` is
+`not fully merged`: it carries a commit that exists nowhere else. `-D` would
+force the deletion and lose that commit. Do not do it here.
+
+## 📚 8. Make the tree clean
 
 ```bash
-git branch --show-current
-cat .git/HEAD
-```
-
-```text
-brouillon
-ref: refs/heads/brouillon
-```
-
-`HEAD` followed: it always designates where you are.
-
-Both steps fit in one command, `-c` for create:
-
-```bash
-git switch -c essai
-```
-
-```text
-Switched to a new branch 'essai'
-```
-
-> **`switch` or `checkout`?** `git switch -c <name>` and
-> `git checkout -b <name>` do the same thing. `git checkout` is the historical
-> syntax, but it also serves to restore files, which is confusing. Since Git
-> 2.23, `git switch` only changes branch.
-
-What is committed on one branch does not move the other. A commit made from
-`brouillon` advances that pointer only:
-
-```bash
-git log --oneline --graph --all --decorate
-```
-
-```text
-* f9b38b3 (HEAD -> brouillon) Note an idea to dig into
-* bc410a8 (master) Add the task list and the gitignore
-* fc9cf0e Add the logbook
-```
-
-`--all` shows every branch, `--graph` draws their shape. Back on `master`, the
-file modified in `brouillon` has recovered its earlier content: that is the
-whole point of a branch, isolating a piece of work.
-
-Deleting a merged branch is immediate, deleting a branch that carries unique
-work is refused:
-
-```bash
-git switch master
-git branch -d essai
-```
-
-```text
-Switched to branch 'master'
-Deleted branch essai (was bc410a8).
-```
-
-```bash
-git branch -d brouillon
-```
-
-```text
-error: the branch 'brouillon' is not fully merged
-hint: If you are sure you want to delete it, run 'git branch -D brouillon'
-```
-
-This refusal is a protection: `-D` forces it and loses the commits that exist
-nowhere else.
-
-### Knowing whether the working tree is clean
-
-"Clean" has a precise meaning: nothing modified, nothing staged and waiting, no
-file untracked and not ignored. The script-readable form is
-`git status --porcelain`, whose output is **empty** when everything is
-recorded.
-
-With one modification and one new file waiting:
-
-```bash
+echo "relire le journal" >> taches.txt
+echo "idee" > memo.txt
 git status --porcelain
 ```
 
@@ -601,25 +277,61 @@ git status --porcelain
 ?? memo.txt
 ```
 
-The first line starts with a space: the left column (the index) is empty, only
-the working directory has changed. Once both files have been dealt with, the
-same command displays nothing at all any more, not even an empty line. It is
-this null output that defines a clean tree.
+Question: what does the space at the start of the first line mean?
 
-Note that `git commit -am "..."` only stages the files **already tracked**: a
-new file would stay at `??`, so the tree would stay dirty. For a new file, you
-have to go through `git add`.
+**Answer:**
 
-### Troubleshooting
+The left column is empty: nothing is in the index. The `M` on the right says
+that `taches.txt` changed in the folder.
 
-| Symptom | Likely cause |
-|---|---|
-| `fatal: not a git repository (or any of the parent directories): .git` | you are not in the repository: `cd` into it, or `git init` if it does not exist |
-| `bash: git: command not found` | the package is not installed (`sudo dnf install git` or `sudo apt install git`) |
-| `fatal: empty ident name ... not allowed` | identity missing: `git config user.name` and `git config user.email` in the repository |
-| `fatal: your current branch 'master' does not have any commits yet` | the repository has no commit yet: `git add` then `git commit` |
-| `git add` ignores a file | it matches a `.gitignore` pattern: check it, or force with `git add -f` |
-| `git diff` shows nothing although you made a change | the changes are already staged: `git diff --staged` |
-| `error: the branch 'x' is not fully merged` | the branch carries commits absent elsewhere: `-D` to force, knowingly |
-| `git init` answers `Reinitialized existing Git repository` | the directory is already a repository: running `git init` again is harmless, but useless |
-| `git branch` returns nothing | repository without any commit: the branch does not exist yet |
+Run `git commit -am "Complete les taches"`, then `git status --porcelain`.
+Your turn: make this last command print nothing.
+
+**Answer:**
+
+After `commit -am`, `?? memo.txt` remains: `-a` only takes files that are
+already tracked. `git add memo.txt`, then a commit. `git status --porcelain`
+then prints nothing: the working tree is clean. This is what the challenge
+checks.
+
+## 🧹 Clean up
+
+```bash
+cd
+rm -rf ~/atelier-git
+```
+
+Git stores its internal data read-only. Without `-f`, `rm -r` would ask for a
+confirmation for each of them.
+
+## 🎯 The challenge
+
+Go back to the lab's work folder: `cd`, a space, then the path you noted at
+the start with `pwd`. Look at what it holds:
+
+```bash
+ls -a
+```
+
+The folder is empty: this is where the challenge's `monprojet` repository
+must be created, directly. Careful: this folder lives inside the catalogue
+folder, which is itself a Git repository. Until you are in `monprojet`,
+`git status` talks about the catalogue.
+
+Now follow the challenge statement (`dsoxlab challenge`). When you are done,
+click **4 Check** in the learning workspace, or run
+`dsoxlab check l1-git-basics`. `dsoxlab reset l1-git-basics` puts the folder
+back in its starting state.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| `not a git repository` | you are outside the repository | go into the repository folder |
+| `git status` talks about another repository | you are in the catalogue, not in your repository | go into `monprojet` |
+| `Author identity unknown` | no identity is set | `git config user.name` and `git config user.email` in the repository |
+| `git add` refuses an ignored file | its name matches a `.gitignore` pattern | change the pattern, or do not track that file |
+| `git diff` prints nothing | the changes are already in the index | `git diff --staged` |
+| `not fully merged` when deleting a branch | the branch carries a unique commit | keep it, or merge it first |
+| `git branch` prints nothing | the repository has no commit yet | make a first commit |
+| `Reinitialized existing Git repository` | `git init` run again in an existing repository | no effect on the history, nothing to do |
