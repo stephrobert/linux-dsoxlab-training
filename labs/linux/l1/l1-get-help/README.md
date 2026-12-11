@@ -1,342 +1,245 @@
-# Lab — get help from the command line
+# Get help from the command line
 
-## Reminder
+Nobody remembers every command or every option. This course has you practise
+the challenge's loop: start from a need, find the command, find its option, run
+it and write the result to a file.
 
-[**Getting help under Linux**](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/getting-help/)
+Companion page: [Getting help from the command line](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/getting-help/).
 
-Nobody remembers every option of every command, and that is not the expected
-skill: a Linux system carries its own documentation, and what is asked of you is
-to know which one to query. `<command> --help` gives a quick reminder, `man` is
-the reference, `info` hosts the detailed GNU manuals, `apropos` and `whatis`
-find a name back when you do not know it. The manual itself is split into
-**numbered sections**: the same name can appear several times there without
-designating the same thing.
+## 🔧 Before you start
 
-## The course
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
-The examples below deal with `passwd`, `printf`, `ls`, `cp` and `echo`: the
-challenge will ask you for other commands, which you will precisely have to find
-with the tools presented here. The point is to learn how to query the
-documentation of a system, not to copy a line.
+```bash
+dsoxlab run l1-get-help
+```
 
-Every output reproduced here was taken on **Debian 12 (bookworm)**, with
-`man 2.11.2`, `GNU bash 5.2.15` and `info (GNU texinfo) 6.8`. The two readings
-made elsewhere are flagged as such.
+Print the path of the work folder with `pwd` and keep it in sight: you will
+come back to it for the challenge.
 
-First reflex before anything else: check what you have, because on a minimal
-installation these tools are missing. Taken on a minimal **AlmaLinux 10** image,
-`command -v man info apropos` prints no line and exits with return code 1: the
-three commands are missing, and the guide gives the packages to install
-depending on the distribution.
+## 📚 1. Check that the help tools are there
 
-### Three sources, and they do not say the same thing
+On a minimal install, the documentation may be missing. `command -v` prints
+the path of each command it finds, and nothing for the missing ones:
 
-Take `ls`, and compare what each of the three sources produces:
+```bash
+command -v man apropos whatis
+```
 
-| Source | Command | Measured volume |
-|---|---|---|
-| Help built into the binary | `ls --help` | 138 lines |
-| Manual page | `man ls` | 252 lines |
-| GNU manual | `info '(coreutils) ls invocation'` | 832 lines |
+Question: how many lines do you expect if everything is installed?
 
-This is not the same text inflated three times: the man page itself points to
-`info` in its `SEE ALSO`, through the line
-`or available locally via: info '(coreutils) ls invocation'`. The `info` manual
-contains whole chapters the man page does not have (`Sorting the output`,
-`Formatting file timestamps`, the `LS_COLORS` variable). For GNU tools
-(coreutils, `find`, `sed`, `awk`), that is where the most complete text is.
+**Answer:**
 
-The case where `--help` and `man` really diverge is nastier. In bash, `echo`
-exists **twice**: a command built into the shell, and a `/usr/bin/echo` program.
-The shell always gives priority to its own.
+Three, one per command:
+
+```text
+/usr/bin/man
+/usr/bin/apropos
+/usr/bin/whatis
+```
+
+If some are missing, the `man-db` package is not installed. That is often the
+case on a minimal image or in a container. Installing it needs administrator
+rights: the lesson gives the command for each distribution.
+
+## 📚 2. Find a command from a need
+
+`apropos` searches for a word in the one-line description of every manual
+page. You are looking for the command that prints the lines of a file starting
+from the last one:
+
+```bash
+apropos reverse
+```
+
+```text
+col (1)              - filter reverse line feeds from input
+rev (1)              - reverse lines characterwise
+tac (1)              - concatenate and print files in reverse
+xxd (1)              - make a hex dump or do the reverse.
+```
+
+Question: which one meets the need?
+
+**Answer:**
+
+`tac`, which prints files in reverse. `rev` reverses the characters of each
+line, which is not the same thing. The `(1)` is the manual section: 1 for
+commands. On some distributions, pages from section 3 (programming) show up
+too: ignore them.
+
+Your turn: find the command that sorts the lines of a text file, then confirm
+with `whatis`, which prints the description of a command whose name you know.
+
+**Answer:**
+
+`apropos sort` finds it, and `whatis sort` confirms:
+
+```text
+sort (1)             - sort lines of text files
+```
+
+## 📚 3. Rephrase a search that fails
+
+```bash
+apropos trier
+```
+
+```text
+trier: nothing appropriate.
+```
+
+Question: why nothing?
+
+**Answer:**
+
+The descriptions are in English, and `apropos` only searches their words.
+"trier" is French and is not in them; "sort" is.
+
+Your turn: find the command that compares two files line by line.
+
+**Answer:**
+
+`apropos compare` gives several answers:
+
+```text
+cmp (1)              - compare two files byte by byte
+comm (1)             - compare two sorted files line by line
+diff (1)             - compare files line by line
+```
+
+The description decides: `diff` compares line by line, `cmp` byte by byte,
+and `comm` wants two files already sorted.
+
+## 📚 4. Find an option, then run the command
+
+Once the command is found, its option remains. Run `sort --help`: the first
+line is the synopsis, and the list of options follows.
+
+Your turn: find the option that sorts in reverse, then sort `/etc/shells` in
+reverse. This file lists the machine's shells.
+
+**Answer:**
+
+```text
+  -r, --reverse               reverse the result of comparisons
+```
+
+```text
+/usr/bin/sh
+/usr/bin/rbash
+/usr/bin/dash
+/usr/bin/bash
+# /etc/shells: valid login shells
+/bin/sh
+/bin/rbash
+/bin/dash
+/bin/bash
+```
+
+`sort --help` is 72 lines long. If you prefer to search: `man sort`, then type
+`/reverse` and Enter, `n` for the next match, `q` to quit.
+
+Question: what does `tac /etc/shells` do differently?
+
+**Answer:**
+
+`tac` turns the file's order around, from the last line to the first. `sort -r`
+sorts the lines in reverse alphabetical order. The two outputs are not the
+same.
+
+## 📚 5. Write the output to a file
+
+The challenge is handed in as files. `>` writes a command's output to a file
+instead of the screen, and replaces its content.
+
+Work in a practice folder:
+
+```bash
+mkdir /tmp/cours-aide
+cd /tmp/cours-aide
+```
+
+Your turn: write `/etc/shells` sorted in reverse to `shells.txt`, then check
+with `cat`.
+
+Question: what does the terminal show when you run the command with `>`?
+
+**Answer:**
+
+Nothing: the output goes to the file. `sort -r /etc/shells > shells.txt`, then
+`cat shells.txt` prints the sorted list.
+
+Never point `>` at the file you are reading: it would be emptied before being
+read.
+
+## 📚 6. Know which command the shell runs
+
+Before running this command, predict: does `echo --help` print some help?
 
 ```bash
 echo --help
-type -a echo
 ```
 
 ```text
 --help
+```
+
+`echo` just printed the word. `type -a` says which command the shell runs when
+you type a name:
+
+```bash
+type -a echo
+```
+
+```text
 echo is a shell builtin
 echo is /usr/bin/echo
 echo is /bin/echo
 ```
 
-`echo --help` does not print any help: it **prints the text `--help`**, because
-the built-in version does not know that option and treats it as a string to
-print. The program does understand it (`/usr/bin/echo --help` answers
-`Usage: /usr/bin/echo [SHORT-OPTION]... [STRING]...`), and it is indeed that
-program, the one you are not running, that `man echo` documents.
+Your turn: do the same for `pwd`, then say which version the shell runs.
 
-> **The lesson.** Before believing a manual page, check that this is really the
-> program the shell runs. That is the job of `type`, in the last section.
-
-### The manual is split into numbered sections
-
-This is the point almost nobody knows, and the one that separates someone who
-searches from someone who finds. `man 1 man` gives the list:
+**Answer:**
 
 ```text
-1   Executable programs or shell commands
-2   System calls (functions provided by the kernel)
-3   Library calls (functions within program libraries)
-4   Special files (usually found in /dev)
-5   File formats and conventions, e.g. /etc/passwd
-[...]
-8   System administration commands (usually only for root)
-9   Kernel routines [Non standard]
-```
-
-The number goes **before** the name. See what it changes on `passwd`:
-
-```bash
-man 1 passwd
-man 5 passwd
-```
-
-```text
-PASSWD(1)                      User Commands                     PASSWD(1)
-
-NAME
-       passwd - change user password
-
-SYNOPSIS
-       passwd [options] [LOGIN]
-[...]
-PASSWD(5)             File Formats and Configuration             PASSWD(5)
-
-NAME
-       passwd - the password file
-
-DESCRIPTION
-       /etc/passwd contains one line for each user account, with seven
-       fields delimited by colons (":"). These fields are:
-[...]
-```
-
-Two unrelated pieces of documentation: the **command** that changes a password
-on one side, the **format of the file** `/etc/passwd` on the other. Same thing
-for `printf`, a utility in section 1 and a C language function in section 3:
-
-```bash
-man 3 printf
-```
-
-```text
-printf(3)                Library Functions Manual                printf(3)
-
-NAME
-       printf, fprintf, dprintf, sprintf, snprintf, vprintf, vfprintf, vd-
-       printf, vsprintf, vsnprintf - formatted output conversion
-[...]
-```
-
-With no number, `man` opens the **first section found**, in number order:
-`man printf` therefore gives you section 1, and you will never know that section
-3 exists unless you ask for it.
-
-### Knowing that a name exists in several sections
-
-`whatis` (identical to `man -f`) lists every section where a name appears, with
-its one-line description:
-
-```bash
-whatis printf
-man -f man
-```
-
-```text
-printf (1)           - format and print data
-printf (3)           - formatted output conversion
-man (1)              - an interface to the system reference manuals
-man (7)              - macros to format man pages
-```
-
-This is the reflex to acquire before opening a page: in one line, you know how
-many different pieces of documentation carry that name. `man -a printf` then
-chains through all of them, offering to move on to the next at the end of each.
-
-To know where those pages come from, `man -w` prints the path of the file
-instead of its content, and `-aw` prints them all: `man -aw passwd` answers
-`/usr/share/man/man1/passwd.1.gz` then `/usr/share/man/man5/passwd.5.gz`.
-
-### Searching when you do not know the name
-
-`apropos` (identical to `man -k`) searches your pattern in the one-line
-descriptions of **all** the installed pages. The `-s` option restricts it to a
-section, which avoids drowning a search for a configuration file under the
-commands:
-
-```bash
-apropos "copy files"
-apropos -s 5 password
-```
-
-```text
-cp (1)               - copy files and directories
-install (1)          - copy files and set attributes
-login.defs (5)       - shadow password suite configuration
-passwd (5)           - the password file
-shadow (5)           - shadowed password file
-```
-
-Beware: `apropos` compares your pattern with the **exact text** of the
-description. It does not understand synonyms, and a natural wording often fails:
-
-```bash
-apropos "disk usage"
-echo "code retour = $?"
-apropos "space usage"
-```
-
-```text
-disk usage: nothing appropriate.
-code retour = 16
-df (1)               - report file system space usage
-du (1)               - estimate file space usage
-```
-
-Both commands do exist, but their description says `space usage`, not
-`disk usage`. The remedy is `-a`, which accepts several keywords in any order:
-`apropos -a file space usage` does find `df` and `du` back.
-
-**The next trap is more serious.** `apropos` and `whatis` do not read the pages:
-they query an **index database** built by `mandb`. If that index is missing or
-out of date, they answer `nothing appropriate` while the page exists.
-Demonstration, with the index set aside:
-
-```bash
-apropos "copy files"
-echo "code retour = $?"
-man cp
-```
-
-```text
-copy files: nothing appropriate.
-code retour = 16
-CP(1)                          User Commands                         CP(1)
-
-NAME
-       cp - copy files and directories
-```
-
-`apropos` fails, `man cp` succeeds and prints that description word for word:
-the page is there, it is the index that is missing. `mandb`, run as root,
-rebuilds it (`3314 manual pages were added.`), after which
-`apropos "copy files"` finds `cp` and `install` back with return code 0.
-
-The same message shows up for the opposite reason, and that is the case of the
-workstation on which this lab was prepared, a **stripped-down Ubuntu 24.04**
-where `man-db` is installed but where almost every page has been deleted. The
-index there is perfectly up to date, it simply only indexes the little that is
-left:
-
-```text
-$ whatis psql
-psql (1)             - PostgreSQL interactive terminal
-$ whatis ls
-ls: nothing appropriate.
-```
-
-Two causes, a single message. `man -w <name>` settles it: if it returns no path,
-the page really is missing.
-
-### Reading a man page without reading all of it
-
-`man` drops you into the `less` pager: **Space** moves forward one page, **b**
-goes back, **/pattern** searches forward, **n** and **N** jump to the next and
-previous occurrence, **q** quits.
-
-Pages always follow the same plan, and that is what lets you jump to the right
-place: **NAME** (is this the right command), **SYNOPSIS** (the syntax, with
-brackets for what is optional), **DESCRIPTION**, **OPTIONS** (the complete
-list), **EXAMPLES**, **FILES**, **SEE ALSO** (the neighbouring commands),
-**EXIT STATUS** (the return codes). In a long page, type `/EXAMPLES` then Enter
-to get there in one go.
-
-### `which`, `type`, `command -v`: three different questions
-
-`which` looks for a **file** in the `PATH`. `type` queries the **shell**, and
-therefore also knows aliases, functions and built-in commands. On `cd`, built
-into bash and with no file, the two diverge sharply:
-
-```bash
-type cd
-which cd
-echo "code retour = $?"
-command -v cd
-```
-
-```text
-cd is a shell builtin
-code retour = 1
-cd
-```
-
-`which` returns nothing and exits with an error, while the command exists and
-works. Worse, it can return a path that is not what actually runs:
-
-```bash
-which pwd
-type -a pwd
-```
-
-```text
-/usr/bin/pwd
 pwd is a shell builtin
 pwd is /usr/bin/pwd
 pwd is /bin/pwd
 ```
 
-`type -a` lists every possibility **in priority order**: it is the first one,
-the built-in version, that will be run, whereas `which` designates the second.
-Aliases and functions escape `which` in the same way:
+The first line wins: the shell runs its builtin. Yet `man pwd` describes the
+`/usr/bin/pwd` program. A builtin is documented with `help`: `help pwd`.
+
+## 🧹 Cleanup
 
 ```bash
-alias ll='ls -l --human-readable'
-type ll
-which ll
-echo "code retour = $?"
+cd
+rm -r /tmp/cours-aide
 ```
 
-```text
-ll is aliased to `ls -l --human-readable'
-code retour = 1
-```
+## 🎯 The challenge
 
-`type -t` answers in a single word, which is handy in a script: `alias`,
-`function`, `builtin`, `file`, or nothing at all.
+Go back to the lab's work folder: `cd`, a space, then the path you noted at the
+start with `pwd`.
 
-That leaves the case of built-in commands: `man cd` fails with
-`No manual entry for cd` (return code 16), because they are not documented by
-separate pages but by the shell itself, through `help`:
+Print the challenge file without changing it:
 
 ```bash
-help cd
+cat donnees.txt
 ```
 
-```text
-cd: cd [-L|[-P [-e]] [-@]] [dir]
-    Change the shell working directory.
+It holds a few log lines. Now follow the challenge statement
+(`dsoxlab challenge`). When you are done, click **4 Check** in the learning
+workspace, or run `dsoxlab check l1-get-help`.
 
-    Change the current directory to DIR.  The default DIR is the value of the
-    HOME shell variable. If DIR is "-", it is converted to $OLDPWD.
-[...]
-```
+## Troubleshooting
 
-`help -d cd` gives the one-line version of it, `help` alone lists every built-in
-command. They also appear in `man bash`, section `SHELL BUILTIN COMMANDS`, but
-that is a page several thousand lines long.
-
-### Troubleshooting
-
-| Symptom | Likely cause | Check |
+| Symptom | Cause | What to do |
 |---|---|---|
-| `No manual entry for xxx` on a command that works | command built into the shell | `type xxx`, then `help xxx` |
-| `No manual entry for xxx` on a real program | page not installed | `man -w xxx`, then install the doc package |
-| `nothing appropriate` but `man` works | `mandb` index missing or out of date | rebuild the index with `mandb` |
-| `nothing appropriate` and `man -w` returns nothing | the pages themselves are missing | install `man-pages` / `manpages` |
-| `apropos: command not found` | `man-db` not installed | see the packages at the top of the guide |
-| `man` shows the wrong documentation | wrong section picked | `whatis name`, then `man <number> name` |
-| `<command> --help` prints `--help` | built-in command that ignores the option | `help command` |
-| the man page does not match what runs | another binary is being run | `type -a command` |
+| `apropos: command not found` | `man-db` is not installed | see the lesson to install it |
+| `nothing appropriate` | the word is not in the English descriptions | try another English word |
+| too many results | the word is common | add a second word, keep section `(1)` |
+| `--help` prints the word as is | it is a shell builtin | `help <command>` |
+| an empty file after `>` | the destination was also the file being read | write to another file |

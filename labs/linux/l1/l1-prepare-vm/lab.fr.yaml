@@ -1,2 +1,2 @@
 title: "Identifier sa machine Linux"
-description: "Exécutez des commandes pour collecter le nom d'hôte, la distribution, la version du noyau et l'adresse IP de votre système. Produisez une fiche d'identité machine dans vm-info.txt."
+description: "Relevez le nombre de processeurs, l'architecture, la mémoire totale et le nom d'un disque de votre machine, et reportez-les dans vm-info.txt."

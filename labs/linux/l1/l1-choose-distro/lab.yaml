@@ -1,7 +1,7 @@
 id: l1-choose-distro
-title: Choose your reference Linux distribution
-description: Compare Debian/Ubuntu and RHEL-based distributions, understand the criteria
-  for choosing between them, and document your choice for three practical scenarios.
+title: Recognise your distribution's family
+description: Identify the family of your distribution, its package manager and its
+  install command, by reading them on your own machine.
 section: l1
 level: l1
 lab_type: lab
@@ -12,7 +12,7 @@ skills:
 - linux-concepts
 - terminal-basics
 difficulty: beginner
-estimated_time: 15m
+estimated_time: 20m
 runtime:
   type: shell
   topology: local

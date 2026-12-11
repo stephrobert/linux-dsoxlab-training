@@ -1,269 +1,207 @@
-# Lab — Identify your Linux machine
+# Identify your Linux machine
 
-## Reminder
+A study machine breaks and gets rebuilt. Before working on it, you record what
+it has. This course teaches you to find one precise piece of information in
+the output of an inventory command, to read a file in `/proc`, and to tell a
+disk from its partitions.
 
-[**Install Linux in a virtual machine**](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/install-vm/)
+Companion page: [Install Linux in a virtual machine](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/install-vm/).
 
-To learn Linux administration, you need a system to practise on. The guide
-settles on the **virtual machine** installed on your workstation: you get a
-complete, isolated server that you can break and recreate at will without
-touching your main system. It walks through choosing the virtualisation
-software, downloading the ISO, creating the machine and the minimal
-installation. This lab adds what reading alone does not tell you: why the three
-other ways of having a Linux at hand are not equivalent for this job, how to
-check that hardware virtualisation is really there before losing an hour, and
-what makes a study machine useful or painful to live with.
+## 🔧 Before you start
 
-## The course
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
-The examples below do not deal with the challenge: they look at the workstation
-that hosts the machines of this training, not at yours. None of them writes
-anything.
+```bash
+dsoxlab run l1-prepare-vm
+```
 
-Every output reproduced here was taken on the host workstation of the training
-fleet, an **Ubuntu 24.04.2 LTS**, with **read-only** commands and **without a
-single `sudo`**: the account used belongs to the `kvm` and `libvirt` groups
-(checked with `id -nG`), which is enough to query the hypervisor.
+Print the path of the work folder with `pwd` and keep it in sight: you will
+come back to it for the challenge.
 
-### Four ways of having a Linux, and what they let you administer
+No command in the course changes the machine or needs `sudo`. The values on
+your machine will differ from the examples.
 
-The fundamentals guide says it in one line: you need "a Linux terminal (VM, WSL,
-cloud server…)". Those routes all exist, but they do not put the same machine
-into your hands.
+## 📚 1. Find one precise line in the output of `lscpu`
 
-| Route | What you get | What is missing to learn administration |
-|---|---|---|
-| **Local VM** (VirtualBox, VMware, KVM/libvirt) | a complete operating system, with its own kernel | nothing: this is the guide's choice |
-| **Container** (Docker, Podman) | an application and its dependencies, on the host kernel | the kernel is not yours, the isolation is weaker |
-| **WSL2** (Windows) | a Linux kernel compiled by Microsoft, integrated into Windows | it is neither your kernel nor your machine lifecycle |
-| **Remote server** (hosting provider) | a machine reachable over SSH | no console if you cut the network |
+An inventory command prints twenty lines, and you are often looking for just
+one. `lscpu` describes the processor:
 
-The beginner's first reflex is to grab whatever installs fastest. That is often
-the container, and that is where the disappointment comes, later.
+```bash
+lscpu
+```
 
-The guide on virtual machines is clear on this point: **a container is not a
-small VM**. A VM carries a complete operating system, kernel included, whereas a
-container **shares the host kernel** and carries only the application and its
-direct dependencies. Hence the table in the guide:
-
-| Question | VM | Container |
-|---|---|---|
-| How much does it weigh? | several GB | a few MB |
-| Startup time | minutes | seconds |
-| Isolation level | strong (separate systems) | medium (shared kernel) |
-| Learning and experimenting | **recommended** | at a later stage |
-
-The consequence is direct: since there is **only one kernel**, the host's,
-everything that belongs to the kernel is out of the container's reach. Yet
-system administration is largely made of that: rebooting and checking that the
-configuration survived, partitioning and formatting a disk, setting up a
-firewall. Note in passing that containers only run natively on Linux: Docker on
-Windows or on macOS relies on a hidden Linux VM.
-
-**WSL2** is a case apart, and a good tool: it is a real Linux kernel, but
-compiled by Microsoft, not the one from your distribution. Unlike a classic VM
-that reserves CPU and RAM in advance, WSL2 shares the workstation's resources
-dynamically, and it is **Windows** that holds the controls of the machine:
-`wsl --shutdown` stops everything, `wsl --terminate Ubuntu` stops one
-distribution, and a `.wslconfig` file on the Windows side sets the memory and
-the number of processors. You administer a Linux, without administering the
-machine that carries it.
-
-The **remote server at a hosting provider** asks nothing of your workstation and
-is worked on over SSH, exactly as the guide teaches you to work on your VM. The
-fundamentals block does not detail it; remember that a network or firewall
-mistake leaves you there with no emergency door, whereas the console of a local
-VM always stays accessible.
-
-### Hardware virtualisation is checked, not assumed
-
-The KVM installation guide is categorical: without the **Intel VT-x** or
-**AMD-V** extensions, your virtual machines run in **pure emulation**, that is
-to say very slowly. And the troubleshooting table of the VM installation guide
-puts the "VT-x is not available" message down to a single cause:
-virtualisation disabled in the workstation's BIOS/UEFI. Four checks, from the
-fastest to the most precise.
-
-**1. What the processor announces.**
-
-```console
-$ lscpu | grep -i virtu
+```text
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
 Address sizes:                           39 bits physical, 48 bits virtual
-Virtualization:                          VT-x
+Byte Order:                              Little Endian
+CPU(s):                                  2
+On-line CPU(s) list:                     0,1
+Vendor ID:                               GenuineIntel
+Model name:                              12th Gen Intel(R) Core(TM) i7-12650H
+...
 ```
 
-Only the second line counts: the first only shows up because `-i` matches
-"virtual" inside "48 bits virtual". `VT-x` denotes an Intel processor; on AMD,
-that line shows `AMD-V`.
+Each line has the form `Name: value`. The output goes on for about twenty
+lines: the first ones are enough.
 
-**2. The count of cores that carry the extension.**
+Question: what is the model of your processor?
 
-```console
-$ grep -Ec '(vmx|svm)' /proc/cpuinfo
-32
+**Answer:**
+
+It is the `Model name` line. Here: `12th Gen Intel(R) Core(TM) i7-12650H`.
+
+In a virtual machine, this line often shows the processor of the computer that
+hosts it. The neighbouring lines give the number of processors and the
+architecture: you will record them in the challenge.
+
+## 📚 2. Read a file in `/proc`
+
+Some information is not read with a command, but in a file. `/proc` is a
+folder where the kernel publishes the state of the machine as files. Nothing
+in it is written on the disk: the content is computed when you read it.
+
+`/proc/meminfo` describes the memory. It is more than fifty lines long. `head`
+prints the start of a file, and `-n 3` keeps three lines of it:
+
+```bash
+head -n 3 /proc/meminfo
 ```
 
-The guide gives the reading of that number: `0` means no support or support
-disabled in the BIOS, any higher value means that virtualisation is active.
-`vmx` is the Intel extension, `svm` the AMD one.
-
-**3. The kernel's entry point.**
-
-```console
-$ ls -l /dev/kvm
-crw-rw---- 1 root kvm 10, 232 juil. 22 20:02 /dev/kvm
+```text
+MemTotal:        1874512 kB
+MemFree:         1325584 kB
+MemAvailable:    1623036 kB
 ```
 
-The file exists: the kernel exposes hardware acceleration. If it is missing, the
-KVM guide points to the same cause as above, virtualisation disabled in the
-BIOS. Note the owning group `kvm` and the `rw-` rights granted to it: this is
-what lets an account that is a member of that group use it without becoming
-administrator.
+The values are in `kB`, kilobytes. `MemAvailable` is the memory still
+available to start new programs.
 
-**4. The modules actually loaded.**
+Your turn: fill in `MemAvailable is: ____ kB` with your value, without the
+unit. Is it more or less than 1 GB? 1 GB is about 1,000,000 kB.
 
-```console
-$ lsmod | grep kvm
-kvm_intel             487424  41
-kvm                  1404928  16 kvm_intel
-irqbypass              12288  1 kvm
+**Answer:**
+
+Here, `MemAvailable` is `1623036`, a little more than 1.6 GB. The value
+changes at every read, since the memory in use moves all the time.
+
+`MemAvailable` is always smaller than `MemTotal`, the top line, which is the
+total memory of the machine.
+
+## 📚 3. Tell a disk from its partitions
+
+A disk is cut into partitions, pieces that each serve one purpose. `lsblk`
+lists the disks and their partitions. Before running the command, predict how
+many partitions your machine's disk has.
+
+```bash
+lsblk
 ```
 
-The specific module confirms the vendor: `kvm_intel` goes with `vmx`, `kvm_amd`
-would go with `svm`. The `41` on the first line is the number of users of the
-module: on this workstation, virtual machines are using it right now.
+```text
+NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+sda      8:0    0   10G  0 disk
+├─sda1   8:1    0  100M  0 part /boot/efi
+└─sda2   8:2    0  9.9G  0 part /
+```
 
-These four checks also apply to **WSL2**, which relies on Hyper-V: its guide
-lists "Virtualization disabled" among the common errors, with the same fix in
-the BIOS.
+Look at the `TYPE` column:
 
-### Sizing a study machine
-
-The guide gives the format that is enough to learn, and the prerequisites on the
-workstation side: at least **4 GB of RAM** and **20 GB of disk space**
-available.
-
-| Resource | Value recommended by the guide |
+| `TYPE` | What it is |
 |---|---|
-| RAM | 2 GB |
-| CPU | 2 vCPU |
-| Disk | 20 GB, dynamically allocated |
-| Network | NAT |
+| `disk` | a whole disk |
+| `part` | a partition of a disk |
+| `rom` | a CD or DVD drive |
+| `loop` | a file shown as a disk, not a real disk |
 
-This is not a theoretical ideal. The fleet of this training is declared in the
-`meta.yml` file of the repository, and it lives below those values:
+The `├─` and `└─` marks show which disk each partition belongs to.
 
-| Machine | RAM | vCPU | Disk |
-|---|---|---|---|
-| main RHCSA target | 2048 MB | 2 | 20 GB (+ 10 GB) |
-| second RHCSA target | 1536 MB | 1 | 15 GB |
-| LFCS target | 1536 MB | 1 | 15 GB |
+Question: which line is a partition, and what is its size?
 
-Result on the host workstation, at the time of the capture:
+**Answer:**
 
-```console
-$ virsh list
- Id   Name                   State
---------------------------------------
- 14   web1.lab               running
- 15   web2.lab               running
- 16   control-node.lab       running
- [...]
- 21   alma-rhcsa-2.lab       running
- 22   ubuntu-lfcs-1.lab      running
- 25   alma-rhcsa-1.lab       running
+Here, `sda1` (100 MB) and `sda2` (9.9 GB) are partitions, of type `part`.
+They belong to the disk `sda`, of type `disk`. The `MOUNTPOINTS` column tells
+where each partition sits in the directory tree: `/` is the root.
+
+## 📚 4. Check that a name is really a disk
+
+The kernel lists the disks in the `/sys/block` folder. Your turn, with no
+command given: print the content of this folder.
+
+Question before the answer: is the partition from exercise 3 in it?
+
+**Answer:**
+
+```text
+student@ubuntu-vm:~$ ls /sys/block
+loop0  loop1  loop2  loop3  loop4  loop5  loop6  loop7  sda
 ```
 
-Several complete systems run at the same time, precisely because none of them
-exceeds 2 GB. A server with no graphical interface makes do with very little:
-this is why the guide insists on the **minimal** installation, with no desktop
-and no web server.
+No. `/sys/block` only lists whole disks and devices such as `loop`. You find
+`sda` in it, but neither `sda1` nor `sda2`.
 
-Two sharing rules, taken from the guide on virtual machines: **the CPU is lent**,
-the hypervisor handing out compute time in turn, so that promising more vCPUs
-than there are real cores works as long as the machines are not all working flat
-out at the same time; **the memory, on the other hand, is reserved**, and giving
-4 GB to a machine takes 4 GB away from the workstation even if it only uses
-500 MB. So it is memory that limits the number of machines you will be able to
-start.
+The `loop` entries are listed, but they are not disks. To name a disk, take a
+line of type `disk` in `lsblk`, and write its name without `/dev/` in front.
 
-### Fixed-size or dynamically allocated disk
+## 📚 5. Write your findings into a file
 
-The disk of a virtual machine is a **file** on the host workstation. Two ways of
-filling it, independent of the file format (`.vdi` for VirtualBox, `.qcow2` for
-KVM, `.vmdk` for VMware):
+The challenge is handed in as a file to fill in. You know the move: here, you
+do it on your own.
 
-| Criterion | Dynamic allocation (thin) | Fixed size (thick) |
-|---|---|---|
-| Space consumed | what is actually written | everything, from creation onwards |
-| Creation | fast | slower, the space is reserved |
-| Performance | variable, space is allocated on the fly | constant |
-| Risk | workstation saturation if you do not watch it | space tied up for nothing |
-| Use case chosen by the guide | labs, tests | critical production, databases |
+Create `/tmp/inventaire.txt` with your editor, with these three lines:
 
-Concretely, a 100 GB disk declared as dynamic starts at a few MB; after
-installing a system that takes up 8 GB, the file is about 8 GB, while the
-machine still sees 100 GB. Hence the guide's **20 GB dynamically allocated**:
-some margin, without paying for the space right away. The downside is real,
-several machines growing at the same time can fill the workstation's disk, and
-it is the workstation that goes down, not only the offending machine.
+```text
+MODELE_CPU:
+MEM_DISPO_KB:
+PARTITION:
+```
 
-### The snapshot, the safety net of the learner
+Fill them in with your findings from exercises 1, 2 and 3. Save, quit, then
+print the file.
 
-This is what changes everything when you start, because learning consists
-precisely in breaking things. The guide distinguishes three moves that are often
-confused:
+**Answer:**
 
-| Move | What it is | Independent of the original disk? |
-|---|---|---|
-| **Snapshot** | a photograph of the state at a given instant | no |
-| **Clone** | a complete copy of the machine | yes |
-| **Backup** | the export of the configuration and of the disk | yes |
+```text
+student@ubuntu-vm:~$ cat /tmp/inventaire.txt
+MODELE_CPU: 12th Gen Intel(R) Core(TM) i7-12650H
+MEM_DISPO_KB: 1623036
+PARTITION: sda2
+```
 
-It is almost instantaneous to create and costs little space: with a QCOW2 disk,
-the original disk is frozen read-only and subsequent writes go into a difference
-file, which reverting consists in throwing away. The counterpart holds in two
-points that the guide does not hide: the snapshot **depends** on the original
-disk, and stacking them degrades performance, since each read has to travel
-through the chain.
+The number is written without `kB`, and the partition without `/dev/`. If
+`cat` shows empty values, the file was not saved: open it again, then Ctrl+O
+and Enter in nano before Ctrl+X.
 
-The golden rule is remembered in one sentence: **a snapshot protects against
-logical mistakes, not against hardware failures**. It lives in the same storage
-as the machine; if the workstation's disk dies, both disappear together. For a
-real backup, you must export the machine elsewhere.
+## 🧹 Cleanup
 
-The commands, depending on the tool:
+Delete the practice file:
 
 ```bash
-# VirtualBox
-VBoxManage snapshot "debian-lab" take "avant-maj" --description "Système propre post-install"
-VBoxManage snapshot "debian-lab" list
-VBoxManage snapshot "debian-lab" restore "avant-maj"
+rm /tmp/inventaire.txt
 ```
+
+## 🎯 The challenge
+
+If you left the lab's work folder, go back to it: `cd`, a space, then the path
+you noted at the start with `pwd`.
+
+Print the challenge file without changing it:
 
 ```bash
-# KVM / libvirt
-virsh snapshot-create-as ma-vm --name "avant-upgrade" --description "État stable"
-virsh snapshot-list ma-vm
-virsh snapshot-revert ma-vm --snapshotname avant-upgrade
+cat vm-info.txt
 ```
 
-Get into the habit of naming the snapshot after what it precedes
-(`avant-upgrade-noyau`, `2026-01-31-stable`) and of taking it **before** the
-risky operation, never after. Reverting stops the machine if it is running,
-restores the disk and loses everything done since: that is exactly the intended
-effect.
+You see four fields waiting for their value. Now follow the challenge
+statement (`dsoxlab challenge`). If you damage the file,
+`dsoxlab reset l1-prepare-vm` gives you the starting file back.
 
-### Troubleshooting
+## Troubleshooting
 
-| Symptom | Likely cause | Check or fix |
+| Symptom | Cause | What to do |
 |---|---|---|
-| "VT-x is not available" when starting the VM | virtualisation disabled in the BIOS/UEFI | enable Intel VT-x or AMD-V, then `grep -Ec '(vmx\|svm)' /proc/cpuinfo` must be greater than 0 |
-| the VM starts but everything is abnormally slow | no hardware acceleration, the system is emulated | `ls -l /dev/kvm` and `lsmod \| grep kvm` |
-| the VM does not boot on the ISO | wrong boot order | put the CD/DVD drive first |
-| black screen after the final reboot | the ISO is still mounted | remove the media from the virtual drive and reboot |
-| no network after the installation | interface not configured | `ip link` must show the interface UP, then restart the DHCP |
-| `ping` works but the package update fails | no DNS resolution | check `/etc/resolv.conf` |
-| cannot reach the VM over SSH from the workstation, in NAT mode | the VM is not exposed | add a port forwarding rule, then `ssh -p 2222 user@127.0.0.1` |
-| under Windows, "Virtualization disabled" when installing WSL2 | same cause as the first line | enable VT-x/AMD-V in the BIOS |
-| the workstation saturates while the VMs look small | dynamically allocated disks that have grown | watch the space actually consumed on the host |
+| `lsblk` shows `loop` entries | they are files shown as disks | ignore them, take a line of type `disk` |
+| validation refuses the disk name | it is a partition, or `/dev/` is left | the name of the `disk` line in `lsblk`, alone |
+| validation refuses the memory | `kB` is left, or it is another line | the number on the `MemTotal` line, alone |
+| `lscpu` shows names in another language | the system is not in English | same lines, other names |

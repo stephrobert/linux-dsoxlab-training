@@ -1,251 +1,284 @@
-# Lab — cartographier Linux : noyau, distribution, logiciel libre
+# Cartographier Linux : noyau, distribution et répertoires clés
 
-## Rappel
+Linux, au sens strict, est un noyau. Une distribution l'assemble avec tout le
+reste : les commandes, l'installateur, les paquets. Ce cours vous fait relever
+sur votre machine la version du noyau, celle de la distribution, et lire le
+contenu d'un dossier en distinguant les fichiers des dossiers.
 
-[**Notions fondamentales Linux**](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/notions/)
+Page associée : [Les notions de base de Linux](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/notions/).
 
-Au sens strict, Linux est un **noyau** : le programme central écrit par Linus
-Torvalds en 1991, distribué sous licence GPL, qui gère le matériel, la mémoire,
-les processus et les fichiers. Dans l'usage courant, « Linux » désigne le
-système complet, et ce système est en réalité fourni par une **distribution**
-qui assemble autour du noyau des bibliothèques, des utilitaires, un système
-d'initialisation et un gestionnaire de paquets. Le guide pose ce vocabulaire,
-l'architecture en couches et les sept étapes du démarrage. Ce lab en fait la
-démonstration sur une machine réelle : le noyau s'y voit comme un fichier, et
-les deux numéros de version que tout le monde confond s'affichent côte à côte.
+Les familles de distributions viennent dans le lab suivant,
+`l1-choose-distro`, et le détail de l'arborescence dans `l1-linux-filesystem`.
 
-C'est le premier lab du parcours, il ouvre la voie et ne traite pas tout.
-Ouvrir un terminal et lire son invite est l'objet de `l1-first-terminal`, la
-structure d'une commande celui de `l1-read-a-command`, la documentation celui
-de `l1-get-help`, l'arborescence celui de `l1-linux-filesystem` : rien de tout
-cela n'est repris ici.
+## 🔧 Avant de commencer
 
-## Le cours
-
-Les commandes ci-dessous ne répondent à aucune question du challenge : elles
-décrivent la machine sur laquelle ce cours a été écrit, pas la vôtre, et
-**toutes les valeurs affichées seront différentes chez vous**. Ce qui compte
-n'est pas le numéro, c'est de savoir quelle commande le produit et ce qu'il
-signifie. Toutes sont en **lecture seule** : aucune n'écrit, aucune ne réclame
-`sudo`, aucune n'installe rien. Vous pouvez les lancer sans le moindre risque.
-
-Les sorties reproduites ici ont été relevées sur un poste de travail en
-**Ubuntu 24.04.2 LTS**, noyau `6.8.0-134-generic`, en locale française, d'où
-les dates de la forme `juin 26 18:36`.
-
-### Le noyau est un fichier, et vous pouvez le regarder
-
-On parle du noyau comme d'une abstraction. C'est pourtant un fichier ordinaire,
-posé sur le disque, que le chargeur de démarrage lit et met en mémoire (étape 2
-du démarrage dans le guide). Il porte un nom conventionnel, `vmlinuz`, et vit
-dans `/boot` :
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé : le terminal est ouvert dans son dossier de travail. Sinon, lancez le
+lab :
 
 ```bash
-ls -l /boot/vmlinuz*
+dsoxlab run l1-discover-linux-map
 ```
 
-```text
-lrwxrwxrwx 1 root root       25 juil. 18 06:30 /boot/vmlinuz -> vmlinuz-6.8.0-136-generic
--rw------- 1 root root 15042952 juin  26 18:36 /boot/vmlinuz-6.8.0-134-generic
--rw------- 1 root root 15063432 juil.  1 21:50 /boot/vmlinuz-6.8.0-136-generic
-lrwxrwxrwx 1 root root       25 juil. 18 06:30 /boot/vmlinuz.old -> vmlinuz-6.8.0-134-generic
-```
+Affichez le chemin du dossier de travail avec `pwd` et gardez-le sous les
+yeux : vous y reviendrez pour le challenge. Puis allez dans votre répertoire
+personnel avec `cd`.
 
-Quinze mégaoctets, une date, des droits `-rw-------` qui le réservent à
-l'administrateur : vous pouvez le **lister** sans privilège, mais pas le lire,
-et `file` sur ce fichier répond d'ailleurs `regular file, no read permission`.
+Toutes les commandes du cours lisent sans rien modifier. Aucune ne demande
+`sudo`.
 
-Regardez de plus près : il y a **deux** noyaux installés, et le lien
-`/boot/vmlinuz` pointe sur le plus récent, `6.8.0-136-generic`. Quel est celui
-qui tourne réellement ?
+Chez vous, les numéros et les noms de fichiers seront différents de ceux des
+exemples : c'est le but, vous relevez votre propre machine.
+
+## 📚 1. Afficher la version du noyau qui tourne
+
+La leçon explique que Linux est un noyau. Une commande dit lequel tourne sur
+votre machine. `uname` affiche des informations sur le noyau, et `-r` demande
+sa version :
 
 ```bash
 uname -r
-cat /proc/cmdline
 ```
 
 ```text
-6.8.0-134-generic
-BOOT_IMAGE=/vmlinuz-6.8.0-134-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro
+6.8.0-155-generic
 ```
 
-Le noyau en cours d'exécution est le `-134`, pas le `-136` : `/proc/cmdline`
-donne la ligne exacte que le chargeur a passée au noyau au dernier démarrage,
-et elle nomme le fichier chargé. Retenez la leçon, elle resservira toute votre
-carrière : **installer un noyau ne le fait pas tourner**. Le nouveau attend sur
-le disque, et seul un redémarrage bascule dessus. C'est pour cela qu'une mise à
-jour de sécurité du noyau se solde par un « reboot required » qu'il ne faut pas
-esquiver.
+Sur Debian 12, la réponse ressemble à `6.1.0-58-amd64`. Sur AlmaLinux ou
+RHEL 10, à `6.12.0-264.24.1.el10_3.x86_64`.
 
-### Deux numéros de version qui n'ont rien à voir
+Question : ce numéro, est-ce la version de votre Ubuntu, Debian ou RHEL ?
+Gardez la question en tête, l'exercice 3 y répond.
 
-Voici la confusion numéro un du débutant. Comparez ces deux sorties :
+## 📚 2. Lister un dossier et comparer avec ce qui tourne
+
+`ls` affiche le contenu d'un dossier. `/boot` est le dossier du démarrage :
+il contient les noyaux installés. Avant de lancer la commande, prédisez
+combien de fichiers commencent par `vmlinuz-`.
 
 ```bash
-uname -r
+ls /boot
+```
+
+```text
+config-6.8.0-155-generic      initrd.img.old
+efi                           System.map-6.8.0-155-generic
+grub                          vmlinuz
+initrd.img                    vmlinuz-6.8.0-155-generic
+initrd.img-6.8.0-155-generic  vmlinuz.old
+```
+
+À vous : comparez le numéro écrit après `vmlinuz-` avec la réponse de
+`uname -r` à l'exercice 1.
+
+**Réponse :**
+
+Ici, un seul fichier commence par `vmlinuz-`, et son numéro est celui de
+`uname -r`. Le noyau installé est celui qui tourne.
+
+S'il y a deux fichiers `vmlinuz-` et que `uname -r` affiche le plus ancien, un
+nouveau noyau est installé mais pas encore utilisé : il attend un
+redémarrage. Installer un noyau ne le fait pas tourner.
+
+Sur Ubuntu, `vmlinuz` et `vmlinuz.old`, sans numéro, sont des raccourcis vers
+un noyau. Debian et RHEL ne les ont pas.
+
+## 📚 3. Lire la carte d'identité de la distribution
+
+Le fichier `/etc/os-release` décrit la distribution installée. Affichez-le
+avec `cat`, la commande vue au lab précédent :
+
+```bash
 cat /etc/os-release
 ```
 
 ```text
-6.8.0-134-generic
-PRETTY_NAME="Ubuntu 24.04.2 LTS"
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
 NAME="Ubuntu"
 VERSION_ID="24.04"
-VERSION="24.04.2 LTS (Noble Numbat)"
+VERSION="24.04.5 LTS (Noble Numbat)"
 VERSION_CODENAME=noble
-[...]
+ID=ubuntu
 ID_LIKE=debian
-[...]
+HOME_URL="https://www.ubuntu.com/"
+...
 ```
 
-`6.8.0` est la version du **noyau**, `24.04` celle de la **distribution** :
-deux projets, deux équipes, deux rythmes, deux numérotations sans le moindre
-rapport. Le tableau des versions du guide le montre bien, Ubuntu numérote par
-année et mois de publication (26.04 est sorti en avril 2026), là où le noyau
-suit sa propre suite. Répondre « je suis en 24.04 » à la question « quelle
-version de noyau ? » est un contresens, et l'inverse aussi.
+Chaque ligne a la forme `NOM=valeur`. Les plus utiles :
 
-Les champs de `/etc/os-release` que vous lirez le plus souvent :
-
-| Champ | Ce qu'il donne |
+| Ligne | Ce qu'elle contient |
 |---|---|
-| `PRETTY_NAME` | le nom lisible par un humain, à afficher |
-| `NAME` | le nom de la distribution, sans la version |
-| `VERSION_ID` | la version, sous une forme comparable par un script |
-| `VERSION_CODENAME` | le nom de code de la version (`noble` ici) |
-| `ID` | l'identifiant court et normalisé, celui qu'un script teste |
-| `ID_LIKE` | la famille dont la distribution dérive (`debian` ici) |
+| `PRETTY_NAME` | le nom complet, pour un humain |
+| `NAME` | le nom de la distribution |
+| `VERSION_ID` | le numéro de version de la distribution |
+| `ID` | l'identifiant court de la distribution, en minuscules |
+| `ID_LIKE` | les distributions dont elle est proche |
 
-`ID_LIKE` est le plus utile en pratique : il dit qu'Ubuntu dérive de Debian,
-donc que les commandes de cette famille s'y appliquent.
+Question : quelle ligne donne la version de votre distribution, et que
+vaut-elle sans les guillemets ?
 
-Une seule commande affiche les deux numéros ensemble, sur les systèmes équipés
-de systemd (`dpkg -S "$(command -v hostnamectl)"` confirme que `hostnamectl`
-est livrée par le paquet `systemd`) :
+**Réponse :**
+
+C'est `VERSION_ID`. Ici, elle vaut `24.04`. Les guillemets entourent la
+valeur, ils n'en font pas partie.
+
+Comparez avec l'exercice 1 : `24.04` d'un côté, `6.8.0-155-generic` de
+l'autre. Les deux numéros n'ont aucun rapport. Le noyau et la distribution
+sont deux projets, avec chacun leur numérotation.
+
+Sur AlmaLinux et RHEL, toutes les valeurs sont entre guillemets, `ID`
+compris :
+
+```text
+ID="almalinux"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="10.3"
+```
+
+## 📚 4. Reconnaître un fichier d'un dossier
+
+Un dossier contient des fichiers et d'autres dossiers. `ls` seul ne les
+distingue pas. L'option `-l` affiche une ligne détaillée par élément :
 
 ```bash
-hostnamectl
+ls -l /boot
 ```
 
 ```text
-[...]
-Operating System: Ubuntu 24.04.2 LTS
-          Kernel: Linux 6.8.0-134-generic
-    Architecture: x86-64
-[...]
+total 44757
+-rw-r--r-- 1 root root   287761 Dec  2 09:58 config-6.8.0-155-generic
+drwxr-xr-x 3 root root      512 Jan  1  1970 efi
+drwxr-xr-x 5 root root     4096 Dec 10 07:47 grub
+lrwxrwxrwx 1 root root       28 Dec 10 07:46 initrd.img -> initrd.img-6.8.0-155-generic
+-rw-r--r-- 1 root root 21242339 Dec 10 07:46 initrd.img-6.8.0-155-generic
+lrwxrwxrwx 1 root root       28 Dec 10 07:46 initrd.img.old -> initrd.img-6.8.0-155-generic
+-rw------- 1 root root  9161713 Dec  2 09:58 System.map-6.8.0-155-generic
+lrwxrwxrwx 1 root root       25 Dec 10 07:46 vmlinuz -> vmlinuz-6.8.0-155-generic
+-rw------- 1 root root 15124872 Dec  2 11:17 vmlinuz-6.8.0-155-generic
+lrwxrwxrwx 1 root root       25 Dec 10 07:46 vmlinuz.old -> vmlinuz-6.8.0-155-generic
 ```
 
-Le système d'exploitation d'un côté, le noyau de l'autre, l'architecture
-matérielle en prime. `uname -a` donne la même chose en plus brut, sur une seule
-ligne, en ajoutant la date de **construction** du noyau par la distribution,
-qui n'est pas celle de son installation chez vous.
+Ne regardez que le premier caractère de chaque ligne :
 
-### Le noyau n'est pas le premier programme que vous voyez
+| Premier caractère | Type |
+|---|---|
+| `-` | un fichier |
+| `d` | un dossier (*directory*) |
+| `l` | un lien, c'est-à-dire un raccourci vers un autre fichier |
 
-Le noyau prend le contrôle du matériel, puis il lance un premier programme, et
-ce programme n'est pas lui. C'est l'étape 6 du démarrage décrite dans le guide,
-le fameux **PID 1** :
+Les autres colonnes (droits, propriétaire, taille, date) viennent plus tard,
+dans `l1-permissions-ugo`.
+
+Question : quelles entrées de `/boot` sont des dossiers ?
+
+**Réponse :**
+
+`efi` et `grub`, dont la ligne commence par `d`. Sur AlmaLinux et RHEL, ce
+sont `efi`, `grub2` et `loader`.
+
+À vous, sans commande donnée : listez `/var` avec la même option, et trouvez
+le dossier où le système range ses journaux (*logs*).
+
+**Réponse :**
+
+```text
+drwxrwxr-x  5 root syslog 4096 Dec 11 09:59 log
+```
+
+C'est `log`, et sa ligne commence par `d` : c'est un dossier. Son chemin
+complet est `/var/log`.
+
+## 📚 5. Vérifier qu'un nom existe avant de l'écrire
+
+La validation compare chacune de vos réponses à la machine réelle. Une faute
+de frappe suffit à échouer. Lancez cette commande, qui contient une faute
+volontaire (`x` au lieu de `z`) :
 
 ```bash
-ps -p 1 -o pid,comm,args
-ls -l /sbin/init
+ls -l /boot/vmlinux
 ```
 
 ```text
-    PID COMMAND         COMMAND
-      1 systemd         /sbin/init
-lrwxrwxrwx 1 root root 22 juin   5 17:36 /sbin/init -> ../lib/systemd/systemd
+ls: cannot access '/boot/vmlinux': No such file or directory
 ```
 
-Le processus numéro 1 s'appelle `systemd`, il a été lancé sous le nom
-`/sbin/init`, et ce chemin n'est qu'un lien symbolique vers le vrai programme.
-Trois choses en découlent : le PID 1 est un **programme ordinaire** posé sur le
-disque, il est **fourni par la distribution** et non par le noyau, et il est
-donc **remplaçable**. Selon le guide, c'est lui qui gère tout ce qui suit.
+Le système dit que ce nom n'existe pas. Le message peut être en français sur
+votre machine.
 
-La même logique vaut pour la moindre commande. Le guide décrit le trajet de
-`ls` : le shell le lance, `ls` appelle la bibliothèque C, celle-ci traduit en
-appels système, le noyau répond. Ce trajet se lit dans le binaire :
-`ldd /usr/bin/ls` liste `libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6`, la
-**bibliothèque C** (ici la GNU libc `2.39`, d'après `ldd --version`). C'est
-elle, et non `ls`, qui parle au noyau. Le noyau, lui, n'apparaît nulle part
-dans cette liste, et c'est justement le point : la frontière entre l'espace
-utilisateur et le mode noyau ne se franchit que par des appels système.
+À vous : corrigez la commande sans la retaper en entier, avec les touches
+apprises au lab précédent.
 
-### Ce qu'une distribution ajoute au noyau
+**Réponse :**
 
-Un noyau seul ne fait rien d'utile : il n'a ni shell, ni commandes, ni moyen
-d'installer un logiciel. Le guide énumère ce que la distribution assemble
-autour de lui. Chaque brique est identifiable sur votre machine :
+Flèche Haut pour rappeler la commande, effacez le `x`, tapez `z-`, puis Tab.
+Le shell complète le nom :
 
-| Brique | Rôle | Relevé sur la machine de rédaction | Commande |
-|---|---|---|---|
-| Gestionnaire de paquets | installer et mettre à jour | `apt 2.8.3` | `apt --version` |
-| Système d'init (PID 1) | démarrer et superviser les services | `systemd 255` | `systemctl --version` |
-| Bibliothèque C | interface entre programmes et noyau | GNU libc `2.39` | `ldd --version` |
-| Outils de base | manipuler fichiers, texte, processus | GNU coreutils `9.4` | `ls --version` |
-| Shell | interpréter vos commandes | GNU bash `5.2.21` | `bash --version` |
+```text
+-rw------- 1 root root 15124872 Dec  2 11:17 /boot/vmlinuz-6.8.0-155-generic
+```
 
-S'y ajoute une brique qui n'est pas un logiciel mais une **politique** : le
-choix des versions, le rythme des publications et la durée pendant laquelle les
-failles seront corrigées. L'assemblage n'est pas symbolique : sur ce poste,
-`dpkg-query -f '.\n' -W | wc -l` compte **1296 paquets**, toute la distance
-entre « le noyau Linux » et « un système Linux ». Le guide range les
-distributions serveur en deux familles, sur des critères concrets :
+Un nom complété par Tab existe forcément. C'est le moyen le plus sûr de
+recopier un nom sans faute.
 
-| Critère | Famille Debian | Famille Red Hat |
+## 📚 6. Reporter ses relevés dans un fichier
+
+Le challenge se rend dans un fichier à compléter. Le geste a été appris au lab
+précédent : ici, vous le faites seul.
+
+Créez `/tmp/carte.txt` avec votre éditeur, avec ces trois lignes :
+
+```text
+NOYAU:
+VERSION_DISTRO:
+DOSSIER_BOOT:
+```
+
+Complétez chacune avec vos relevés : la version du noyau (exercice 1), la
+version de la distribution sans guillemets (exercice 3), et le nom d'un
+dossier de `/boot` (exercice 4). Enregistrez, quittez, puis affichez le
+fichier.
+
+**Réponse :**
+
+```text
+student@ubuntu-vm:~$ cat /tmp/carte.txt
+NOYAU: 6.8.0-155-generic
+VERSION_DISTRO: 24.04
+DOSSIER_BOOT: grub
+```
+
+Si `cat` montre des lignes vides après les `:`, le fichier n'a pas été
+enregistré. Rouvrez-le, puis Ctrl+O et Entrée dans nano avant Ctrl+X.
+
+## 🧹 Nettoyage
+
+Supprimez le fichier d'essai :
+
+```bash
+rm /tmp/carte.txt
+```
+
+## 🎯 Le challenge
+
+Revenez dans le dossier de travail du lab : `cd`, une espace, puis le chemin
+relevé au début avec `pwd`. Collez-le avec Ctrl+Maj+V, ou tapez-le en vous
+aidant de Tab.
+
+Affichez le fichier du challenge sans le modifier :
+
+```bash
+cat notions.md
+```
+
+Vous y voyez quatre champs qui attendent leur valeur. Suivez maintenant
+l'énoncé du challenge (`dsoxlab challenge`). Si vous abîmez le fichier,
+`dsoxlab reset l1-discover-linux-map` vous rend le fichier de départ.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
 |---|---|---|
-| Distributions | Debian, Ubuntu Server | RHEL, Rocky Linux, AlmaLinux |
-| Gestionnaire de paquets | `apt` (paquets `.deb`) | `dnf` (paquets `.rpm`) |
-| Durée de support | Debian environ 5 ans, Ubuntu LTS 5 ans (+5 en ESM) | RHEL 10 ans |
-| Coût | gratuit | RHEL payant par abonnement, Rocky et Alma gratuits |
-| Terrain de prédilection | web, cloud, conteneurs, homelab | entreprise, SI critiques, certification RHCSA |
-| Init | systemd | systemd |
-
-La ligne « Init » n'est pas là par hasard : les deux familles ont **le même**
-système d'init. Ce qui les sépare tient aux paquets, aux chemins de
-configuration et à la politique de support, pas à l'architecture. Le guide cite
-aussi Alpine, dont le gestionnaire est `apk`, ainsi qu'Arch et openSUSE, qu'il
-donne pour rares en production serveur sans les détailler : ce cours n'en dira
-donc pas davantage.
-
-### Le vocabulaire qui embrouille, une ligne par piège
-
-- **Linux**, c'est le noyau et rien d'autre : `uname -s` répond `Linux`, et ne
-  parle que de lui.
-- **GNU/Linux** désigne l'attelage complet, noyau de Torvalds plus outils du
-  projet GNU. Ce n'est pas une posture militante : c'est ce que la machine
-  répond à `uname -o`, et `ls --version` nomme au passage son auteur, Richard
-  M. Stallman.
-- **Noyau** et **système d'exploitation** ne sont pas synonymes : le second
-  ajoute au premier une bibliothèque C, un init, des outils et un gestionnaire
-  de paquets.
-- **Distribution** et **version** ne sont pas au même niveau : Ubuntu est la
-  distribution, `24.04` la version, `noble` le nom de code de cette version.
-- **Paquet** et **logiciel** ne se confondent pas : `dpkg -S /usr/bin/ls` répond
-  `coreutils`, donc `ls` n'a pas de paquet à lui, il voyage dans un colis qui en
-  contient des dizaines. Ce colis porte son propre numéro, `9.4-3ubuntu6`, là où
-  le logiciel s'annonce en `9.4` : le suffixe est le travail d'empaquetage de la
-  distribution.
-- **Dépôt** n'est pas **magasin d'applications** : c'est un serveur de paquets
-  signés, déclaré dans la configuration du système, sans compte ni paiement.
-  `apt-cache policy coreutils` en donne l'adresse réelle,
-  `http://fr.archive.ubuntu.com/ubuntu noble/main`, et le composant final
-  (`main` ici) dit quel niveau d'engagement la distribution prend sur ce paquet.
-- **Libre** n'est pas **gratuit** : `ls --version` affiche `License GPLv3+` et
-  `This is free software: you are free to change and redistribute it`, une
-  liberté qui ne dit rien du prix. Le contre-exemple est dans le guide, RHEL est
-  bâtie sur du logiciel libre et se vend par abonnement, tandis que Rocky Linux
-  et AlmaLinux en sont des reconstructions gratuites.
-
-### Dépannage
-
-| Symptôme | Cause probable | Vérification |
-|---|---|---|
-| `uname -r` ne correspond pas au fichier le plus récent de `/boot` | un noyau est installé mais pas encore démarré | `cat /proc/cmdline`, puis redémarrer |
-| on vous demande « quelle version de Linux ? » et vous hésitez | la question est ambiguë, elle vise le noyau ou la distribution | `uname -r` pour le noyau, `/etc/os-release` pour la distribution |
-| une commande d'un tutoriel n'existe pas sur votre machine | le tutoriel vise l'autre famille de distributions | lire `ID_LIKE` dans `/etc/os-release` |
-| `hostnamectl : command not found` | la commande vient du paquet `systemd` | se rabattre sur `uname -a` et `cat /etc/os-release` |
-| impossible de lire le noyau dans `/boot` | droits `-rw-------`, réservés à l'administrateur | `ls -l` suffit, il n'y a rien à lire dedans |
-
-Aucune commande de ce cours n'a rien créé ni modifié : il n'y a rien à nettoyer.
+| `uname -r` ne donne pas le noyau le plus récent de `/boot` | un nouveau noyau attend un redémarrage | rien à faire pour ce lab : relevez ce que donne `uname -r` |
+| « quelle version de Linux ? » : deux numéros possibles | noyau et distribution ont chacun le leur | noyau : `uname -r` ; distribution : `VERSION_ID` dans `/etc/os-release` |
+| `No such file or directory` | faute dans le nom | rappelez la commande avec Haut et complétez le nom avec Tab |
+| `ls` n'affiche pas si c'est un fichier ou un dossier | `ls` seul ne le dit pas | `ls -l`, et lisez le premier caractère |

@@ -1,18 +1,18 @@
 # Inventaire des ressources / Resource inventory
 #
-# Inventorie TA machine avec les commandes indiquées, puis renseigne chaque champ
-# avec la VRAIE valeur : la validation la compare à l'état réel du système.
-# Inventory YOUR machine with the commands shown, then fill in each field with the
-# REAL value: the validation compares it with the actual state of the system.
+# Relevez chaque valeur sur VOTRE machine. La validation la compare à l'état
+# réel du système.
+# Record each value on YOUR machine. Validation compares it with the real
+# state of the system.
 
-# nproc
+# Nombre de processeurs / Number of processors
 CPU_COUNT: <value>
 
-# uname -m
+# Architecture du processeur / Processor architecture
 ARCH: <value>
 
-# grep MemTotal /proc/meminfo     (le nombre en kB / the number in kB)
+# Mémoire totale, en kilo-octets, sans l'unité / Total memory, in kilobytes, without the unit
 MEM_TOTAL_KB: <value>
 
-# lsblk -dno NAME                 → UN disque réel / ONE real disk (vda, sda, nvme0n1)
+# Nom d'un disque, pas d'une partition / Name of a disk, not of a partition
 BLOCK_DEVICE: <value>

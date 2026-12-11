@@ -1,15 +1,14 @@
-"""test_functional.py — l1-get-help (refonte : trouver via l'aide, puis FAIRE)
+"""test_functional.py : l1-get-help, trouver la commande puis s'en servir
 
-Avant : l'apprenant écrivait le nom d'une commande trouvée — jamais exécutée.
-Après : il utilise `man`/`--help`/`apropos` pour trouver le bon outil, puis
-l'UTILISE pour produire un résultat. Le test compare les artefacts produits au
-contenu réel de la source : trouver le bon outil ET s'en servir correctement.
-
-Point de départ : `donnees.txt` (5 lignes de log, dont 2 « ERROR »), copié par
-`dsoxlab run`. Attendu, produit par l'apprenant dans challenge/work/ :
-  - fin.txt      : les 3 DERNIÈRES lignes de donnees.txt   (tail)
-  - compte.txt   : le NOMBRE de lignes de donnees.txt       (wc -l)
-  - erreurs.txt  : uniquement les lignes contenant ERROR    (grep)
+À partir de `donnees.txt` (un petit fichier de log, copié par `dsoxlab run`),
+l'apprenant produit trois fichiers, chacun avec une commande trouvée par les
+outils d'aide :
+  - fin.txt     : les trois dernières lignes de donnees.txt (tail)
+  - compte.txt  : le nombre de lignes de donnees.txt         (wc -l)
+  - erreurs.txt : les seules lignes qui contiennent ERROR    (grep)
+et donnees.txt doit rester intact. Tout est comparé au fichier de DÉPART
+(fixtures/donnees.txt) : un donnees.txt vidé par erreur ne rend plus 100.
+Les messages ne donnent ni la commande ni la valeur attendue.
 """
 from __future__ import annotations
 
@@ -19,84 +18,78 @@ import re
 from conftest import message
 
 WORK = pathlib.Path(".")
-SOURCE = WORK / "donnees.txt"
+DEPART = pathlib.Path(__file__).resolve().parents[2] / "fixtures" / "donnees.txt"
 
 
-def _source_lines() -> list[str]:
-    assert SOURCE.exists(), message(
-        en="donnees.txt cannot be found. Run: dsoxlab run l1-get-help",
-        fr="donnees.txt introuvable — lance : dsoxlab run l1-get-help",
+def _depart() -> list[str]:
+    return [ligne for ligne in DEPART.read_text(encoding="utf-8").splitlines() if ligne]
+
+
+def _lire(nom: str) -> str:
+    chemin = WORK / nom
+    assert chemin.is_file(), message(
+        en=f"{nom} is missing from the lab's work folder.",
+        fr=f"{nom} est absent du dossier de travail du lab.",
     )
-    return [ln for ln in SOURCE.read_text(encoding="utf-8").splitlines() if ln]
+    return chemin.read_text(encoding="utf-8")
 
 
-# ── Point de départ ───────────────────────────────────────────────────────────
-
-# ── tail : les 3 dernières lignes ─────────────────────────────────────────────
-
-def test_fin_is_last_three_lines() -> None:
-    """fin.txt doit contenir exactement les 3 dernières lignes de donnees.txt."""
-    fin = WORK / "fin.txt"
-    assert fin.exists(), message(
-        en="fin.txt is missing. Find the command for the last lines (apropos last / "
-        "man tail), then: tail -n 3 donnees.txt > fin.txt",
-        fr="fin.txt manquant. Trouve la commande des dernières lignes (apropos last / "
-        "man tail), puis : tail -n 3 donnees.txt > fin.txt",
+def test_donnees_est_intact() -> None:
+    """donnees.txt doit être resté tel que dsoxlab run l'a posé."""
+    assert (WORK / "donnees.txt").is_file(), message(
+        en="donnees.txt is gone. `dsoxlab reset l1-get-help` gives it back.",
+        fr="donnees.txt a disparu. `dsoxlab reset l1-get-help` vous le rend.",
     )
-    got = [ln for ln in fin.read_text(encoding="utf-8").splitlines() if ln]
-    expected = _source_lines()[-3:]
-    assert got == expected, message(
-        en=f"fin.txt does not contain the 3 expected last lines.\n"
-        f"Expected: {expected}\nGot: {got}\n"
-        "Use: tail -n 3 donnees.txt > fin.txt",
-        fr=f"fin.txt ne contient pas les 3 dernières lignes attendues.\n"
-        f"Attendu : {expected}\nObtenu : {got}\n"
-        "Utilise : tail -n 3 donnees.txt > fin.txt",
+    actuel = [ligne for ligne in (WORK / "donnees.txt").read_text(encoding="utf-8").splitlines() if ligne]
+    assert actuel == _depart(), message(
+        en="donnees.txt has changed. The mission asks you not to modify it: a "
+        "redirection to the file you are reading empties it. "
+        "`dsoxlab reset l1-get-help` gives the starting file back.",
+        fr="donnees.txt a changé. La mission demande de ne pas le modifier : une "
+        "redirection vers le fichier qu'on lit le vide. "
+        "`dsoxlab reset l1-get-help` vous rend le fichier de départ.",
     )
 
 
-# ── wc : le nombre de lignes ──────────────────────────────────────────────────
-
-def test_compte_is_line_count() -> None:
-    """compte.txt doit contenir le nombre de lignes de donnees.txt."""
-    compte = WORK / "compte.txt"
-    assert compte.exists(), message(
-        en="compte.txt is missing. Find the command that counts lines "
-        "(man wc), then: wc -l donnees.txt > compte.txt",
-        fr="compte.txt manquant. Trouve la commande qui compte les lignes "
-        "(man wc), puis : wc -l donnees.txt > compte.txt",
+def test_fin_contient_les_trois_dernieres_lignes() -> None:
+    """fin.txt doit contenir les trois dernières lignes de donnees.txt, et elles seules."""
+    lignes = [ligne for ligne in _lire("fin.txt").splitlines() if ligne]
+    assert lignes == _depart()[-3:], message(
+        en="fin.txt does not hold the last three lines of donnees.txt, and only "
+        "them. Find the command that prints the end of a file, then its option "
+        "for the number of lines.",
+        fr="fin.txt ne contient pas les trois dernières lignes de donnees.txt, et "
+        "elles seules. Trouvez la commande qui affiche la fin d'un fichier, puis "
+        "son option pour le nombre de lignes.",
     )
-    m = re.search(r"\d+", compte.read_text(encoding="utf-8"))
+
+
+def test_compte_donne_le_nombre_de_lignes() -> None:
+    """compte.txt doit commencer par le nombre de lignes de donnees.txt."""
+    m = re.search(r"\d+", _lire("compte.txt"))
     assert m, message(
-        en="compte.txt contains no number. Use: wc -l donnees.txt > compte.txt",
-        fr="compte.txt ne contient aucun nombre. Utilise : wc -l donnees.txt > compte.txt",
+        en="compte.txt holds no number. Find the command that counts the lines "
+        "of a file.",
+        fr="compte.txt ne contient aucun nombre. Trouvez la commande qui compte "
+        "les lignes d'un fichier.",
     )
-    assert int(m.group()) == len(_source_lines()), message(
-        en=f"compte.txt says {m.group()} but donnees.txt has "
-        f"{len(_source_lines())} lines. Use: wc -l donnees.txt > compte.txt",
-        fr=f"compte.txt indique {m.group()} mais donnees.txt a "
-        f"{len(_source_lines())} lignes. Utilise : wc -l donnees.txt > compte.txt",
+    assert int(m.group()) == len(_depart()), message(
+        en="The number in compte.txt is not the number of lines of donnees.txt. "
+        "That command counts several things: take the option for lines only.",
+        fr="Le nombre de compte.txt n'est pas le nombre de lignes de donnees.txt. "
+        "Cette commande compte plusieurs choses : prenez l'option des lignes "
+        "seules.",
     )
 
 
-# ── grep : uniquement les lignes ERROR ────────────────────────────────────────
-
-def test_erreurs_are_error_lines() -> None:
-    """erreurs.txt doit contenir uniquement les lignes ERROR de donnees.txt."""
-    err = WORK / "erreurs.txt"
-    assert err.exists(), message(
-        en="erreurs.txt is missing. Find the command that filters a pattern "
-        "(apropos pattern / man grep), then: grep ERROR donnees.txt > erreurs.txt",
-        fr="erreurs.txt manquant. Trouve la commande qui filtre un motif "
-        "(apropos pattern / man grep), puis : grep ERROR donnees.txt > erreurs.txt",
-    )
-    got = [ln for ln in err.read_text(encoding="utf-8").splitlines() if ln]
-    expected = [ln for ln in _source_lines() if "ERROR" in ln]
-    assert got == expected, message(
-        en=f"erreurs.txt does not match the expected ERROR lines.\n"
-        f"Expected: {expected}\nGot: {got}\n"
-        "Use: grep ERROR donnees.txt > erreurs.txt",
-        fr=f"erreurs.txt ne correspond pas aux lignes ERROR attendues.\n"
-        f"Attendu : {expected}\nObtenu : {got}\n"
-        "Utilise : grep ERROR donnees.txt > erreurs.txt",
+def test_erreurs_contient_les_lignes_error() -> None:
+    """erreurs.txt doit contenir toutes les lignes ERROR de donnees.txt, et elles seules."""
+    attendu = [ligne for ligne in _depart() if "ERROR" in ligne]
+    lignes = [ligne for ligne in _lire("erreurs.txt").splitlines() if ligne]
+    assert lignes == attendu, message(
+        en="erreurs.txt does not hold exactly the lines of donnees.txt that "
+        "contain ERROR. Find the command that keeps the lines matching a word.",
+        fr="erreurs.txt ne contient pas exactement les lignes de donnees.txt qui "
+        "contiennent ERROR. Trouvez la commande qui garde les lignes contenant "
+        "un mot.",
     )

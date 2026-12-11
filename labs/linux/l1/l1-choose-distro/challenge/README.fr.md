@@ -1,61 +1,55 @@
-# Savoir sur quelle famille tu travailles
+# Reconnaître la famille de sa distribution
 
 ## La situation
 
-Deux grandes familles se partagent les serveurs Linux, et elles ne s'administrent
-pas de la même façon : le gestionnaire de paquets diffère, la commande
-d'installation aussi, et l'emplacement de certains fichiers également. Appliquer
-une procédure écrite pour l'autre famille, c'est la garantie d'une commande
-introuvable au pire moment.
+Deux grandes familles se partagent les serveurs Linux, Debian et Red Hat. Elles
+n'installent pas les logiciels avec la même commande. Une procédure écrite pour
+l'autre famille échoue dès la première ligne, sur « commande introuvable ».
 
-Avant d'installer quoi que ce soit sur une machine, il faut donc savoir laquelle
-on a sous la main. Ce lab te demande de le **déterminer** sur ta propre machine,
-pas de le supposer : la validation compare tes réponses à ce que le système
-expose réellement.
+Avant d'installer quoi que ce soit, vous relevez donc sur votre machine sa
+famille, son gestionnaire de paquets et la commande qui installe un paquet. La
+validation compare vos réponses à ce que la machine expose.
 
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/distributions-serveur/
 
-## Reconnaître l'écosystème de ta distribution
+## Mission
 
-Travaille dans **`challenge/work/`** — le fichier `choix-distro.txt` y a été créé
-par `dsoxlab run`.
-
----
-
-### Mission
-
-Chaque famille de distributions a son écosystème : famille, gestionnaire de
-paquets, commandes. Avant d'installer quoi que ce soit, tu dois savoir
-**laquelle tu utilises**. Identifie l'écosystème réel de ta machine et relève
-trois valeurs dans `choix-distro.txt` :
-
-1. `FAMILY` — la famille de ta distribution (`debian`, `rhel`, `suse`, `arch`,
-   `alpine`), déduite de `/etc/os-release`.
-2. `PACKAGE_MANAGER` — le gestionnaire de paquets réellement présent (`apt`,
-   `dnf`, `zypper`, `pacman`, `apk`).
-3. `INSTALL_CMD` — la commande pour installer un paquet avec CE gestionnaire.
-
-### Contraintes
-
-- Chaque réponse doit correspondre à **ce que ta machine expose réellement** : la
-  validation le vérifie (famille via `/etc/os-release`, gestionnaire via `which`).
-  Une réponse qui ne colle pas à ta machine échoue.
-- Tous les placeholders `<value>` doivent être remplacés.
-
-### Commandes utiles
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
 ```bash
-grep -E '^ID=|^ID_LIKE=' /etc/os-release
-which apt ; which dnf ; which zypper ; which pacman ; which apk
+dsoxlab run l1-choose-distro
 ```
 
-### Validation
+Ce dossier contient le fichier `choix-distro.txt`. Ouvrez-le dans un éditeur
+et remplacez chaque `<value>` :
+
+1. `FAMILY` : la famille de votre distribution, en minuscules. Les valeurs
+   possibles sont `debian`, `rhel`, `suse`, `arch` et `alpine`.
+2. `PACKAGE_MANAGER` : le nom du gestionnaire de paquets installé, sans son
+   chemin.
+3. `INSTALL_CMD` : la commande qui installe un paquet avec ce gestionnaire,
+   par exemple pour le paquet `tree`. Écrivez-la, ne la lancez pas.
+
+## Contraintes
+
+- Chaque valeur vient de votre machine, pas d'une supposition.
+- Gardez les lignes qui commencent par `#`.
+- Il ne doit plus rester aucun `<value>`.
+
+Si vous abîmez le fichier, `dsoxlab reset l1-choose-distro` vous rend le
+fichier de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-choose-distro
 ```
 
-> Le **choix** d'une distribution selon un contexte (débutant, RHCSA, serveur
-> perso) et les différences entre familles sont traités dans le cours et le
-> quiz. Ce lab, lui, prouve que tu sais reconnaître ton propre système.
+Bloqué ? `dsoxlab hint l1-choose-distro` donne un indice, qui coûte des
+points.
+
+Choisir une distribution selon votre objectif est traité dans la leçon et son
+quiz.

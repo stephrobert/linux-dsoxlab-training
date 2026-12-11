@@ -1,55 +1,49 @@
-# L'inventaire d'une machine qu'on découvre
+# Identifier sa machine Linux
 
 ## La situation
 
-Devant une machine neuve, le premier réflexe d'un administrateur n'est pas de
-l'installer : c'est de savoir **de quoi elle dispose**. Combien de processeurs,
-quelle architecture, combien de mémoire, quels disques. C'est ce qui décide de
-ce qu'on peut y faire tourner, et c'est la première chose qu'on te demandera le
-jour où tu ouvriras un ticket.
+Une machine d'étude se casse et se recrée. Avant de travailler dessus, vous
+relevez de quoi elle dispose : combien de processeurs, quelle architecture,
+combien de mémoire, et quel disque.
 
-Ce lab te fait dresser cette carte d'identité pour ta propre machine. Chaque
-valeur est confrontée à l'état réel du système : une valeur plausible mais
-inventée échoue.
+La validation compare vos réponses à l'état réel de la machine. Une valeur
+recopiée d'un exemple échoue.
 
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/installer-vm/
 
-## Inventorier les ressources de ta machine
+## Mission
 
-Travaille dans **`challenge/work/`** — le fichier `vm-info.txt` y a été créé par
-`dsoxlab run`.
-
----
-
-### Mission
-
-Devant une machine neuve, le premier réflexe d'un administrateur est de savoir
-**de quoi elle dispose**. Inventorie les ressources de ta machine et relève
-quatre valeurs réelles dans `vm-info.txt` :
-
-1. `CPU_COUNT` — le nombre de processeurs, via `nproc`.
-2. `ARCH` — l'architecture, via `uname -m`.
-3. `MEM_TOTAL_KB` — la mémoire totale en kB, dans `/proc/meminfo`.
-4. `BLOCK_DEVICE` — le nom d'**un** disque réel, via `lsblk`.
-
-### Contraintes
-
-- Chaque valeur doit être la **vraie valeur de ta machine** : la validation la
-  compare à l'état réel du système. Une valeur inventée échoue.
-- Tous les placeholders `<value>` doivent être remplacés.
-
-### Commandes utiles
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
 ```bash
-nproc
-uname -m
-grep MemTotal /proc/meminfo
-lsblk -dno NAME
+dsoxlab run l1-prepare-vm
 ```
 
-### Validation
+Ce dossier contient le fichier `vm-info.txt`. Ouvrez-le dans un éditeur et
+remplacez chaque `<value>` :
+
+1. `CPU_COUNT` : le nombre de processeurs.
+2. `ARCH` : l'architecture du processeur.
+3. `MEM_TOTAL_KB` : la mémoire totale, en kilo-octets, sans l'unité.
+4. `BLOCK_DEVICE` : le nom d'un **disque**, sans `/dev/`. Une partition ne
+   compte pas.
+
+## Contraintes
+
+- Chaque valeur vient de votre machine, pas d'un exemple.
+- Gardez les lignes qui commencent par `#`.
+- Il ne doit plus rester aucun `<value>`.
+
+Si vous abîmez le fichier, `dsoxlab reset l1-prepare-vm` vous rend le fichier
+de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-prepare-vm
 ```
+
+Bloqué ? `dsoxlab hint l1-prepare-vm` donne un indice, qui coûte des points.

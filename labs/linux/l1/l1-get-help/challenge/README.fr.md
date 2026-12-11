@@ -1,58 +1,48 @@
-# Trouver la commande qu'on ne connaît pas
+# Obtenir de l'aide en ligne de commande
 
 ## La situation
 
-Personne ne connaît toutes les commandes, et ce n'est pas la compétence
-attendue : un système Linux embarque sa propre documentation, hors ligne, et sait
-répondre aussi bien à « quelle commande fait ceci ? » qu'à « quelle option de
-cette commande fait cela ? ». Savoir l'interroger vaut mieux qu'une liste apprise
-par cœur.
+Personne ne connaît toutes les commandes. Ce qui compte, c'est de savoir
+trouver la bonne avec `apropos`, puis son option avec `--help` ou `man`, et
+enfin de s'en servir.
 
-Ce lab te met devant trois besoins exprimés en français, sur un petit fichier de
-log, et te demande d'en produire le résultat. Le web est hors jeu : tout ce qu'il
-te faut est déjà installé sur la machine. La validation compare tes fichiers au
-contenu réel du log, nommer la bonne commande ne suffit donc pas.
+La validation compare les fichiers produits au fichier de départ.
 
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/decouvrir-linux/obtenir-aide/
 
-## Trouver la bonne commande avec l'aide
+## Mission
 
-Travaille dans **`challenge/work/`** — le fichier `donnees.txt` (5 lignes de log)
-y a été créé par `dsoxlab run`.
-
----
-
-### Mission
-
-Personne ne connaît toutes les commandes : ce qui compte, c'est savoir **trouver
-la bonne** avec `man`, `--help` et `apropos`, puis **s'en servir**. À partir de
-`donnees.txt`, produis trois fichiers :
-
-1. `fin.txt` — les **3 dernières lignes** de `donnees.txt`.
-2. `compte.txt` — le **nombre de lignes** de `donnees.txt`.
-3. `erreurs.txt` — uniquement les lignes contenant **`ERROR`**.
-
-Pour chaque tâche, trouve d'abord la commande adaptée avec les outils d'aide,
-puis exécute-la.
-
-### Contraintes
-
-- La validation compare tes fichiers au **contenu réel** de `donnees.txt` : il ne
-  suffit pas de nommer la commande, il faut produire le bon résultat.
-
-### Outils d'aide
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
 ```bash
-apropos "last"        # chercher une commande par mot-clé
-man tail              # les dernières lignes
-man wc                # compter lignes / mots / octets
-apropos "pattern"     # chercher un motif
-man grep              # filtrer par motif
+dsoxlab run l1-get-help
 ```
 
-### Validation
+Ce dossier contient `donnees.txt`, un petit fichier de log. À partir de lui,
+produisez trois fichiers :
+
+1. `fin.txt` : les trois dernières lignes de `donnees.txt`.
+2. `compte.txt` : le nombre de lignes de `donnees.txt`.
+3. `erreurs.txt` : les seules lignes de `donnees.txt` qui contiennent `ERROR`.
+
+Pour chaque besoin, cherchez la commande avec `apropos`, puis son option avec
+`--help` ou `man`.
+
+## Contraintes
+
+- Ne modifiez pas `donnees.txt`.
+- Chaque fichier est produit par une commande, pas tapé à la main.
+
+Si vous abîmez `donnees.txt`, `dsoxlab reset l1-get-help` vous rend le fichier
+de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-get-help
 ```
+
+Bloqué ? `dsoxlab hint l1-get-help` donne un indice, qui coûte des points.

@@ -1,4 +1,4 @@
 # French overrides — translatable fields only.
 # The technical source of truth remains lab.yaml.
 title: "Cartographier Linux : noyau, distribution et répertoires clés"
-description: "Explorez les composants de Linux en exécutant de vraies commandes sur votre propre système : identifiez le noyau, votre distribution et le rôle de /etc, /var/log et /proc. Remplissez une carte des notions."
+description: "Relevez sur votre machine la version du noyau qui tourne, l'identifiant de la distribution, un fichier de /etc et un fichier de /var/log, en distinguant fichiers et dossiers."

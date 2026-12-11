@@ -1,253 +1,279 @@
-# Lab — mapping Linux: kernel, distribution, free software
+# Map Linux: kernel, distribution and key directories
 
-## Reminder
+Strictly speaking, Linux is a kernel. A distribution puts it together with
+everything else: the commands, the installer, the packages. This course has
+you record on your machine the version of the kernel and of the distribution,
+and read the content of a folder while telling files from folders.
 
-[**Linux fundamentals**](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/linux-basics/)
+Companion page: [Linux fundamentals](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/linux-basics/).
 
-Strictly speaking, Linux is a **kernel**: the central program written by Linus
-Torvalds in 1991, distributed under the GPL licence, which manages the hardware,
-the memory, the processes and the files. In everyday use, "Linux" means the
-complete system, and that system is in fact provided by a **distribution** that
-assembles libraries, utilities, an init system and a package manager around the
-kernel. The guide lays down this vocabulary, the layered architecture and the
-seven boot stages. This lab demonstrates them on a real machine: the kernel can
-be seen there as a file, and the two version numbers that everybody confuses are
-printed side by side.
+Distribution families come in the next lab, `l1-choose-distro`, and the
+details of the directory tree in `l1-linux-filesystem`.
 
-This is the first lab of the track, it opens the way and does not cover
-everything. Opening a terminal and reading its prompt is the subject of
-`l1-first-terminal`, the structure of a command that of `l1-read-a-command`, the
-documentation that of `l1-get-help`, the directory tree that of
-`l1-linux-filesystem`: none of that is repeated here.
+## 🔧 Before you start
 
-## The course
-
-The commands below answer no question of the challenge: they describe the
-machine on which this course was written, not yours, and **every value printed
-will be different on your machine**. What matters is not the number, it is
-knowing which command produces it and what it means. All of them are
-**read-only**: none writes, none needs `sudo`, none installs anything. You can
-run them without the slightest risk.
-
-The outputs reproduced here were taken on a workstation running
-**Ubuntu 24.04.2 LTS**, kernel `6.8.0-134-generic`, in a French locale, hence
-the dates of the form `juin 26 18:36`.
-
-### The kernel is a file, and you can look at it
-
-People speak of the kernel as an abstraction. It is nonetheless an ordinary
-file, sitting on the disk, that the boot loader reads and puts in memory (stage
-2 of the boot in the guide). It carries a conventional name, `vmlinuz`, and
-lives in `/boot`:
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
 ```bash
-ls -l /boot/vmlinuz*
+dsoxlab run l1-discover-linux-map
 ```
 
-```text
-lrwxrwxrwx 1 root root       25 juil. 18 06:30 /boot/vmlinuz -> vmlinuz-6.8.0-136-generic
--rw------- 1 root root 15042952 juin  26 18:36 /boot/vmlinuz-6.8.0-134-generic
--rw------- 1 root root 15063432 juil.  1 21:50 /boot/vmlinuz-6.8.0-136-generic
-lrwxrwxrwx 1 root root       25 juil. 18 06:30 /boot/vmlinuz.old -> vmlinuz-6.8.0-134-generic
-```
+Print the path of the work folder with `pwd` and keep it in sight: you will
+come back to it for the challenge. Then go to your home directory with `cd`.
 
-Fifteen megabytes, a date, `-rw-------` permissions that reserve it for the
-administrator: you can **list** it without privilege, but not read it, and
-`file` on that file answers `regular file, no read permission`.
+Every command in the course reads without changing anything. None needs
+`sudo`.
 
-Look more closely: there are **two** kernels installed, and the `/boot/vmlinuz`
-link points at the more recent one, `6.8.0-136-generic`. Which one is actually
-running?
+The numbers and file names will differ from the examples on your machine:
+that is the point, you record your own machine.
+
+## 📚 1. Print the version of the running kernel
+
+The lesson explains that Linux is a kernel. A command tells you which one runs
+on your machine. `uname` prints information about the kernel, and `-r` asks
+for its version:
 
 ```bash
 uname -r
-cat /proc/cmdline
 ```
 
 ```text
-6.8.0-134-generic
-BOOT_IMAGE=/vmlinuz-6.8.0-134-generic root=/dev/mapper/ubuntu--vg-ubuntu--lv ro
+6.8.0-155-generic
 ```
 
-The running kernel is the `-134`, not the `-136`: `/proc/cmdline` gives the
-exact line the boot loader passed to the kernel at the last boot, and it names
-the file that was loaded. Remember the lesson, it will serve you your whole
-career: **installing a kernel does not make it run**. The new one waits on the
-disk, and only a reboot switches to it. That is why a kernel security update
-ends in a "reboot required" that must not be dodged.
+On Debian 12, the answer looks like `6.1.0-58-amd64`. On AlmaLinux or
+RHEL 10, like `6.12.0-264.24.1.el10_3.x86_64`.
 
-### Two version numbers that have nothing to do with each other
+Question: is this number the version of your Ubuntu, Debian or RHEL? Keep the
+question in mind, exercise 3 answers it.
 
-Here is the beginner's number one confusion. Compare these two outputs:
+## 📚 2. List a folder and compare with what is running
+
+`ls` prints the content of a folder. `/boot` is the boot folder: it holds the
+installed kernels. Before running the command, predict how many files start
+with `vmlinuz-`.
 
 ```bash
-uname -r
+ls /boot
+```
+
+```text
+config-6.8.0-155-generic      initrd.img.old
+efi                           System.map-6.8.0-155-generic
+grub                          vmlinuz
+initrd.img                    vmlinuz-6.8.0-155-generic
+initrd.img-6.8.0-155-generic  vmlinuz.old
+```
+
+Your turn: compare the number written after `vmlinuz-` with the answer of
+`uname -r` in exercise 1.
+
+**Answer:**
+
+Here, only one file starts with `vmlinuz-`, and its number is the one from
+`uname -r`. The installed kernel is the one that is running.
+
+If there are two `vmlinuz-` files and `uname -r` prints the older one, a new
+kernel is installed but not used yet: it is waiting for a reboot. Installing a
+kernel does not make it run.
+
+On Ubuntu, `vmlinuz` and `vmlinuz.old`, with no number, are shortcuts to a
+kernel. Debian and RHEL do not have them.
+
+## 📚 3. Read the distribution's identity card
+
+The `/etc/os-release` file describes the installed distribution. Print it with
+`cat`, the command seen in the previous lab:
+
+```bash
 cat /etc/os-release
 ```
 
 ```text
-6.8.0-134-generic
-PRETTY_NAME="Ubuntu 24.04.2 LTS"
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
 NAME="Ubuntu"
 VERSION_ID="24.04"
-VERSION="24.04.2 LTS (Noble Numbat)"
+VERSION="24.04.5 LTS (Noble Numbat)"
 VERSION_CODENAME=noble
-[...]
+ID=ubuntu
 ID_LIKE=debian
-[...]
+HOME_URL="https://www.ubuntu.com/"
+...
 ```
 
-`6.8.0` is the version of the **kernel**, `24.04` that of the
-**distribution**: two projects, two teams, two rhythms, two numbering schemes
-with no relation whatsoever. The version table in the guide shows it well,
-Ubuntu numbers by year and month of release (26.04 came out in April 2026),
-where the kernel follows its own sequence. Answering "I am on 24.04" to the
-question "which kernel version?" is a misunderstanding, and the other way round
-too.
+Each line has the form `NAME=value`. The most useful ones:
 
-The fields of `/etc/os-release` you will read most often:
-
-| Field | What it gives |
+| Line | What it holds |
 |---|---|
-| `PRETTY_NAME` | the human-readable name, to be displayed |
-| `NAME` | the name of the distribution, without the version |
-| `VERSION_ID` | the version, in a form a script can compare |
-| `VERSION_CODENAME` | the code name of the version (`noble` here) |
-| `ID` | the short, normalised identifier, the one a script tests |
-| `ID_LIKE` | the family the distribution derives from (`debian` here) |
+| `PRETTY_NAME` | the full name, for a human |
+| `NAME` | the name of the distribution |
+| `VERSION_ID` | the version number of the distribution |
+| `ID` | the short identifier of the distribution, in lowercase |
+| `ID_LIKE` | the distributions it is close to |
 
-`ID_LIKE` is the most useful in practice: it says that Ubuntu derives from
-Debian, and therefore that the commands of that family apply to it.
+Question: which line gives the version of your distribution, and what is its
+value without the quotes?
 
-A single command prints both numbers together, on systems equipped with systemd
-(`dpkg -S "$(command -v hostnamectl)"` confirms that `hostnamectl` is shipped by
-the `systemd` package):
+**Answer:**
+
+It is `VERSION_ID`. Here, its value is `24.04`. The quotes surround the value,
+they are not part of it.
+
+Compare with exercise 1: `24.04` on one side, `6.8.0-155-generic` on the
+other. The two numbers are unrelated. The kernel and the distribution are two
+projects, each with its own numbering.
+
+On AlmaLinux and RHEL, every value is in quotes, `ID` included:
+
+```text
+ID="almalinux"
+ID_LIKE="rhel centos fedora"
+VERSION_ID="10.3"
+```
+
+## 📚 4. Tell a file from a folder
+
+A folder holds files and other folders. `ls` alone does not tell them apart.
+The `-l` option prints one detailed line per entry:
 
 ```bash
-hostnamectl
+ls -l /boot
 ```
 
 ```text
-[...]
-Operating System: Ubuntu 24.04.2 LTS
-          Kernel: Linux 6.8.0-134-generic
-    Architecture: x86-64
-[...]
+total 44757
+-rw-r--r-- 1 root root   287761 Dec  2 09:58 config-6.8.0-155-generic
+drwxr-xr-x 3 root root      512 Jan  1  1970 efi
+drwxr-xr-x 5 root root     4096 Dec 10 07:47 grub
+lrwxrwxrwx 1 root root       28 Dec 10 07:46 initrd.img -> initrd.img-6.8.0-155-generic
+-rw-r--r-- 1 root root 21242339 Dec 10 07:46 initrd.img-6.8.0-155-generic
+lrwxrwxrwx 1 root root       28 Dec 10 07:46 initrd.img.old -> initrd.img-6.8.0-155-generic
+-rw------- 1 root root  9161713 Dec  2 09:58 System.map-6.8.0-155-generic
+lrwxrwxrwx 1 root root       25 Dec 10 07:46 vmlinuz -> vmlinuz-6.8.0-155-generic
+-rw------- 1 root root 15124872 Dec  2 11:17 vmlinuz-6.8.0-155-generic
+lrwxrwxrwx 1 root root       25 Dec 10 07:46 vmlinuz.old -> vmlinuz-6.8.0-155-generic
 ```
 
-The operating system on one side, the kernel on the other, the hardware
-architecture as a bonus. `uname -a` gives the same thing in a rawer form, on a
-single line, adding the **build** date of the kernel by the distribution, which
-is not the date it was installed on your machine.
+Only look at the first character of each line:
 
-### The kernel is not the first program you see
+| First character | Type |
+|---|---|
+| `-` | a file |
+| `d` | a folder (*directory*) |
+| `l` | a link, that is a shortcut to another file |
 
-The kernel takes control of the hardware, then it starts a first program, and
-that program is not itself. This is stage 6 of the boot described in the guide,
-the famous **PID 1**:
+The other columns (permissions, owner, size, date) come later, in
+`l1-permissions-ugo`.
+
+Question: which entries of `/boot` are folders?
+
+**Answer:**
+
+`efi` and `grub`, whose line starts with `d`. On AlmaLinux and RHEL, they are
+`efi`, `grub2` and `loader`.
+
+Your turn, with no command given: list `/var` with the same option, and find
+the folder where the system stores its logs.
+
+**Answer:**
+
+```text
+drwxrwxr-x  5 root syslog 4096 Dec 11 09:59 log
+```
+
+It is `log`, and its line starts with `d`: it is a folder. Its full path is
+`/var/log`.
+
+## 📚 5. Check that a name exists before writing it
+
+Validation compares each of your answers with the real machine. One typo is
+enough to fail. Run this command, which holds a deliberate typo (`x` instead
+of `z`):
 
 ```bash
-ps -p 1 -o pid,comm,args
-ls -l /sbin/init
+ls -l /boot/vmlinux
 ```
 
 ```text
-    PID COMMAND         COMMAND
-      1 systemd         /sbin/init
-lrwxrwxrwx 1 root root 22 juin   5 17:36 /sbin/init -> ../lib/systemd/systemd
+ls: cannot access '/boot/vmlinux': No such file or directory
 ```
 
-Process number 1 is called `systemd`, it was started under the name
-`/sbin/init`, and that path is only a symbolic link to the real program. Three
-things follow: PID 1 is an **ordinary program** sitting on the disk, it is
-**provided by the distribution** and not by the kernel, and it is therefore
-**replaceable**. According to the guide, it is the one that manages everything
-that follows.
+The system says this name does not exist. The message may be in another
+language on your machine.
 
-The same logic holds for the smallest command. The guide describes the journey
-of `ls`: the shell starts it, `ls` calls the C library, which translates into
-system calls, the kernel answers. That journey can be read in the binary:
-`ldd /usr/bin/ls` lists `libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6`, the **C
-library** (here the GNU libc `2.39`, according to `ldd --version`). It is the
-library, and not `ls`, that talks to the kernel. The kernel itself appears
-nowhere in that list, and that is precisely the point: the border between user
-space and kernel mode is only crossed through system calls.
+Your turn: fix the command without typing it all again, with the keys learned
+in the previous lab.
 
-### What a distribution adds to the kernel
+**Answer:**
 
-A kernel on its own does nothing useful: it has no shell, no commands, no way to
-install software. The guide lists what the distribution assembles around it.
-Each brick can be identified on your machine:
+Up arrow to bring the command back, delete the `x`, type `z-`, then Tab. The
+shell completes the name:
 
-| Brick | Role | Taken on the writing machine | Command |
-|---|---|---|---|
-| Package manager | install and update | `apt 2.8.3` | `apt --version` |
-| Init system (PID 1) | start and supervise the services | `systemd 255` | `systemctl --version` |
-| C library | interface between programs and kernel | GNU libc `2.39` | `ldd --version` |
-| Base tools | handle files, text, processes | GNU coreutils `9.4` | `ls --version` |
-| Shell | interpret your commands | GNU bash `5.2.21` | `bash --version` |
+```text
+-rw------- 1 root root 15124872 Dec  2 11:17 /boot/vmlinuz-6.8.0-155-generic
+```
 
-To which is added a brick that is not software but a **policy**: the choice of
-versions, the pace of releases and the length of time during which the flaws
-will be fixed. The assembly is not symbolic: on this workstation,
-`dpkg-query -f '.\n' -W | wc -l` counts **1296 packages**, the whole distance
-between "the Linux kernel" and "a Linux system". The guide sorts the server
-distributions into two families, on concrete criteria:
+A name completed by Tab always exists. It is the safest way to copy a name
+without a typo.
 
-| Criterion | Debian family | Red Hat family |
+## 📚 6. Write your findings into a file
+
+The challenge is handed in as a file to fill in. You learned the move in the
+previous lab: here, you do it on your own.
+
+Create `/tmp/carte.txt` with your editor, with these three lines:
+
+```text
+NOYAU:
+VERSION_DISTRO:
+DOSSIER_BOOT:
+```
+
+Fill in each one with your findings: the kernel version (exercise 1), the
+distribution version without quotes (exercise 3), and the name of a folder in
+`/boot` (exercise 4). Save, quit, then print the file.
+
+**Answer:**
+
+```text
+student@ubuntu-vm:~$ cat /tmp/carte.txt
+NOYAU: 6.8.0-155-generic
+VERSION_DISTRO: 24.04
+DOSSIER_BOOT: grub
+```
+
+If `cat` shows empty values after the `:`, the file was not saved. Open it
+again, then Ctrl+O and Enter in nano before Ctrl+X.
+
+## 🧹 Cleanup
+
+Delete the practice file:
+
+```bash
+rm /tmp/carte.txt
+```
+
+## 🎯 The challenge
+
+Go back to the lab's work folder: `cd`, a space, then the path you noted at the
+start with `pwd`. Paste it with Ctrl+Shift+V, or type it with the help of Tab.
+
+Print the challenge file without changing it:
+
+```bash
+cat notions.md
+```
+
+You see four fields waiting for their value. Now follow the challenge
+statement (`dsoxlab challenge`). If you damage the file,
+`dsoxlab reset l1-discover-linux-map` gives you the starting file back.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
 |---|---|---|
-| Distributions | Debian, Ubuntu Server | RHEL, Rocky Linux, AlmaLinux |
-| Package manager | `apt` (`.deb` packages) | `dnf` (`.rpm` packages) |
-| Support length | Debian about 5 years, Ubuntu LTS 5 years (+5 in ESM) | RHEL 10 years |
-| Cost | free of charge | RHEL paid by subscription, Rocky and Alma free of charge |
-| Favourite ground | web, cloud, containers, homelab | enterprise, critical IT, RHCSA certification |
-| Init | systemd | systemd |
-
-The "Init" line is not there by chance: both families have **the same** init
-system. What separates them comes down to the packages, the configuration paths
-and the support policy, not to the architecture. The guide also mentions Alpine,
-whose manager is `apk`, as well as Arch and openSUSE, which it gives as rare on
-production servers without detailing them: this course will therefore say no
-more about them.
-
-### The vocabulary that muddles everything, one line per trap
-
-- **Linux** is the kernel and nothing else: `uname -s` answers `Linux`, and
-  speaks only about it.
-- **GNU/Linux** means the complete team, Torvalds' kernel plus the tools of the
-  GNU project. This is not a militant stance: it is what the machine answers to
-  `uname -o`, and `ls --version` names its author in passing, Richard
-  M. Stallman.
-- **Kernel** and **operating system** are not synonyms: the second adds to the
-  first a C library, an init, tools and a package manager.
-- **Distribution** and **version** are not on the same level: Ubuntu is the
-  distribution, `24.04` the version, `noble` the code name of that version.
-- **Package** and **software** are not the same thing: `dpkg -S /usr/bin/ls`
-  answers `coreutils`, so `ls` has no package of its own, it travels in a parcel
-  that holds dozens of them. That parcel carries its own number,
-  `9.4-3ubuntu6`, where the software announces itself as `9.4`: the suffix is
-  the packaging work of the distribution.
-- **Repository** is not an **app store**: it is a server of signed packages,
-  declared in the configuration of the system, with no account and no payment.
-  `apt-cache policy coreutils` gives its real address,
-  `http://fr.archive.ubuntu.com/ubuntu noble/main`, and the final component
-  (`main` here) says what level of commitment the distribution takes on that
-  package.
-- **Free** is not **free of charge**: `ls --version` prints `License GPLv3+` and
-  `This is free software: you are free to change and redistribute it`, a freedom
-  that says nothing about the price. The counter-example is in the guide, RHEL is
-  built on free software and is sold by subscription, while Rocky Linux and
-  AlmaLinux are free rebuilds of it.
-
-### Troubleshooting
-
-| Symptom | Likely cause | Check |
-|---|---|---|
-| `uname -r` does not match the most recent file in `/boot` | a kernel is installed but has not been booted yet | `cat /proc/cmdline`, then reboot |
-| you are asked "which version of Linux?" and you hesitate | the question is ambiguous, it aims at the kernel or at the distribution | `uname -r` for the kernel, `/etc/os-release` for the distribution |
-| a command from a tutorial does not exist on your machine | the tutorial aims at the other family of distributions | read `ID_LIKE` in `/etc/os-release` |
-| `hostnamectl: command not found` | the command comes from the `systemd` package | fall back on `uname -a` and `cat /etc/os-release` |
-| impossible to read the kernel in `/boot` | `-rw-------` permissions, reserved for the administrator | `ls -l` is enough, there is nothing to read inside |
-
-No command in this course created or changed anything: there is nothing to clean
-up.
+| `uname -r` does not give the newest kernel in `/boot` | a new kernel is waiting for a reboot | nothing to do for this lab: record what `uname -r` gives |
+| "which Linux version?": two possible numbers | the kernel and the distribution each have their own | kernel: `uname -r`; distribution: `VERSION_ID` in `/etc/os-release` |
+| `No such file or directory` | typo in the name | bring the command back with Up and complete the name with Tab |
+| `ls` does not show whether it is a file or a folder | `ls` alone does not say | `ls -l`, and read the first character |

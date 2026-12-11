@@ -1,57 +1,47 @@
-# Finding the command you do not know
+# Get help from the command line
 
 ## The situation
 
-Nobody knows every command, and that is not the expected skill: a Linux system
-ships its own documentation, offline, and can answer both "which command does
-this?" and "which option of this command does that?". Knowing how to question it
-beats any memorised list.
+Nobody knows every command. What matters is knowing how to find the right one
+with `apropos`, then its option with `--help` or `man`, and then using it.
 
-This lab puts three plain-language needs in front of you, on a small log file,
-and asks you to produce the result. The web is out of play: everything you need
-is already installed on the machine. Validation compares your files to the real
-content of the log, so naming the right command is not enough.
+Validation compares the files you produce with the starting file.
 
-Method in the companion guide:
+Companion lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/getting-help/
 
-## Find the right command with help
+## Mission
 
-Work in **`challenge/work/`** — the file `donnees.txt` (5 log lines)
-was created there by `dsoxlab run`.
-
----
-
-### Mission
-
-Nobody knows every command: what matters is knowing how to **find
-the right one** with `man`, `--help` and `apropos`, then **use it**. From
-`donnees.txt`, produce three files:
-
-1. `fin.txt` — the **last 3 lines** of `donnees.txt`.
-2. `compte.txt` — the **number of lines** in `donnees.txt`.
-3. `erreurs.txt` — only the lines containing **`ERROR`**.
-
-For each task, first find the right command with the help tools,
-then run it.
-
-### Constraints
-
-- Validation compares your files against the **real content** of `donnees.txt`: it is not
-  enough to name the command, you must produce the correct result.
-
-### Help tools
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in this folder. On the command line,
+start the lab, it puts you there:
 
 ```bash
-apropos "last"        # chercher une commande par mot-clé
-man tail              # les dernières lignes
-man wc                # compter lignes / mots / octets
-apropos "pattern"     # chercher un motif
-man grep              # filtrer par motif
+dsoxlab run l1-get-help
 ```
 
-### Validation
+This folder holds `donnees.txt`, a small log file. From it, produce three
+files:
+
+1. `fin.txt`: the last three lines of `donnees.txt`.
+2. `compte.txt`: the number of lines of `donnees.txt`.
+3. `erreurs.txt`: only the lines of `donnees.txt` that contain `ERROR`.
+
+For each need, find the command with `apropos`, then its option with `--help`
+or `man`.
+
+## Constraints
+
+- Do not modify `donnees.txt`.
+- Each file is produced by a command, not typed by hand.
+
+If you damage `donnees.txt`, `dsoxlab reset l1-get-help` gives you the starting
+file back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-get-help
 ```
+
+Stuck? `dsoxlab hint l1-get-help` gives a hint, which costs points.

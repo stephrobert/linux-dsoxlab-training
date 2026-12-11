@@ -205,7 +205,7 @@ to refresh it.
 |---|---|---|---|---|---|
 | `l1-first-terminal` | First steps in the terminal | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/terminal-prompt/) |
 | `l1-discover-linux-map` | Map Linux: kernel, distribution and key directories | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/linux-basics/) |
-| `l1-choose-distro` | Choose your reference Linux distribution | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/server-distributions/) |
+| `l1-choose-distro` | Recognise your distribution's family | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/server-distributions/) |
 | `l1-prepare-vm` | Identify your Linux machine | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/install-vm/) |
 | `l1-read-a-command` | Read and decode a command | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/command-anatomy/) |
 | `l1-get-help` | Get help from the command line | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/getting-help/) |
