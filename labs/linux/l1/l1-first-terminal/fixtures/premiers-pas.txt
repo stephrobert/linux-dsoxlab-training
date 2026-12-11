@@ -1,12 +1,12 @@
 # Première session dans le terminal / First terminal session
 #
-# Remplis chaque champ avec la valeur réelle de ta machine.
-# Fill in each field with the actual value from your system.
+# Remplacez chaque marqueur par la valeur réelle de votre machine.
+# Replace each marker with the actual value from your machine.
 #
-# N'efface pas ces lignes d'en-tête : édite ce fichier, ne le recrée pas avec
-# une redirection « > », qui en effacerait tout le contenu.
-# Do not erase these header lines: edit this file, do not recreate it with a
-# « > » redirection, which would wipe everything in it.
+# N'effacez pas ces lignes d'en-tête : modifiez ce fichier dans un éditeur,
+# ne le recréez pas.
+# Do not erase these header lines: edit this file in an editor, do not
+# recreate it.
 
 USER: <value>
 MACHINE: <value>

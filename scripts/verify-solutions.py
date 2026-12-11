@@ -148,7 +148,9 @@ def reinitialiser(lab: Lab) -> tuple[bool, str]:
     le faux rouge que ce script produisait avant cette étape.
     """
     proc = subprocess.run(
-        ["dsoxlab", "reset", lab.id],
+        # `--yes` : sans terminal, `reset` refuse de demander sa confirmation
+        # et sort en erreur. Le script ne tourne jamais dans un terminal.
+        ["dsoxlab", "reset", lab.id, "--yes"],
         cwd=REPO, capture_output=True, text=True, check=False,
     )
     if proc.returncode == 0:
