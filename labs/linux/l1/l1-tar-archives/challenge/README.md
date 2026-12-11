@@ -1,42 +1,51 @@
-# Package files with tar
+# Archive, compress and selectively extract with tar, gzip and xz
 
 ## The situation
 
-You have three files — `rapport.txt`, `config.yaml`, `notes.txt` — and you must
-turn them into archives, inspect them, and pull a single file back out without
-unpacking everything. This is the daily bread of backups and transfers.
+`tar` groups files into a single archive. It does not compress by itself: it
+hands that job to a program, `gzip` or `xz`, depending on the letter you give
+it. This lab has you create two archives, list one of them and take a single
+file back out of it.
 
-The point: `tar` only bundles, and compression is a job it hands off to an
-external compressor, gzip or bzip2 depending on what you ask for. Creating,
-listing, extracting, choosing the destination and pulling out a single member are
-all uses of the same tool.
+Validation really opens the archives: a correct name is not enough.
 
-Method in the companion guide:
+Related lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/archive-compress/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-From `rapport.txt`, `config.yaml`, `notes.txt` (in `challenge/work/`), produce
-four artifacts with `tar`.
+```bash
+dsoxlab run l1-tar-archives
+```
 
-### Goal (files to produce)
+This folder holds three files: `rapport.txt`, `config.yaml` and `notes.txt`.
+Produce, in this same folder:
 
-1. `docs.tar.gz` — **gzip** archive of the three files.
-2. `liste.txt` — the archive **listing**, as `tar` prints it (short or
-   detailed form).
-3. `extrait/rapport.txt` — **only** `rapport.txt`, extracted into `extrait/`.
-4. `docs.tar.bz2` — **bzip2** archive of the three files.
+1. `docs.tar.gz`: an archive compressed with gzip that holds the three files,
+   stored without a folder in front of their name.
+2. `liste.txt`: the listing of `docs.tar.gz`, as `tar` prints it (short or
+   long form).
+3. `extrait/rapport.txt`: `rapport.txt`, and only that file, extracted from
+   `docs.tar.gz` into an `extrait` folder.
+4. `docs.tar.xz`: an archive compressed with xz that holds the same three
+   files.
 
-### Constraints
+## Constraints
 
-- Only `tar` (and `mkdir` for the extraction directory): no graphical archiver.
-- Validation **actually opens the archives** and checks their members and the
-  compression — typing the right command without producing the right file fails.
+- Do not change the three starting files.
+- `tar` and `mkdir` are enough. If `tar` or `xz` is missing on your machine,
+  install it with the package manager, as the course shows.
 
-### Validation
+`dsoxlab reset l1-tar-archives` gives you the starting folder back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-tar-archives
 ```
+
+Stuck? `dsoxlab hint l1-tar-archives` gives a hint, which costs points.
