@@ -1,49 +1,50 @@
-# A first real Bash script
+# Write a first Bash script: variables, a loop and a condition
 
 ## The situation
 
-A monitoring file lists hosts and their status, one per line: `name up` or
-`name down`. Write a script that turns it into a verdict: how many are up, how
-many down, and an exit code a pipeline can act on.
+A monitoring file lists hosts and their state, one per line: `name up` or
+`name down`. The team wants a script that draws a summary from it, and an exit
+code another program can read to know whether everything is fine.
 
-The contract, the one the tests check: `rapport.sh`, in the work directory,
-called as `./rapport.sh serveurs.txt`, must
+Validation runs your script, reads its output and its exit code, then runs it
+again on another file.
 
-1. read the file **passed as the first argument**;
-2. print exactly two lines: `UP=<n>` and `DOWN=<n>`;
-3. **exit non-zero** when at least one host is down, `0` otherwise.
+Related lesson:
+https://www.stephane-robert.info/en/docs/linux/fundamentals/shell-efficiency/first-script/
 
-It must start with a shebang and be executable. The tests run the script and
-read its output and exit code; they even re-run it on an all-up file, so the
-exit code must reflect the real count, not a hard-coded value.
+## Mission
 
-Method in the companion guide:
-https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/scripts-bash/premier-script/ (in French)
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-## What is asked
+```bash
+dsoxlab run l1-bash-script
+```
 
-### Mission
+This folder holds `serveurs.txt`. Write in it a script `rapport.sh` that,
+run as `./rapport.sh serveurs.txt`:
 
-Write `rapport.sh` in `challenge/work/`. It reads a status file
-(`name up` / `name down`) passed as an argument and turns it into a report.
+1. reads the file it receives as first argument, whatever its name;
+2. prints exactly two lines, and nothing else: `UP=<n>`, then `DOWN=<n>`,
+   with the number of hosts in each state;
+3. exits with an error code (other than 0) when at least one host is `down`,
+   and with code 0 otherwise.
 
-### Output contract
+The script runs directly with `./rapport.sh`.
 
-`./rapport.sh serveurs.txt` must:
+## Constraints
 
-1. read the file passed in `$1`;
-2. count the UP and the DOWN entries (loop + variables);
-3. print exactly `UP=<n>` and `DOWN=<n>`;
-4. exit with a **non-zero** code if at least one host is down, `0` otherwise.
+- Do not change `serveurs.txt`.
+- Validation runs the script again on a file where every host is `up`: the
+  count and the exit code must depend on the file read.
 
-### Constraints
+`dsoxlab reset l1-bash-script` gives you the starting folder back.
 
-- Mandatory shebang, executable script (`chmod +x rapport.sh`).
-- Validation **runs** the script (output + return code) and replays it on
-  an all-up file: the return code must depend on the real count.
-
-### Validation
+## Validation
 
 ```bash
 dsoxlab check l1-bash-script
 ```
+
+Stuck? `dsoxlab hint l1-bash-script` gives a hint, which costs points.

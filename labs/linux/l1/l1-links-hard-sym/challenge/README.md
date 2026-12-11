@@ -1,39 +1,51 @@
-# Two ways to point at a file
+# Create hard and symbolic links and tell them apart
 
 ## The situation
 
-You have `original.txt`. A **hard link** is a second name for the very same file
-(same inode, same data): delete the original and the data survives. A **symbolic
-link** is a small pointer that stores a path; if the target moves, it dangles.
-Learn to make both, and a symlink to a directory too.
+A team shares a work folder. The file `original.txt` must be reachable under
+several names, and the team wants a shortcut to a data folder. Depending on
+the need, the added name must survive the removal of the original, or on the
+contrary follow a path.
 
-The point: both are created with the same tool, and once in place nothing tells
-them apart in an ordinary listing. So you will also need to know what to ask the
-system in order to prove which is which.
+Validation reads the inode, the link count and the real target of each link:
+a copy does not pass.
 
-Method in the companion guide:
+Related lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/hard-symbolic-links/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-From `original.txt` (in `challenge/work/`), create two types of links.
+```bash
+dsoxlab run l1-links-hard-sym
+```
 
-### Goal
+This folder holds `original.txt`. Set up:
 
-1. `copie-dure.txt` — **hard link** to `original.txt` (same inode).
-2. `raccourci.txt` — **symbolic link** to `original.txt`.
-3. `data/` (directory) + `lien-data` — **symbolic link** to `data/`.
+1. `copie-dure.txt`: a second name for the data of `original.txt`, without a
+   copy. If someone removes `original.txt`, `copie-dure.txt` must keep the
+   data.
+2. `original.txt` must carry only these two names: its own and
+   `copie-dure.txt`.
+3. `raccourci.txt`: a shortcut that leads to `original.txt` by following its
+   path, and that works.
+4. `data`: a real folder, and `lien-data`, a shortcut that leads to that
+   folder.
 
-### Constraints
+## Constraints
 
-- `ln` for the hard link, `ln -s` for the symbolic one. No `cp`.
-- Validation reads the **inode**, the **link count** and the real **target**
-  (`readlink`): a copy fails the test.
+- Do not change the content of `original.txt`.
+- Everything happens in the lab's work folder.
 
-### Validation
+`dsoxlab reset l1-links-hard-sym` gives you the starting folder back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-links-hard-sym
 ```
+
+Stuck? `dsoxlab hint l1-links-hard-sym` gives a hint, which costs points.

@@ -1,40 +1,52 @@
-# Deux façons de pointer un fichier
+# Créer des liens physiques et symboliques et les distinguer
 
 ## La situation
 
-Tu as `original.txt`. Un **lien physique** est un second nom pour exactement le
-même fichier (même inode, mêmes données) : supprime l'original et les données
-survivent. Un **lien symbolique** est un petit pointeur qui stocke un chemin ;
-si la cible bouge, il pend dans le vide. Apprends à faire les deux, et un lien
-symbolique vers un répertoire aussi.
+Une équipe partage un dossier de travail. Le fichier `original.txt` doit être
+joignable sous plusieurs noms, et l'équipe veut un raccourci vers un dossier
+de données. Selon le besoin, le nom ajouté doit survivre à la suppression de
+l'original, ou au contraire suivre un chemin.
 
-L'idée : les deux se créent avec le même outil, et une fois posés, rien ne les
-distingue dans un listing ordinaire. Il te faudra donc aussi savoir quoi
-demander au système pour prouver lequel est lequel.
+La validation lit l'inode, le compteur de liens et la cible réelle de chaque
+lien : une copie ne passe pas.
 
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/liens-fichiers/
 
-## Ce qui est demandé
+## Mission
 
-### Mission
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
-À partir de `original.txt` (dans `challenge/work/`), crée deux types de liens.
+```bash
+dsoxlab run l1-links-hard-sym
+```
 
-### Objectif
+Ce dossier contient `original.txt`. Mettez en place :
 
-1. `copie-dure.txt` — **lien physique** vers `original.txt` (même inode).
-2. `raccourci.txt` — **lien symbolique** vers `original.txt`.
-3. `data/` (répertoire) + `lien-data` — **lien symbolique** vers `data/`.
+1. `copie-dure.txt` : un second nom pour les données de `original.txt`, sans
+   copie. Si quelqu'un supprime `original.txt`, `copie-dure.txt` doit garder
+   les données.
+2. `original.txt` ne doit porter que ces deux noms : le sien et
+   `copie-dure.txt`.
+3. `raccourci.txt` : un raccourci qui mène à `original.txt` en suivant son
+   chemin, et qui fonctionne.
+4. `data` : un vrai dossier, et `lien-data`, un raccourci qui mène à ce
+   dossier.
 
-### Contraintes
+## Contraintes
 
-- `ln` pour le lien physique, `ln -s` pour le symbolique. Pas de `cp`.
-- La validation lit l'**inode**, le **compteur de liens** et la **cible** réelle
-  (`readlink`) : une copie échoue le test.
+- Ne modifiez pas le contenu de `original.txt`.
+- Tout se fait dans le dossier de travail du lab.
 
-### Validation
+`dsoxlab reset l1-links-hard-sym` vous rend le dossier de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-links-hard-sym
 ```
+
+Bloqué ? `dsoxlab hint l1-links-hard-sym` donne un indice, qui coûte des
+points.
