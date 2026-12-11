@@ -1,333 +1,288 @@
-# Lab — chemins absolus et relatifs
+# Chemins absolus et relatifs
 
-## Rappel
+Un chemin absolu part de la racine `/` : il marche depuis n'importe où. Un
+chemin relatif part du dossier où vous êtes, et `..` remonte d'un niveau. Ce
+cours vous fait calculer des chemins de tête, puis les vérifier dans le
+terminal.
 
-[**Chemins absolus et relatifs sous Linux**](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/chemins-linux/)
+Page associée : [Chemins absolus et relatifs sous Linux](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/chemins-linux/).
 
-Toute commande qui touche un fichier doit d'abord savoir où il se trouve. Un
-chemin **absolu** commence par `/` : il part de la racine et désigne le même
-emplacement quel que soit l'endroit d'où vous le tapez. Un chemin **relatif**
-ne commence pas par `/` : le shell le résout à partir du répertoire courant,
-celui que `pwd` affiche. Quatre notations complètent l'écriture des chemins :
-`.` (ici), `..` (le répertoire parent), `~` (votre répertoire personnel) et `-`
-(le répertoire précédent, avec `cd` uniquement).
+## 🔧 Avant de commencer
 
-## Le cours
-
-Les exemples ci-dessous travaillent dans `/tmp/cours-l1-paths`, une petite
-arborescence que vous fabriquez vous-même et que vous jetterez à la fin : le
-challenge, lui, portera sur d'autres répertoires et d'autres fichiers. Le but
-est d'apprendre à lire et à écrire un chemin, pas de recopier une ligne.
-
-Toutes les sorties reproduites ici ont été obtenues avec
-`GNU bash, version 5.2.21(1)-release` et `realpath (GNU coreutils) 9.4`.
-
-### Le décor de démonstration
-
-Fabriquez l'arborescence. Aucune commande de cette section n'a besoin de
-`sudo` : tout se passe dans `/tmp`, où votre compte peut écrire.
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé : le terminal est ouvert dans son dossier de travail. Sinon, lancez le
+lab :
 
 ```bash
-mkdir -p /tmp/cours-l1-paths/atelier/notes
-mkdir -p /tmp/cours-l1-paths/atelier/outils
-mkdir -p /tmp/cours-l1-paths/atelier/archives/2019
-echo 'Memo du mardi.' > /tmp/cours-l1-paths/atelier/notes/memo.txt
-echo 'Bilan 2019.'    > /tmp/cours-l1-paths/atelier/archives/2019/bilan.md
-find /tmp/cours-l1-paths | sort
+dsoxlab run l1-paths-absolute-relative
+```
+
+Affichez le chemin du dossier de travail avec `pwd` et gardez-le sous les
+yeux : vous y reviendrez pour le challenge.
+
+## 📚 1. Construire le décor
+
+Les chemins se calculent sur une arborescence connue. Créez celle du cours :
+
+```bash
+mkdir -p /tmp/cours-chemins/atelier/notes
+```
+
+À vous : créez `outils` et `archives/2019` à côté de `notes`, dans `atelier`.
+Puis créez deux fichiers avec `echo` et `>` :
+
+```bash
+echo "Memo du mardi." > /tmp/cours-chemins/atelier/notes/memo.txt
+echo "Bilan 2019." > /tmp/cours-chemins/atelier/archives/2019/bilan.md
+```
+
+Vérifiez avec `ls -R /tmp/cours-chemins` :
+
+```text
+/tmp/cours-chemins:
+atelier
+
+/tmp/cours-chemins/atelier:
+archives  notes  outils
+
+/tmp/cours-chemins/atelier/archives:
+2019
+
+/tmp/cours-chemins/atelier/archives/2019:
+bilan.md
+
+/tmp/cours-chemins/atelier/notes:
+memo.txt
+
+/tmp/cours-chemins/atelier/outils:
+```
+
+Dessinez cet arbre sur une feuille : il sert jusqu'à la fin du cours.
+
+```text
+atelier/
+├── archives/
+│   └── 2019/
+│       └── bilan.md
+├── notes/
+│   └── memo.txt
+└── outils/
+```
+
+## 📚 2. Lire le même fichier depuis deux endroits
+
+```bash
+cd /tmp/cours-chemins/atelier/notes
+cat memo.txt
 ```
 
 ```text
-/tmp/cours-l1-paths
-/tmp/cours-l1-paths/atelier
-/tmp/cours-l1-paths/atelier/archives
-/tmp/cours-l1-paths/atelier/archives/2019
-/tmp/cours-l1-paths/atelier/archives/2019/bilan.md
-/tmp/cours-l1-paths/atelier/notes
-/tmp/cours-l1-paths/atelier/notes/memo.txt
-/tmp/cours-l1-paths/atelier/outils
-```
-
-Chaque ligne de cette sortie est un chemin absolu : elle commence par `/`.
-
-### Absolu ou relatif : la différence se mesure
-
-Un chemin relatif ne veut rien dire tant qu'on ne sait pas d'où on le tape. La
-même commande, lancée depuis deux répertoires différents, ne fait donc pas la
-même chose. Voici la démonstration.
-
-```bash
-cd /tmp/cours-l1-paths/atelier/notes
-pwd
-cat memo.txt
-cd /tmp/cours-l1-paths/atelier/outils
-pwd
-cat memo.txt
-```
-
-```text
-/tmp/cours-l1-paths/atelier/notes
 Memo du mardi.
-/tmp/cours-l1-paths/atelier/outils
+```
+
+Avant de lancer la suite, prédisez : que va répondre `cat memo.txt` depuis
+`outils` ?
+
+```bash
+cd /tmp/cours-chemins/atelier/outils
+cat memo.txt
+```
+
+**Réponse :**
+
+```text
 cat: memo.txt: No such file or directory
 ```
 
-Le fichier n'a pas bougé et la commande n'a pas changé d'une lettre. Seul
-`pwd` a changé, et cela suffit à la faire échouer.
+`memo.txt` est un chemin relatif : il est cherché dans le dossier où vous
+êtes, et `outils` n'en contient pas.
 
-Le chemin absolu, lui, ne dépend de rien. Même depuis la racine :
+À vous : lisez `memo.txt` sans changer de dossier.
 
-```bash
-cd /
-pwd
-cat /tmp/cours-l1-paths/atelier/notes/memo.txt
-```
+**Réponse :**
 
-```text
-/
-Memo du mardi.
-```
+Avec son chemin absolu, qui marche depuis n'importe où :
+`cat /tmp/cours-chemins/atelier/notes/memo.txt`.
 
-### `..`, le répertoire parent
-
-`..` remonte d'un niveau. On le chaîne autant de fois que nécessaire, et on
-peut redescendre dans la foulée. Chaque `cd` est suivi d'un `pwd` pour voir où
-l'on a atterri :
+## 📚 3. Écrire le chemin absolu d'un fichier
 
 ```bash
-cd /tmp/cours-l1-paths/atelier/notes
-pwd
-cd ..
-pwd
-cd ..
+cd /tmp/cours-chemins/atelier/archives/2019
 pwd
 ```
 
 ```text
-/tmp/cours-l1-paths/atelier/notes
-/tmp/cours-l1-paths/atelier
-/tmp/cours-l1-paths
+/tmp/cours-chemins/atelier/archives/2019
 ```
 
-En une seule commande, on remonte puis on redescend dans une autre branche :
+À vous : complétez « le chemin absolu de `bilan.md` est ____ ». Puis revenez
+dans votre répertoire personnel avec `cd`, et vérifiez votre réponse avec
+`ls -l` suivi du chemin.
+
+**Réponse :**
+
+`/tmp/cours-chemins/atelier/archives/2019/bilan.md` : la sortie de `pwd`, plus
+`/bilan.md`.
+
+```text
+-rw-rw-r-- 1 student student 12 Dec 11 13:04 /tmp/cours-chemins/atelier/archives/2019/bilan.md
+```
+
+## 📚 4. Copier en absolu, puis en relatif
+
+À vous : depuis votre répertoire personnel, copiez `memo.txt` dans
+`archives/2019` en n'écrivant que des chemins absolus. Puis placez-vous dans
+`atelier` et copiez `bilan.md` dans `notes` en n'écrivant que des chemins
+relatifs.
+
+Question : combien de fichiers y aura-t-il ensuite dans `notes` ?
+
+**Réponse :**
+
+`cp /tmp/cours-chemins/atelier/notes/memo.txt /tmp/cours-chemins/atelier/archives/2019/`,
+puis `cd /tmp/cours-chemins/atelier` et `cp archives/2019/bilan.md notes/`.
+
+```text
+student@ubuntu-vm:/tmp/cours-chemins/atelier$ ls notes archives/2019
+archives/2019:
+bilan.md  memo.txt
+
+notes:
+bilan.md  memo.txt
+```
+
+Deux fichiers dans `notes`.
+
+Maintenant, copiez vers un dossier qui n'existe pas :
 
 ```bash
-cd /tmp/cours-l1-paths/atelier/notes
-cd ../archives/2019
-pwd
+cp notes/memo.txt brouillons/
 ```
 
 ```text
-/tmp/cours-l1-paths/atelier/archives/2019
+cp: cannot create regular file 'brouillons/': Not a directory
 ```
 
-Lisez `../archives/2019` de gauche à droite : remonter dans `atelier`, puis
-descendre dans `archives`, puis dans `2019`. C'est exactement le raisonnement
-qu'on fait pour construire un chemin relatif entre deux points.
+`cp` ne crée pas de dossier. Créez-le d'abord avec `mkdir`.
 
-Un cas particulier à connaître : **la racine n'a pas de parent**. `cd ..`
-depuis `/` ne produit ni erreur ni déplacement.
+## 📚 5. Remonter de plusieurs niveaux
+
+Placez-vous dans `archives/2019`. Prédisez : où mène `cd ../..` ?
+
+**Réponse :**
+
+```text
+student@ubuntu-vm:/tmp/cours-chemins/atelier/archives/2019$ cd ../..
+student@ubuntu-vm:/tmp/cours-chemins/atelier$ pwd
+/tmp/cours-chemins/atelier
+```
+
+Chaque `..` remonte d'un niveau : de `2019` à `archives`, puis à `atelier`.
+
+Question : que fait `cd ..` depuis la racine `/` ?
+
+**Réponse :**
+
+Rien : `pwd` affiche toujours `/`. La racine n'a pas de parent, et il n'y a
+pas de message d'erreur.
+
+## 📚 6. Calculer un chemin d'une branche à l'autre
+
+Calculez de tête, sur votre feuille, le chemin relatif de `notes/` vers
+`archives/2019/bilan.md`. La méthode : remonter jusqu'au dossier commun aux
+deux, puis redescendre vers la cible.
+
+Ensuite seulement, vérifiez :
 
 ```bash
-cd /
-pwd
-cd ..
-pwd
+cd /tmp/cours-chemins/atelier/notes
+```
+
+et `cat` suivi de votre réponse.
+
+**Réponse :**
+
+Le dossier commun est `atelier`, un niveau au-dessus de `notes`. On remonte
+d'un niveau, puis on redescend : `../archives/2019/bilan.md`.
+
+```text
+Bilan 2019.
+```
+
+À vous, de tête : le chemin relatif de `archives/2019/` vers `outils/`.
+
+**Réponse :**
+
+`../../outils` : deux niveaux pour remonter jusqu'à `atelier`, puis une
+descente.
+
+## 📚 7. Choisir le plus court chemin
+
+Depuis `notes/`, lancez ces deux commandes :
+
+```bash
+cat ../archives/2019/bilan.md
+cat ../../atelier/archives/2019/bilan.md
+```
+
+Les deux affichent `Bilan 2019.`.
+
+Question : lequel est le plus court, et pourquoi l'autre fait-il un détour ?
+
+**Réponse :**
+
+Le premier. Le second remonte jusqu'à `cours-chemins`, plus haut que le
+dossier commun, puis redescend dans `atelier` : un détour inutile. On ne
+remonte que jusqu'au dossier commun.
+
+À vous, de tête : depuis `atelier/`, le chemin vers `archives/2019/bilan.md`.
+
+**Réponse :**
+
+`archives/2019/bilan.md`, sans aucun `..` : la cible est sous le départ. Un
+`./` en tête (`./archives/2019/bilan.md`) désigne le même fichier.
+
+## 📚 8. Réparer un chemin faux
+
+Depuis `archives/2019`, cette commande échoue :
+
+```bash
+cat ../notes/memo.txt
 ```
 
 ```text
-/
-/
+cat: ../notes/memo.txt: No such file or directory
 ```
 
-### `.`, `~` et `-`
+Question : combien de `..` manque-t-il ? Vérifiez votre réponse avec `cat`.
 
-`.` désigne le répertoire courant. Son usage le plus fréquent est de servir de
-destination : « copie ce fichier ici ».
+**Réponse :**
+
+Un. `..` mène à `archives`, qui ne contient pas `notes`. Il faut remonter
+jusqu'à `atelier` : `../../notes/memo.txt` affiche `Memo du mardi.`.
+
+## 🧹 Nettoyage
 
 ```bash
-cd /tmp/cours-l1-paths/atelier/notes
-pwd
-cp /tmp/cours-l1-paths/atelier/archives/2019/bilan.md .
-ls
+cd
+rm -r /tmp/cours-chemins
 ```
 
-```text
-/tmp/cours-l1-paths/atelier/notes
-bilan.md
-memo.txt
-```
+## 🎯 Le challenge
 
-`~` est remplacé par votre répertoire personnel, quel que soit l'endroit où
-vous êtes. Il vaut la même chose que la variable `$HOME` :
+Revenez dans le dossier de travail du lab : `cd`, une espace, puis le chemin
+relevé au début avec `pwd`. Listez son contenu avec `ls`, puis ouvrez
+`puzzles.txt` dans un éditeur pour voir où écrire les réponses.
 
-```bash
-cd /tmp/cours-l1-paths/atelier/outils
-echo "$HOME"
-cd ~
-pwd
-```
+Suivez maintenant l'énoncé du challenge (`dsoxlab challenge`). Quand vous avez
+fini, cliquez sur **4 Valider** dans l'espace de formation, ou lancez
+`dsoxlab check l1-paths-absolute-relative`.
 
-```text
-/home/student
-/home/student
-```
+## Dépannage
 
-Sur la machine qui a produit cette sortie, l'utilisateur s'appelle `student` :
-chez vous, `pwd` affichera votre propre répertoire personnel.
-
-Le tiret `-` ramène au dernier répertoire visité, et `cd -` affiche au passage
-le répertoire où il vous emmène :
-
-```bash
-cd /tmp/cours-l1-paths/atelier/archives
-pwd
-cd /tmp/cours-l1-paths/atelier/outils
-pwd
-cd -
-pwd
-```
-
-```text
-/tmp/cours-l1-paths/atelier/archives
-/tmp/cours-l1-paths/atelier/outils
-/tmp/cours-l1-paths/atelier/archives
-/tmp/cours-l1-paths/atelier/archives
-```
-
-La troisième ligne est affichée par `cd -` lui-même, la quatrième par le `pwd`
-qui suit : c'est bien le même répertoire.
-
-### `./script` et `script` ne sont pas la même commande
-
-C'est le seul endroit où le `.` est obligatoire plutôt que décoratif. Créez un
-script et lancez-le des deux façons :
-
-```bash
-printf '#!/bin/bash\necho "script lance depuis $(pwd)"\n' \
-  > /tmp/cours-l1-paths/atelier/outils/bonjour.sh
-chmod +x /tmp/cours-l1-paths/atelier/outils/bonjour.sh
-cd /tmp/cours-l1-paths/atelier/outils
-./bonjour.sh
-bonjour.sh
-```
-
-```text
-script lance depuis /tmp/cours-l1-paths/atelier/outils
-bash: bonjour.sh: command not found
-```
-
-`./bonjour.sh` est un chemin, le shell ouvre le fichier. `bonjour.sh` sans
-préfixe est un **nom de commande** : le shell le cherche dans les répertoires
-du `PATH`, et le répertoire courant n'en fait pas partie. Vérifiez-le : la
-recherche ci-dessous ne renvoie aucune ligne, et le code retour 1 de `grep`
-signifie « aucune correspondance ».
-
-```bash
-echo "$PATH" | tr ':' '\n' | grep -x '\.'
-echo "code retour = $?"
-```
-
-```text
-code retour = 1
-```
-
-> **C'est délibéré.** Si le répertoire courant était dans le `PATH`, un fichier
-> nommé `ls` déposé dans un répertoire où vous passez serait exécuté à la place
-> du vrai `ls`. Le `./` obligatoire rend l'intention explicite.
-
-Ce script affiche `pwd`. Appelé par son chemin absolu depuis
-`/tmp/cours-l1-paths/atelier/notes` puis depuis `/tmp`, il répond
-`script lance depuis /tmp/cours-l1-paths/atelier/notes`, puis
-`script lance depuis /tmp`. Tout chemin relatif écrit à l'intérieur se
-résoudrait donc à deux endroits différents selon l'appel : c'est pourquoi le
-guide recommande les chemins absolus dans les scripts.
-
-### Savoir où l'on est vraiment : `pwd -P` et `realpath`
-
-Ajoutez un lien symbolique et entrez dedans :
-
-```bash
-ln -s atelier/notes /tmp/cours-l1-paths/raccourci
-cd /tmp/cours-l1-paths/raccourci
-pwd
-pwd -P
-```
-
-```text
-/tmp/cours-l1-paths/raccourci
-/tmp/cours-l1-paths/atelier/notes
-```
-
-`pwd` affiche le chemin **logique**, celui par lequel vous êtes arrivé. `pwd -P`
-affiche le chemin **physique**, liens résolus. Tant qu'aucun lien n'est traversé,
-les deux sont identiques ; ici ils divergent.
-
-Conséquence directe, et piège classique : `cd ..` suit le chemin logique.
-
-```bash
-cd ..
-pwd
-```
-
-```text
-/tmp/cours-l1-paths
-```
-
-Vous remontez dans le parent du **lien**, pas dans celui du répertoire réel.
-Pour raisonner en physique, entrez avec `cd -P /tmp/cours-l1-paths/raccourci` :
-le `cd ..` suivant mène alors à `/tmp/cours-l1-paths/atelier`.
-
-`realpath` fait le travail inverse de ce que vous faites de tête : il traduit
-un chemin relatif en chemin absolu, en tenant compte du répertoire courant.
-
-```bash
-cd /tmp/cours-l1-paths/atelier/notes
-realpath memo.txt
-cd /tmp/cours-l1-paths/atelier/outils
-realpath memo.txt
-```
-
-```text
-/tmp/cours-l1-paths/atelier/notes/memo.txt
-/tmp/cours-l1-paths/atelier/outils/memo.txt
-```
-
-Deux réponses différentes pour le même argument : c'est la définition même
-d'un chemin relatif. La seconde concerne d'ailleurs un fichier qui n'existe
-pas, et `realpath` répond quand même : il calcule le chemin sans exiger la
-cible. Ajoutez `-e` pour qu'il refuse un chemin inexistant (`realpath -e
-memo.txt` renvoie alors `realpath: memo.txt: No such file or directory` et un
-code retour de 1).
-
-`readlink -f` donne le même résultat et résout en plus les liens symboliques,
-là où `realpath -s` s'en abstient :
-
-```bash
-cd /tmp/cours-l1-paths
-readlink -f raccourci
-realpath -s raccourci
-```
-
-```text
-/tmp/cours-l1-paths/atelier/notes
-/tmp/cours-l1-paths/raccourci
-```
-
-### Dépannage
-
-| Symptôme | Cause probable | Vérification |
+| Symptôme | Cause | Que faire |
 |---|---|---|
-| `cat: fichier: No such file or directory` sur un chemin relatif | vous n'êtes pas dans le répertoire que vous croyez | `pwd`, puis retenter en absolu |
-| `cat: /chemin/…: No such file or directory` sur un chemin absolu | faute de frappe dans le chemin | complétez avec **Tab**, ou `ls` sur le répertoire parent |
-| `bash: commande: command not found` pour un script local | le répertoire courant n'est pas dans le `PATH` | préfixez par `./` |
-| `bash: ./script.sh: Permission denied` | le script n'est pas exécutable | `ls -l script.sh`, puis `chmod +x script.sh` |
-| `bash: cd: notes/memo.txt: Not a directory` | vous avez donné un fichier à `cd` | `ls -ld` sur la cible |
-| `pwd` et `pwd -P` ne disent pas la même chose | vous avez traversé un lien symbolique | `ls -l` sur le maillon suspect |
-| `~` n'est pas interprété dans un script | tilde entre guillemets | utilisez `$HOME` |
-
-Pour tout effacer et repartir de zéro, un seul chemin absolu suffit :
-
-```bash
-cd ~
-rm -rf /tmp/cours-l1-paths
-```
+| `No such file or directory` avec un chemin relatif | il manque un `..`, ou il y en a un de trop | `pwd`, puis comptez les niveaux sur l'arbre |
+| `cp: cannot create regular file … Not a directory` | le dossier de destination n'existe pas | `mkdir` d'abord |
+| un chemin juste refusé par le challenge | ce n'est pas le plus court | ne remontez que jusqu'au dossier commun |
+| `cd ..` ne change rien | vous êtes à la racine `/` | normal, la racine n'a pas de parent |
