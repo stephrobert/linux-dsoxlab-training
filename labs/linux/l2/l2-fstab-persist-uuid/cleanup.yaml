@@ -1,23 +1,43 @@
 ---
-# Reset idempotent : démonte /srv/data et retire l'entrée fstab. Le disque reste
-# formaté (le setup le réutilise). Joué par dsoxlab clean.
-- name: Cleanup fstab-persist-uuid lab
+# Remise à zéro idempotente : démonte /srv/data et /mnt/essai, retire leurs
+# lignes de /etc/fstab et relit fstab côté systemd. Les partitions restent :
+# le setup les réutilise. Joué par dsoxlab clean.
+- name: Nettoyer le lab fstab-persist-uuid
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Unmount /srv/data if mounted
-      ansible.builtin.command: umount /srv/data
+    - name: Démonter les points du lab et du cours
+      ansible.builtin.command:
+        cmd: "umount {{ item }}"
+      loop:
+        - /srv/data
+        - /mnt/essai
       changed_when: false
       failed_when: false
 
-    - name: Remove any /srv/data line from /etc/fstab
+    - name: Retirer leurs lignes de /etc/fstab
       ansible.builtin.lineinfile:
         path: /etc/fstab
-        regexp: '\s/srv/data\s'
+        regexp: '\s{{ item | regex_escape }}\s'
+        state: absent
+      loop:
+        - /srv/data
+        - /mnt/essai
+
+    - name: Retirer la sauvegarde que le cours fait poser
+      ansible.builtin.file:
+        path: /etc/fstab.bak
         state: absent
 
-    - name: Remove the mount point
+    - name: Retirer les points de montage
       ansible.builtin.file:
-        path: /srv/data
+        path: "{{ item }}"
         state: absent
+      loop:
+        - /srv/data
+        - /mnt/essai
+
+    - name: Faire relire /etc/fstab à systemd
+      ansible.builtin.systemd:
+        daemon_reload: true

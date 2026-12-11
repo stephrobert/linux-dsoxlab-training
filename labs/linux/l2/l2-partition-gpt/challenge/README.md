@@ -1,41 +1,30 @@
-# Carve a disk with GPT
+# Partition a disk in GPT
 
 ## The situation
 
-The machine has a spare, blank disk: that one, and only that one, is what you
-carve. Before it can hold a filesystem, LVM member or RAID device, it needs a
-**partition table**. Modern systems use **GPT** (no 4-partition / 2 TiB limits of
-the old MBR). Your job is to lay down GPT and cut two partitions.
-
-The point: writing a partition table is not enough to make it visible. The kernel
-keeps its view of the old one until you ask it to re-read the disk, or until the
-machine reboots.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/storage/partitions/
+The spare disk of `alma-rhcsa-1.lab` is blank: it has no partition table. The
+team wants two areas on it, one for logs, the other for data. Before it can
+carry a filesystem or an LVM volume, a disk needs a partition table, and
+recent systems use GPT.
 
 ## What is asked
 
-### Mission
+1. The spare disk carries a **GPT** partition table.
+2. It has exactly **two** partitions.
+3. The first one is **512 MiB**.
+4. The second one is **1 GiB**.
+5. The kernel sees both partitions: they show in `lsblk`.
 
-The VM's additional disk is **blank**. Lay down a GPT table and two partitions.
+## Constraints
 
-### Goal (expected state)
+- Only touch the spare disk, the one with neither partition nor mount point.
+  The system disk stays intact.
+- The check reads the state of the disk: its table, its partitions and their
+  sizes.
 
-1. The disk has a **GPT** partition table.
-2. **Two** partitions.
-3. Partition 1 = **512 MiB**.
-4. Partition 2 = **1 GiB**.
-5. The table is re-read by the kernel (`partprobe`) — the partitions appear
-   in `lsblk`.
+## Check
 
-### Constraints
-
-- `parted` (or `fdisk`) for the table and the partitions ; `partprobe` to
-  inform the kernel. Locate the disk with `lsblk` (the disk without partitions).
-- Validation reads the **real state** (PTTYPE, partitions, sizes), not the command.
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-partition-gpt

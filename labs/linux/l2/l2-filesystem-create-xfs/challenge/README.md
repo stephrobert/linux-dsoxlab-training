@@ -1,39 +1,27 @@
-# Put a real filesystem on a partition
+# Put an XFS filesystem on a partition
 
 ## The situation
 
-A blank partition is waiting. A partition is just reserved space until it holds a
-**filesystem**. Your job is to format it as **XFS** (the RHEL default, great for
-large files and scaling), give it a **label** so it is easy to identify, and
-mount it.
-
-The point: a label is a tag carried by the filesystem itself. It lets you refer
-to that filesystem by a stable name instead of a fragile device name that can
-change from one boot to the next.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/storage/xfs/
+The spare disk of `alma-rhcsa-1.lab` carries a blank partition, with no
+filesystem. The team wants to store data on it under `/srv/xfs`, and to
+recognize it at a glance by its label.
 
 ## What is asked
 
-### Mission
+1. The prepared partition carries an **XFS** filesystem.
+2. Its label is `DATA`.
+3. It is the one mounted on `/srv/xfs`.
+4. The mount on `/srv/xfs` is of type **xfs**.
 
-A blank partition is ready on the VM (see `lsblk`). Format it and mount it.
+## Constraints
 
-### Goal (expected state)
+- Find the partition prepared for you, without touching the system disk.
+- The check reads the state of the machine: the type, the label and the
+  mount, not the commands typed.
 
-1. The partition carries an **XFS** filesystem.
-2. Its **label** is `DATA`.
-3. It is **mounted** on `/srv/xfs`.
-4. The mount is of type **xfs**.
+## Check
 
-### Constraints
-
-- `mkfs.xfs -L DATA <partition>` for the format + label, `mount` for the mount.
-  Spot the partition with `lsblk` (the one without a filesystem).
-- Validation reads the **real state** (type, label, mount), not the command.
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-filesystem-create-xfs

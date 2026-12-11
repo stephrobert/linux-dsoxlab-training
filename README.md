@@ -228,10 +228,10 @@ to refresh it.
 
 | Lab (id) | Title | Level | Certif | Runtime | Companion guide |
 |---|---|---|---|---|---|
-| `l2-swap-management` | Add and manage swap space | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/swap/) |
-| `l2-fstab-persist-uuid` | Mount a filesystem persistently by UUID in /etc/fstab | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/mount-persistence/) |
 | `l2-partition-gpt` | Create GPT partitions on a disk with parted | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/partitions/) |
 | `l2-filesystem-create-xfs` | Create and label an XFS filesystem, then mount it | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/xfs/) |
+| `l2-fstab-persist-uuid` | Mount a filesystem persistently by UUID in /etc/fstab | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/mount-persistence/) |
+| `l2-swap-management` | Add and manage swap space | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/swap/) |
 | `l2-disk-space-troubleshoot` | Diagnose a full filesystem and reclaim space | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/disk-space/) |
 | `l2-storage-performance` | Tune a mount for performance with noatime (persistently) | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/disk-performance/) |
 | `l2-lvm-extend-persist` | Extend a logical volume and check the mount survives a reboot | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/lvm/) |

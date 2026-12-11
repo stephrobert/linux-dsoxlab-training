@@ -67,5 +67,4 @@
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Une partition vierge est prête (voir lsblk). Objectif : la formater en
-          XFS avec le label DATA (mkfs.xfs -L DATA), créer /srv/xfs et l'y monter.
+          Une partition vierge est prête sur le disque de réserve.

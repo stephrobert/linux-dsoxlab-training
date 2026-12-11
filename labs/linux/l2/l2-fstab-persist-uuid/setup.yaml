@@ -1,69 +1,87 @@
 ---
-# État initial : un disque additionnel formaté en ext4 mais NI monté NI dans
-# /etc/fstab. L'apprenant doit le monter durablement sur /srv/data par UUID.
-# Le disque est détecté dynamiquement (le seul disque qui ne porte pas la racine :
-# kvm /dev/vdb, incus /dev/sdb). Joué par dsoxlab run (ansible-runner).
+# État initial : le disque additionnel coupé en deux partitions GPT.
+#   - la première, XFS étiquetée « essai » (1 Gio), sert au COURS ;
+#   - la seconde, ext4 (le reste du disque), sert au CHALLENGE : ni montée ni
+#     déclarée dans /etc/fstab, l'apprenant doit la monter durablement sur
+#     /srv/data par UUID.
+# Le cours ne touche jamais la seconde partition (décision du 2026-12-11).
+#
+# Le disque est détecté dynamiquement (le seul disque qui ne porte pas la
+# racine : kvm /dev/vdb, incus /dev/sdb). Joué par dsoxlab run (ansible-runner).
 #
 # Ce disque est PARTAGÉ avec les autres labs de stockage de la même VM : il peut
-# arriver ici partitionné, formaté en XFS ou monté ailleurs. Le setup ne pose
-# donc aucun marqueur "déjà fait" : il revérifie et rétablit l'état de départ à
-# chaque exécution, sinon un lab joué entre-temps le laisserait faux en silence.
-- name: Setup fstab-persist-uuid lab (formatted disk, not mounted)
+# arriver ici dans n'importe quel état. Le setup ne pose donc aucun marqueur
+# « déjà fait » : il relit la disposition à chaque exécution et la rétablit si
+# elle n'est pas exactement celle attendue.
+- name: Préparer le lab fstab-persist-uuid (deux partitions, aucune montée)
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Ensure e2fsprogs and util-linux (mkfs.ext4, blkid, wipefs)
+    - name: Installer les outils (parted, mkfs.xfs, mkfs.ext4, blkid, wipefs)
       ansible.builtin.package:
         name:
+          - parted
+          - xfsprogs
           - e2fsprogs
           - util-linux
         state: present
 
-    - name: Detect the additional block device (not the root disk)
+    - name: Trouver le disque additionnel (pas celui de la racine)
       ansible.builtin.shell: |
         set -e
-        root_src=$(findmnt -no SOURCE /)
-        root_disk=$(lsblk -no pkname "$root_src" 2>/dev/null | head -1)
-        extra=$(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}' \
-                | grep -v "^${root_disk}$" | head -1)
-        [ -n "$extra" ] || { echo "no additional disk found" >&2; exit 1; }
-        echo "DISK=/dev/${extra}" > /root/fstab-disk.env
+        racine=$(findmnt -no SOURCE /)
+        disque_racine=$(lsblk -no pkname "$racine" 2>/dev/null | head -1)
+        extra=$(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}' | grep -v "^${disque_racine}$" | head -1)
+        [ -n "$extra" ] || { echo "aucun disque additionnel" >&2; exit 1; }
+        echo "/dev/${extra}"
+      register: disque
       changed_when: false
 
-    - name: Clean state - release the disk, drop any leftover /srv/data line
+    - name: Libérer les points de montage du lab et du cours
       ansible.builtin.shell: |
-        set -e
-        . /root/fstab-disk.env
-        umount /srv/data 2>/dev/null || true
-        # Un autre lab a pu monter ce disque (ou une de ses partitions)
-        # ailleurs. mkfs.ext4 -F refuse un périphérique monté : on le libère.
-        umount "$DISK" 2>/dev/null || true
-        umount "${DISK}"[0-9]* 2>/dev/null || true
+        umount /srv/data 2>/dev/null
+        umount /mnt/essai 2>/dev/null
         sed -i '\#[[:space:]]/srv/data[[:space:]]#d' /etc/fstab
+        sed -i '\#[[:space:]]/mnt/essai[[:space:]]#d' /etc/fstab
+        rm -f /etc/fstab.bak
+        rmdir /mnt/essai 2>/dev/null
+        systemctl daemon-reload
+        exit 0
       changed_when: false
 
-    - name: Format the extra disk as ext4 (unmounted, no fstab entry)
+    - name: Lire la disposition actuelle du disque
+      ansible.builtin.command:
+        cmd: "lsblk -rno NAME,TYPE,FSTYPE,LABEL {{ disque.stdout }}"
+      register: disposition
+      changed_when: false
+
+    - name: Rétablir les deux partitions si la disposition diffère
       ansible.builtin.shell: |
         set -e
-        . /root/fstab-disk.env
-        if [ "$(blkid -s TYPE -o value "$DISK" 2>/dev/null)" = "ext4" ]; then
-          echo "already-ext4"
-        else
-          # Table de partitions ou autre filesystem laissé par un lab
-          # précédent : on efface les signatures avant de formater.
-          wipefs -a "$DISK"
-          mkfs.ext4 -F "$DISK"
-          echo "formatted"
-        fi
-      register: fstab_lab_format
-      changed_when: "'formatted' in fstab_lab_format.stdout"
+        DISK="{{ disque.stdout }}"
+        # Un autre lab a pu monter ce disque ou une de ses partitions ailleurs.
+        for p in $(lsblk -rno PATH "$DISK" | tail -n +2); do umount "$p" 2>/dev/null || true; done
+        umount "$DISK" 2>/dev/null || true
+        for p in $(lsblk -rno PATH "$DISK" | tail -n +2); do wipefs -a "$p" || true; done
+        wipefs -a "$DISK"
+        parted -s "$DISK" mklabel gpt mkpart essai xfs 1MiB 1GiB mkpart donnees ext4 1GiB 100%
+        udevadm settle
+        P1=$(lsblk -rno PATH "$DISK" | sed -n 2p)
+        P2=$(lsblk -rno PATH "$DISK" | sed -n 3p)
+        mkfs.xfs -f -L essai "$P1"
+        mkfs.ext4 -F -q "$P2"
+        udevadm settle
+      when: >-
+        disposition.stdout_lines | length != 3
+        or not (disposition.stdout_lines[1].split() | length == 4
+                and disposition.stdout_lines[1].split()[2] == 'xfs'
+                and disposition.stdout_lines[1].split()[3] == 'essai')
+        or not (disposition.stdout_lines[2].split() | length >= 3
+                and disposition.stdout_lines[2].split()[2] == 'ext4')
 
-    - name: Brief the learner
+    - name: Dire à l'apprenant ce qui l'attend
       ansible.builtin.debug:
         msg: >-
-          Un disque additionnel est formaté en ext4 mais n'est ni monté ni
-          déclaré. Objectif : le monter sur /srv/data de façon persistante via
-          /etc/fstab en le référençant par UUID (blkid). Ne l'écrivez pas par
-          nom de périphérique, et contrôlez la ligne avec findmnt --verify en
-          plus de mount -a.
+          Le disque additionnel porte deux partitions : une XFS étiquetée essai,
+          pour le cours, et une ext4, ni montée ni déclarée, pour le challenge.

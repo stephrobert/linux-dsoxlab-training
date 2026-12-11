@@ -1,6 +1,6 @@
 id: l2-filesystem-create-xfs
 title: "Create and label an XFS filesystem, then mount it"
-description: "Format a prepared partition as XFS with a label, create a mount point and mount it — proven by the filesystem type, its label and the active mount."
+description: "Format the prepared partition as XFS with a label and mount it, proven by the filesystem type, its label and the active mount of that partition."
 section: l2
 lab_type: lab
 level: l2
@@ -12,7 +12,7 @@ skills:
   - filesystem-label
   - mount
 difficulty: intermediate
-estimated_time: 25m
+estimated_time: 45m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -28,7 +28,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/xfs/
 validation:
   functional: true

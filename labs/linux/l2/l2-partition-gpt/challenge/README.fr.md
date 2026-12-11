@@ -2,42 +2,30 @@
 
 ## La situation
 
-La machine a un disque supplémentaire, vierge : c'est celui-là, et lui seul, que
-tu dois découper. Avant de porter un filesystem, un membre LVM ou un périphérique
-RAID, il lui faut une **table de partition**. Les systèmes modernes utilisent
-**GPT** (sans les limites du vieux MBR : 4 partitions et 2 Tio). Ta mission :
-poser GPT et découper deux partitions.
-
-L'idée : écrire une table de partition ne suffit pas à la rendre visible. Le
-noyau garde sa vue de l'ancienne tant qu'on ne lui demande pas de la relire, ou
-tant que la machine n'a pas redémarré.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/partitions/
+Le disque de réserve de `alma-rhcsa-1.lab` est vierge : il n'a aucune table
+de partitions. L'équipe veut y préparer deux zones, l'une pour des journaux,
+l'autre pour des données. Avant de porter un système de fichiers ou un volume
+LVM, un disque a besoin d'une table de partitions, et les systèmes récents
+utilisent GPT.
 
 ## Ce qui est demandé
 
-### Mission
+1. Le disque de réserve porte une table de partitions **GPT**.
+2. Il a exactement **deux** partitions.
+3. La première fait **512 Mio**.
+4. La seconde fait **1 Gio**.
+5. Le noyau voit les deux partitions : elles apparaissent dans `lsblk`.
 
-Le disque supplémentaire de la VM est **vierge**. Pose une table GPT et deux
-partitions.
+## Contraintes
 
-### Objectif (état attendu)
+- Ne touchez qu'au disque de réserve, celui qui n'a ni partition ni point de
+  montage. Le disque du système reste intact.
+- La validation lit l'état du disque : sa table, ses partitions et leurs
+  tailles.
 
-1. Le disque a une table de partition **GPT**.
-2. **Deux** partitions.
-3. Partition 1 = **512 Mio**.
-4. Partition 2 = **1 Gio**.
-5. La table est relue par le noyau (`partprobe`) — les partitions apparaissent
-   dans `lsblk`.
+## Validation
 
-### Contraintes
-
-- `parted` (ou `fdisk`) pour la table et les partitions ; `partprobe` pour
-  informer le noyau. Repère le disque avec `lsblk` (le disque sans partition).
-- La validation lit l'**état réel** (PTTYPE, partitions, tailles), pas la commande.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-partition-gpt

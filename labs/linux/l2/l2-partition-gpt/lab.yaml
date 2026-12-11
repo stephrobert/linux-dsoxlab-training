@@ -1,6 +1,6 @@
 id: l2-partition-gpt
 title: "Create GPT partitions on a disk with parted"
-description: "Put a GPT label on the spare disk and carve two partitions (512 MiB and 1 GiB), then make the kernel re-read the table."
+description: "Put a GPT table on the spare disk and cut two partitions in a row, 512 MiB and 1 GiB, seen by the kernel."
 section: l2
 lab_type: lab
 level: l2
@@ -12,7 +12,7 @@ skills:
   - partitions
   - partprobe
 difficulty: intermediate
-estimated_time: 25m
+estimated_time: 35m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -28,7 +28,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/partitions/
 validation:
   functional: true
