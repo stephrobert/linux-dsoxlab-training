@@ -52,7 +52,7 @@ def _ecart(obtenu: list[str], attendu: list[str]) -> tuple[str, str]:
     return "; ".join(en), " ; ".join(fr)
 
 
-def test_acces_log_est_intact() -> None:
+def _source_intacte() -> None:
     """acces.log doit être resté tel que dsoxlab run l'a posé."""
     assert (WORK / "acces.log").is_file(), message(
         en="acces.log is gone. `dsoxlab reset l1-grep-regex` gives it back.",
@@ -70,6 +70,7 @@ def test_acces_log_est_intact() -> None:
 
 def test_erreurs_5xx() -> None:
     """erreurs5xx.txt = les lignes dont le code HTTP, en fin de ligne, est 5xx."""
+    _source_intacte()
     obtenu = _lire("erreurs5xx.txt")
     attendu = [ligne for ligne in _depart() if re.search(r" 5\d\d$", ligne)]
     en, fr = _ecart(obtenu, attendu)
@@ -83,6 +84,7 @@ def test_erreurs_5xx() -> None:
 
 def test_sans_200() -> None:
     """sans-200.txt = toutes les lignes SAUF celles dont le code vaut 200."""
+    _source_intacte()
     obtenu = _lire("sans-200.txt")
     attendu = [ligne for ligne in _depart() if not re.search(r" 200$", ligne)]
     en, fr = _ecart(obtenu, attendu)
@@ -96,6 +98,7 @@ def test_sans_200() -> None:
 
 def test_ips_distinctes() -> None:
     """ips.txt = chaque adresse IP une seule fois, triée."""
+    _source_intacte()
     obtenu = _lire("ips.txt")
     attendu = sorted({m.group() for ligne in _depart() if (m := IP_RE.match(ligne))})
     en: list[str] = []
@@ -122,6 +125,7 @@ def test_ips_distinctes() -> None:
 
 def test_nb_post() -> None:
     """nb-post.txt = le NOMBRE de requêtes POST, seul dans le fichier."""
+    _source_intacte()
     lignes = _lire("nb-post.txt")
     attendu = sum(1 for ligne in _depart() if " POST " in ligne)
     assert len(lignes) == 1 and lignes[0].strip().isdigit(), message(

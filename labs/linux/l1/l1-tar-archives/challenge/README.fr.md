@@ -1,42 +1,52 @@
-# Empaqueter des fichiers avec tar
+# Archiver, compresser et extraire sélectivement avec tar, gzip et xz
 
 ## La situation
 
-Tu as trois fichiers, `rapport.txt`, `config.yaml` et `notes.txt`, et tu dois les
-transformer en archives, les inspecter, puis en ressortir un seul fichier sans
-tout dépaqueter. C'est le pain quotidien des sauvegardes et des transferts.
+`tar` regroupe des fichiers en une seule archive. Il ne compresse pas
+lui-même : il confie ce travail à un programme, `gzip` ou `xz`, selon la
+lettre que vous lui donnez. Ce lab vous fait créer deux archives, lister l'une
+et en ressortir un seul fichier.
 
-L'idée : `tar` ne fait que regrouper, et la compression est un service qu'il
-délègue à un compresseur externe, gzip ou bzip2 selon ce qu'on lui demande.
-Créer, lister, extraire, choisir la destination et n'extraire qu'un seul membre
-sont autant d'usages du même outil.
+La validation ouvre réellement les archives : un nom juste ne suffit pas.
 
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/archives-compression/
 
-## Ce qui est demandé
+## Mission
 
-### Mission
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
-À partir de `rapport.txt`, `config.yaml`, `notes.txt` (dans `challenge/work/`),
-produis quatre artefacts avec `tar`.
+```bash
+dsoxlab run l1-tar-archives
+```
 
-### Objectif (fichiers à produire)
+Ce dossier contient trois fichiers : `rapport.txt`, `config.yaml` et
+`notes.txt`. Produisez, dans ce même dossier :
 
-1. `docs.tar.gz` — archive **gzip** des trois fichiers.
-2. `liste.txt` — le **listing** de l'archive, tel que `tar` l'affiche (forme
+1. `docs.tar.gz` : une archive compressée avec gzip qui contient les trois
+   fichiers, rangés sans dossier devant leur nom.
+2. `liste.txt` : le listing de `docs.tar.gz`, tel que `tar` l'affiche (forme
    courte ou détaillée).
-3. `extrait/rapport.txt` — **uniquement** `rapport.txt`, extrait dans `extrait/`.
-4. `docs.tar.bz2` — archive **bzip2** des trois fichiers.
+3. `extrait/rapport.txt` : `rapport.txt`, et lui seul, extrait de
+   `docs.tar.gz` dans un dossier `extrait`.
+4. `docs.tar.xz` : une archive compressée avec xz qui contient les trois
+   mêmes fichiers.
 
-### Contraintes
+## Contraintes
 
-- Uniquement `tar` (et `mkdir` pour le dossier d'extraction) : pas d'archiveur graphique.
-- La validation **ouvre réellement les archives** et vérifie leurs membres et la
-  compression — taper la bonne commande sans produire le bon fichier échoue.
+- Ne modifiez pas les trois fichiers de départ.
+- `tar` et `mkdir` suffisent. Si `tar` ou `xz` manque sur votre machine,
+  installez-le avec le gestionnaire de paquets, comme le montre le cours.
 
-### Validation
+`dsoxlab reset l1-tar-archives` vous rend le dossier de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-tar-archives
 ```
+
+Bloqué ? `dsoxlab hint l1-tar-archives` donne un indice, qui coûte des
+points.

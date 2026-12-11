@@ -1,0 +1,25 @@
+---
+# Lab « localiser des fichiers avec find » : joué par `dsoxlab run` sur
+# localhost, après la copie de la fixture projet.tar.gz dans le dossier de
+# travail.
+#
+# L'arborescence projet/ porte des fichiers en mode 600, que git ne sait pas
+# conserver : elle voyage donc en archive. Ce playbook l'extrait en gardant les
+# modes, puis retire l'archive. tar s'enseigne au lab suivant : l'apprenant
+# trouve projet/ prêt, sans avoir à l'extraire.
+
+- name: Préparer le lab « localiser des fichiers avec find »
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Extraire projet.tar.gz en gardant les modes des fichiers
+      ansible.builtin.command:
+        cmd: tar xpzf projet.tar.gz
+        chdir: "{{ lab_workdir }}"
+        creates: "{{ lab_workdir }}/projet"
+
+    - name: Retirer l'archive du dossier de travail
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/projet.tar.gz"
+        state: absent

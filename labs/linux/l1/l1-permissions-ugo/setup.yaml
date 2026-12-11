@@ -1,0 +1,21 @@
+---
+# Lab « poser les permissions exactes avec chmod » : joué par `dsoxlab run`
+# sur localhost, après la copie des fixtures dans le dossier de travail.
+#
+# Une fixture copiée garde le mode du fichier dans le clone, qui dépend du
+# masque (umask) du poste : 644 sur Debian et AlmaLinux, 664 sur Ubuntu. Ce
+# playbook pose le même départ partout, celui que l'énoncé décrit.
+
+- name: Préparer le lab « poser les permissions exactes avec chmod »
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Poser le mode de départ 0644 sur les trois fichiers
+      ansible.builtin.file:
+        path: "{{ lab_workdir }}/{{ item }}"
+        mode: "0644"
+      loop:
+        - secret.txt
+        - deploy.sh
+        - notes.txt

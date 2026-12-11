@@ -1,96 +1,125 @@
-"""test_functional.py — l1-find-files
+"""test_functional.py : l1-find-files
 
-Prouve l'ÉTAT (les fichiers réellement produits par find), pas les commandes
-tapées. Chaque attendu est recalculé depuis l'arbre extrait `projet/`, donc le
-test est auto-cohérent (aucune valeur codée en dur, robuste au umask).
-
-Point de départ : `projet.tar.gz` (copié par `dsoxlab run`), que l'apprenant
-extrait avec `tar xpzf`.
+`dsoxlab run` pose l'arborescence projet/ (extraite de fixtures/projet.tar.gz
+par setup.yaml, modes compris). L'apprenant produit avec find quatre listes de
+chemins, chacun commençant par projet/ :
+  - logs.txt     : les fichiers *.log                          (-name)
+  - dossiers.txt : les dossiers, projet/ compris               (-type d)
+  - gros.txt     : les fichiers de plus de 1000 octets          (-type f -size)
+  - prives.txt   : les fichiers en mode exactement 600          (-type f -perm)
+et projet/ doit rester intact. Les attendus se lisent dans l'archive de DÉPART,
+jamais dans l'arbre actuel. Les messages ne donnent ni la commande ni la liste.
 """
 from __future__ import annotations
 
 import os
 import pathlib
+import stat
+import tarfile
 
 from conftest import message
 
 WORK = pathlib.Path(".")
-TREE = WORK / "projet"
+DEPART = pathlib.Path(__file__).resolve().parents[2] / "fixtures" / "projet.tar.gz"
 
 
-def _norm(p: str) -> str:
-    return os.path.normpath(p.strip())
+def _archive() -> list[tarfile.TarInfo]:
+    with tarfile.open(DEPART) as archive:
+        return archive.getmembers()
 
 
-def _tree_files() -> list[str]:
-    out = []
-    for root, _dirs, files in os.walk(TREE):
-        for f in files:
-            out.append(os.path.join(root, f))
-    return out
+def _chemin(nom: str) -> str:
+    return os.path.normpath(nom)
 
 
-def _read_set(name: str) -> set[str]:
-    f = WORK / name
-    assert f.exists(), message(
-        en=f"{name} is missing. Produce it with find (see the mission).",
-        fr=f"{name} manquant — produis-le avec find (voir la mission).",
+def _fichiers() -> list[tarfile.TarInfo]:
+    return [m for m in _archive() if m.isfile()]
+
+
+def _lire(nom: str) -> list[str]:
+    chemin = WORK / nom
+    assert chemin.is_file(), message(
+        en=f"{nom} is missing from the lab's work folder.",
+        fr=f"{nom} est absent du dossier de travail du lab.",
     )
-    return {_norm(ln) for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()}
+    return [ligne.strip() for ligne in chemin.read_text(encoding="utf-8").splitlines() if ligne.strip()]
 
 
-def test_archive_extracted() -> None:
-    """L'archive doit être extraite (répertoire projet/)."""
-    assert TREE.is_dir(), message(
-        en="Extract the archive first, preserving the modes: "
-        "tar xpzf projet.tar.gz",
-        fr="Extrais d'abord l'archive en préservant les modes : "
-        "tar xpzf projet.tar.gz",
+def _comparer(nom: str, attendu: set[str], consigne_en: str, consigne_fr: str) -> None:
+    lignes = _lire(nom)
+    hors_projet = [ligne for ligne in lignes if not _chemin(ligne).startswith("projet")]
+    assert not hors_projet, message(
+        en=f"{nom}: every line must be a path that starts with projet/. "
+        "Start the search from projet, from the lab's work folder.",
+        fr=f"{nom} : chaque ligne doit être un chemin qui commence par projet/. "
+        "Lancez la recherche sur projet, depuis le dossier de travail du lab.",
     )
+    obtenu = {_chemin(ligne) for ligne in lignes}
+    en: list[str] = []
+    fr: list[str] = []
+    if obtenu - attendu:
+        en.append("it lists paths that do not match")
+        fr.append("il liste des chemins qui ne correspondent pas")
+    if attendu - obtenu:
+        en.append("paths are missing")
+        fr.append("des chemins manquent")
+    assert obtenu == attendu, message(
+        en=f"{nom} must list {consigne_en}: " + "; ".join(en) + ".",
+        fr=f"{nom} doit lister {consigne_fr} : " + " ; ".join(fr) + ".",
+    )
+
+
+def _source_intacte() -> None:
+    """projet/ doit garder les fichiers, tailles et modes posés par dsoxlab run."""
+    assert (WORK / "projet").is_dir(), message(
+        en="projet/ is gone. `dsoxlab reset l1-find-files` gives it back.",
+        fr="projet/ a disparu. `dsoxlab reset l1-find-files` vous le rend.",
+    )
+    for membre in _fichiers():
+        chemin = WORK / membre.name
+        assert chemin.is_file(), message(
+            en=f"{membre.name} is gone. find only reads: `dsoxlab reset l1-find-files` "
+            "gives the starting tree back.",
+            fr=f"{membre.name} a disparu. find ne fait que lire : `dsoxlab reset "
+            "l1-find-files` vous rend l'arborescence de départ.",
+        )
+        infos = chemin.stat()
+        assert infos.st_size == membre.size and stat.S_IMODE(infos.st_mode) == membre.mode & 0o777, message(
+            en=f"{membre.name} has changed size or mode. The lists must describe the "
+            "tree as it was given: `dsoxlab reset l1-find-files` gives it back.",
+            fr=f"{membre.name} a changé de taille ou de mode. Les listes doivent "
+            "décrire l'arborescence telle qu'elle a été donnée : `dsoxlab reset "
+            "l1-find-files` vous la rend.",
+        )
 
 
 def test_logs() -> None:
     """logs.txt = les chemins des fichiers *.log sous projet/."""
-    got = _read_set("logs.txt")
-    expected = {_norm(p) for p in _tree_files() if p.endswith(".log")}
-    assert got == expected, message(
-        en=f"logs.txt must list the *.log files of projet/.\n"
-        f"Expected: {sorted(expected)}\nGot: {sorted(got)}\n"
-        "Hint: find projet -name '*.log'",
-        fr=f"logs.txt doit lister les *.log de projet/.\n"
-        f"Attendu : {sorted(expected)}\nObtenu : {sorted(got)}\n"
-        "Indice : find projet -name '*.log'",
-    )
+    _source_intacte()
+    attendu = {_chemin(m.name) for m in _fichiers() if m.name.endswith(".log")}
+    _comparer("logs.txt", attendu, "the .log files of projet/, at every depth",
+              "les fichiers .log de projet/, à toutes les profondeurs")
+
+
+def test_dossiers() -> None:
+    """dossiers.txt = tous les dossiers de projet/, projet compris."""
+    _source_intacte()
+    attendu = {_chemin(m.name) for m in _archive() if m.isdir()}
+    _comparer("dossiers.txt", attendu, "every folder of projet/, projet included, and no file",
+              "tous les dossiers de projet/, projet compris, et aucun fichier")
 
 
 def test_gros() -> None:
     """gros.txt = les fichiers réguliers de plus de 1000 octets."""
-    got = _read_set("gros.txt")
-    expected = {
-        _norm(p) for p in _tree_files() if os.path.getsize(p) > 1000
-    }
-    assert got == expected, message(
-        en=f"gros.txt must list the files larger than 1000 bytes.\n"
-        f"Expected: {sorted(expected)}\nGot: {sorted(got)}\n"
-        "Hint: find projet -type f -size +1000c",
-        fr=f"gros.txt doit lister les fichiers > 1000 octets.\n"
-        f"Attendu : {sorted(expected)}\nObtenu : {sorted(got)}\n"
-        "Indice : find projet -type f -size +1000c",
-    )
+    _source_intacte()
+    attendu = {_chemin(m.name) for m in _fichiers() if m.size > 1000}
+    _comparer("gros.txt", attendu, "the regular files of projet/ larger than 1000 bytes",
+              "les fichiers réguliers de projet/ de plus de 1000 octets")
 
 
 def test_prives() -> None:
     """prives.txt = les fichiers réguliers en mode exactement 600."""
-    got = _read_set("prives.txt")
-    expected = {
-        _norm(p) for p in _tree_files()
-        if (os.stat(p).st_mode & 0o777) == 0o600
-    }
-    assert got == expected, message(
-        en=f"prives.txt must list the files in mode 600.\n"
-        f"Expected: {sorted(expected)}\nGot: {sorted(got)}\n"
-        "Hint: find projet -type f -perm 600 (and tar xpzf to keep the modes)",
-        fr=f"prives.txt doit lister les fichiers en mode 600.\n"
-        f"Attendu : {sorted(expected)}\nObtenu : {sorted(got)}\n"
-        "Indice : find projet -type f -perm 600 (et tar xpzf pour garder les modes)",
-    )
+    _source_intacte()
+    attendu = {_chemin(m.name) for m in _fichiers() if m.mode & 0o777 == 0o600}
+    _comparer("prives.txt", attendu, "the regular files of projet/ whose mode is exactly 600",
+              "les fichiers réguliers de projet/ dont le mode vaut exactement 600")

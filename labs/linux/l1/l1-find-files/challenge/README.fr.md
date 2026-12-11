@@ -1,40 +1,52 @@
-# Trouver ce qu'il faut dans une arborescence de projet
+# Localiser des fichiers avec find par nom, taille et permissions
 
 ## La situation
 
-Tu as reçu `projet.tar.gz`, un petit répertoire de projet. Sans ouvrir les
-fichiers un par un, utilise **`find`** pour localiser exactement ce qui compte :
-les logs, les gros fichiers, et ceux aux permissions privées.
+`find` parcourt une arborescence entière, à toutes les profondeurs, et filtre
+sur autre chose que le nom : le type, la taille, les droits. Ce lab vous fait
+dresser quatre listes de chemins dans un petit projet, sans ouvrir les
+dossiers un par un.
 
-L'idée : `find` parcourt toute une arborescence, récursivement, et sait filtrer
-sur autre chose que le nom. Reste à savoir quel critère demander pour chaque
-question, et comment l'exprimer.
+La validation lit le contenu des fichiers produits.
 
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/rechercher-fichiers/
 
-## Ce qui est demandé
+## Mission
 
-### Mission
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
-Extrais `projet.tar.gz` et localise des fichiers avec `find`.
+```bash
+dsoxlab run l1-find-files
+```
 
-### Objectif (fichiers à produire dans le work dir)
+Ce dossier contient `projet/`, une arborescence de dossiers et de fichiers.
+Depuis le dossier de travail, produisez quatre fichiers. Chacun contient un
+chemin par ligne, et chaque chemin commence par `projet/`. L'ordre des lignes
+ne compte pas.
 
-1. `logs.txt` — tous les chemins `*.log` sous `projet/`.
-2. `gros.txt` — les fichiers réguliers de plus de 1000 octets.
-3. `prives.txt` — les fichiers réguliers aux permissions exactement `600`.
+1. `logs.txt` : les fichiers dont le nom se termine par `.log`, à toutes les
+   profondeurs de `projet/`.
+2. `dossiers.txt` : tous les dossiers de `projet/`, `projet` compris, et aucun
+   fichier.
+3. `gros.txt` : les fichiers réguliers de plus de 1000 octets.
+4. `prives.txt` : les fichiers réguliers dont le mode vaut exactement `600`
+   (`-rw-------` dans `ls -l`).
 
-### Contraintes
+## Contraintes
 
-- Extrais avec `tar xpzf projet.tar.gz` (le `p` conserve les permissions).
-- Utilise `find` (un sous-shell/éditeur n'aide pas). `-type f` restreint aux
-  fichiers.
-- On lit le contenu des fichiers et on recalcule chaque liste depuis l'arbre réel
-  `projet/` : l'ordre importe peu mais l'ensemble des chemins doit être exact.
+- Ne modifiez rien dans `projet/` : ni fichier déplacé, ni droit changé.
+- Les listes se produisent avec `find` et une redirection, pas à la main.
 
-### Validation
+Si vous abîmez `projet/`, `dsoxlab reset l1-find-files` vous rend
+l'arborescence de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-find-files
 ```
+
+Bloqué ? `dsoxlab hint l1-find-files` donne un indice, qui coûte des points.

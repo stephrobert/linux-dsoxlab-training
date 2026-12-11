@@ -1,12 +1,15 @@
-"""test_functional.py — l1-tar-archives
+"""test_functional.py : l1-tar-archives
 
-Prouve l'ÉTAT (les archives réellement produites et leur contenu), pas les
-commandes tapées. On ouvre les archives avec le module `tarfile` de Python et on
-vérifie leurs membres et la compression réelle — impossible à tromper en tapant
-la bonne commande sans produire le bon fichier.
-
-Point de départ : `rapport.txt`, `config.yaml`, `notes.txt`, copiés par
-`dsoxlab run`.
+À partir de `rapport.txt`, `config.yaml` et `notes.txt` (copiés par
+`dsoxlab run`), l'apprenant produit avec tar :
+  - docs.tar.gz         : archive gzip des trois fichiers           (tar czf)
+  - liste.txt           : le listing de cette archive               (tar tf >)
+  - extrait/rapport.txt : ce seul membre, extrait dans extrait/     (tar xzf -C)
+  - docs.tar.xz         : archive xz des trois fichiers             (tar cJf)
+et les trois fichiers de départ restent intacts. Les archives s'ouvrent avec
+le module tarfile ; la compression se lit dans les premiers octets. Les
+contenus se comparent aux fichiers de DÉPART (fixtures/). Les messages ne
+donnent pas la commande.
 """
 from __future__ import annotations
 
@@ -16,120 +19,128 @@ import tarfile
 from conftest import message
 
 WORK = pathlib.Path(".")
+FIXTURES = pathlib.Path(__file__).resolve().parents[2] / "fixtures"
 SOURCES = ("rapport.txt", "config.yaml", "notes.txt")
 
-
-def _members(archive: str) -> set[str]:
-    with tarfile.open(WORK / archive) as tar:
-        return {pathlib.PurePath(m.name).name for m in tar.getmembers() if m.isfile()}
+GZIP = b"\x1f\x8b"
+XZ = b"\xfd7zXZ\x00"
 
 
-def test_targz_created_and_gzip() -> None:
-    """docs.tar.gz existe, est un tar RÉELLEMENT gzip, et contient les 3 fichiers."""
-    f = WORK / "docs.tar.gz"
-    assert f.exists(), message(
-        en="docs.tar.gz is missing. Create the gzip archive: "
-        "tar czf docs.tar.gz rapport.txt config.yaml notes.txt",
-        fr="docs.tar.gz manquant. Crée l'archive gzip : "
-        "tar czf docs.tar.gz rapport.txt config.yaml notes.txt",
+def _depart(nom: str) -> bytes:
+    return (FIXTURES / nom).read_bytes()
+
+
+def _archive(nom: str, signature: bytes, compresseur: str) -> None:
+    """Vérifie qu'une archive existe, est compressée comme annoncé, et contient
+    exactement les trois fichiers sous leur nom, avec leur contenu de départ."""
+    chemin = WORK / nom
+    assert chemin.is_file(), message(
+        en=f"{nom} is missing from the lab's work folder.",
+        fr=f"{nom} est absent du dossier de travail du lab.",
     )
-    assert tarfile.is_tarfile(f), message(
-        en="docs.tar.gz is not a valid tar archive.",
-        fr="docs.tar.gz n'est pas une archive tar valide.",
+    assert chemin.stat().st_size > 0, message(
+        en=f"{nom} is empty: tar stopped before writing it. Check that {compresseur} "
+        "is installed, then create the archive again.",
+        fr=f"{nom} est vide : tar s'est arrêté avant de l'écrire. Vérifiez que "
+        f"{compresseur} est installé, puis recréez l'archive.",
     )
-    # La compression gzip commence par les octets magiques 1f 8b.
-    with open(f, "rb") as fh:
-        assert fh.read(2) == b"\x1f\x8b", message(
-            en="docs.tar.gz is not gzip-compressed: use the z option (tar czf).",
-            fr="docs.tar.gz n'est pas compressé en gzip : utilise l'option z (tar czf).",
+    assert chemin.read_bytes()[: len(signature)] == signature, message(
+        en=f"{nom} is not compressed with {compresseur}: its name says so, but tar "
+        "does not look at the name. Give tar the letter of that compressor.",
+        fr=f"{nom} n'est pas compressé avec {compresseur} : son nom le dit, mais "
+        "tar ne regarde pas le nom. Donnez à tar la lettre de ce compresseur.",
+    )
+    with tarfile.open(chemin) as archive:
+        membres = {m.name: m for m in archive.getmembers() if m.isfile()}
+        mal_nommes = sorted(n for n in membres if n not in SOURCES and pathlib.PurePath(n).name in SOURCES)
+        assert not mal_nommes, message(
+            en=f"{nom} stores its files under a path ({mal_nommes[0] if mal_nommes else ''}): "
+            "create the archive from the lab's work folder, naming the files "
+            "without a folder in front.",
+            fr=f"{nom} range ses fichiers sous un chemin ({mal_nommes[0] if mal_nommes else ''}) : "
+            "créez l'archive depuis le dossier de travail du lab, en nommant les "
+            "fichiers sans dossier devant.",
         )
-    assert _members("docs.tar.gz") == set(SOURCES), message(
-        en=f"docs.tar.gz must contain exactly {set(SOURCES)}, "
-        f"found {_members('docs.tar.gz')}.",
-        fr=f"docs.tar.gz doit contenir exactement {set(SOURCES)}, "
-        f"trouvé {_members('docs.tar.gz')}.",
-    )
+        assert set(membres) == set(SOURCES), message(
+            en=f"{nom} must hold exactly the three starting files, and nothing else.",
+            fr=f"{nom} doit contenir exactement les trois fichiers de départ, et rien "
+            "d'autre.",
+        )
+        for source in SOURCES:
+            fichier = archive.extractfile(membres[source])
+            assert fichier is not None and fichier.read() == _depart(source), message(
+                en=f"In {nom}, {source} differs from the starting file.",
+                fr=f"Dans {nom}, {source} diffère du fichier de départ.",
+            )
 
 
-def _nom_liste(ligne: str) -> str:
-    """Le nom du membre sur une ligne de listing, court (tar tzf) ou détaillé (tar tvzf).
-
-    La forme détaillée finit par le chemin, après droits, propriétaire, taille et
-    date : le dernier mot est donc le chemin dans les deux formes. Les trois
-    fichiers du lab n'ont pas d'espace dans leur nom.
-    """
-    return pathlib.PurePath(ligne.split()[-1]).name
-
-
-def test_liste_matches_archive() -> None:
-    """liste.txt = le listing de l'archive (tar tzf ou tar tvzf)."""
-    f = WORK / "liste.txt"
-    assert f.exists(), message(
-        en="liste.txt is missing. List the contents: tar tzf docs.tar.gz > liste.txt",
-        fr="liste.txt manquant. Liste le contenu : tar tzf docs.tar.gz > liste.txt",
-    )
-    listed = {
-        _nom_liste(ln)
-        for ln in f.read_text(encoding="utf-8").splitlines()
-        # Une entrée de répertoire (`docs/`) n'est pas un fichier de l'archive.
-        if ln.strip() and not ln.rstrip().endswith("/")
-    }
-    assert listed == set(SOURCES), message(
-        en=f"liste.txt must list the archive's members {set(SOURCES)}, "
-        f"found {listed}.",
-        fr=f"liste.txt doit lister les membres de l'archive {set(SOURCES)}, "
-        f"trouvé {listed}.",
-    )
-
-
-def test_selective_extract() -> None:
-    """extrait/rapport.txt = SEUL rapport.txt extrait, contenu intact (tar xzf ... -C)."""
-    extracted = WORK / "extrait" / "rapport.txt"
-    assert extracted.exists(), message(
-        en="extrait/rapport.txt is missing. Extract a single member into a directory: "
-        "mkdir -p extrait && tar xzf docs.tar.gz -C extrait rapport.txt",
-        fr="extrait/rapport.txt manquant. Extrais un seul membre dans un dossier : "
-        "mkdir -p extrait && tar xzf docs.tar.gz -C extrait rapport.txt",
-    )
-    assert (
-        extracted.read_text(encoding="utf-8")
-        == (WORK / "rapport.txt").read_text(encoding="utf-8")
-    ), message(
-        en="extrait/rapport.txt must be identical to the original rapport.txt.",
-        fr="extrait/rapport.txt doit être identique au rapport.txt d'origine.",
-    )
-    # Extraction SÉLECTIVE : les autres membres ne doivent pas être là.
-    for other in ("config.yaml", "notes.txt"):
-        assert not (WORK / "extrait" / other).exists(), message(
-            en=f"extraction was not selective: {other} was not supposed to be extracted. "
-            "Name the member: tar xzf docs.tar.gz -C extrait rapport.txt",
-            fr=f"extraction non sélective : {other} ne devait pas être extrait. "
-            "Précise le membre : tar xzf docs.tar.gz -C extrait rapport.txt",
+def _source_intacte() -> None:
+    """Les trois fichiers de départ sont toujours là, inchangés."""
+    for source in SOURCES:
+        chemin = WORK / source
+        assert chemin.is_file() and chemin.read_bytes() == _depart(source), message(
+            en=f"{source} is gone or has changed. `dsoxlab reset l1-tar-archives` "
+            "gives the starting files back.",
+            fr=f"{source} a disparu ou a changé. `dsoxlab reset l1-tar-archives` "
+            "vous rend les fichiers de départ.",
         )
 
 
-def test_bzip2_created() -> None:
-    """docs.tar.bz2 existe, est un tar RÉELLEMENT bzip2, et contient les 3 fichiers."""
-    f = WORK / "docs.tar.bz2"
-    assert f.exists(), message(
-        en="docs.tar.bz2 is missing. Create the bzip2 archive: "
-        "tar cjf docs.tar.bz2 rapport.txt config.yaml notes.txt",
-        fr="docs.tar.bz2 manquant. Crée l'archive bzip2 : "
-        "tar cjf docs.tar.bz2 rapport.txt config.yaml notes.txt",
+def test_archive_gzip() -> None:
+    """docs.tar.gz : vraie archive gzip des trois fichiers."""
+    _source_intacte()
+    _archive("docs.tar.gz", GZIP, "gzip")
+
+
+def test_liste_correspond_a_l_archive() -> None:
+    """liste.txt : le listing de docs.tar.gz, forme courte ou détaillée."""
+    _source_intacte()
+    chemin = WORK / "liste.txt"
+    assert chemin.is_file(), message(
+        en="liste.txt is missing from the lab's work folder.",
+        fr="liste.txt est absent du dossier de travail du lab.",
     )
-    assert tarfile.is_tarfile(f), message(
-        en="docs.tar.bz2 is not a valid tar archive.",
-        fr="docs.tar.bz2 n'est pas une archive tar valide.",
+    archive = WORK / "docs.tar.gz"
+    assert archive.is_file() and tarfile.is_tarfile(archive), message(
+        en="liste.txt lists docs.tar.gz, which is missing or unreadable: create the "
+        "archive first.",
+        fr="liste.txt liste docs.tar.gz, absent ou illisible : créez d'abord "
+        "l'archive.",
     )
-    # bzip2 commence par les octets magiques « BZh ».
-    with open(f, "rb") as fh:
-        assert fh.read(3) == b"BZh", message(
-            en="docs.tar.bz2 is not bzip2-compressed: use the j option (tar cjf).",
-            fr="docs.tar.bz2 n'est pas compressé en bzip2 : utilise l'option j (tar cjf).",
-        )
-    assert _members("docs.tar.bz2") == set(SOURCES), message(
-        en=f"docs.tar.bz2 must contain exactly {set(SOURCES)}, "
-        f"found {_members('docs.tar.bz2')}.",
-        fr=f"docs.tar.bz2 doit contenir exactement {set(SOURCES)}, "
-        f"trouvé {_members('docs.tar.bz2')}.",
+    with tarfile.open(archive) as tar:
+        membres = {m.name.rstrip("/") for m in tar.getmembers()}
+    # La forme détaillée finit par le nom du membre, après droits, taille et date.
+    lus = {ligne.split()[-1].rstrip("/") for ligne in chemin.read_text(encoding="utf-8").splitlines() if ligne.strip()}
+    assert lus == membres, message(
+        en="liste.txt does not match the members of docs.tar.gz: it must be the "
+        "listing tar prints for that archive, with nothing added or removed.",
+        fr="liste.txt ne correspond pas aux membres de docs.tar.gz : ce doit être "
+        "le listing que tar affiche pour cette archive, sans ajout ni retrait.",
     )
+
+
+def test_extraction_selective() -> None:
+    """extrait/rapport.txt seul, identique au rapport.txt de départ."""
+    _source_intacte()
+    extrait = WORK / "extrait"
+    assert extrait.is_dir(), message(
+        en="The extrait folder is missing from the lab's work folder.",
+        fr="Le dossier extrait est absent du dossier de travail du lab.",
+    )
+    present = sorted(p.relative_to(extrait).as_posix() for p in extrait.rglob("*") if p.is_file())
+    assert present == ["rapport.txt"], message(
+        en="extrait must hold rapport.txt alone, directly inside it: extract only "
+        "that member of docs.tar.gz, into extrait.",
+        fr="extrait doit contenir rapport.txt seul, directement dedans : "
+        "extrayez seulement ce membre de docs.tar.gz, dans extrait.",
+    )
+    assert (extrait / "rapport.txt").read_bytes() == _depart("rapport.txt"), message(
+        en="extrait/rapport.txt differs from the starting rapport.txt.",
+        fr="extrait/rapport.txt diffère du rapport.txt de départ.",
+    )
+
+
+def test_archive_xz() -> None:
+    """docs.tar.xz : vraie archive xz des trois fichiers."""
+    _source_intacte()
+    _archive("docs.tar.xz", XZ, "xz")
