@@ -210,7 +210,7 @@ to refresh it.
 | `l1-read-a-command` | Read and decode a command | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/command-anatomy/) |
 | `l1-get-help` | Get help from the command line | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/getting-help/) |
 | `l1-linux-filesystem` | Linux filesystem hierarchy (FHS) | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/filesystem-hierarchy/) |
-| `l1-navigate-filesystem` | Navigate the filesystem | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/manage-files/) |
+| `l1-navigate-filesystem` | Build a directory tree | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/manage-files/) |
 | `l1-paths-absolute-relative` | Absolute and relative paths | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/absolute-relative-paths/) |
 | `l1-redirections-pipes` | Redirect streams and chain commands with pipes | l1 | RHCSA | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/redirections-pipes/) |
 | `l1-grep-regex` | Filter a log with grep and regular expressions | l1 | RHCSA · LFCS | shell | [guide (FR)](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/regex-base/) |

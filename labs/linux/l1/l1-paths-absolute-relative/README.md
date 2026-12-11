@@ -1,333 +1,284 @@
-# Lab — absolute and relative paths
+# Absolute and relative paths
 
-## Reminder
+An absolute path starts from the root `/`: it works from anywhere. A relative
+path starts from the folder you are in, and `..` goes up one level. This course
+has you work out paths in your head, then check them in the terminal.
 
-[**Absolute and relative paths on Linux**](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/absolute-relative-paths/)
+Companion page: [Absolute and relative paths on Linux](https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/absolute-relative-paths/).
 
-Every command that touches a file must first know where it is. An **absolute**
-path starts with `/`: it starts from the root and designates the same location
-whatever the place you type it from. A **relative** path does not start with `/`:
-the shell resolves it from the current directory, the one `pwd` displays. Four
-notations complete the writing of paths: `.` (here), `..` (the parent
-directory), `~` (your home directory) and `-` (the previous directory, with `cd`
-only).
+## 🔧 Before you start
 
-## The course
-
-The examples below work in `/tmp/cours-l1-paths`, a small tree you build
-yourself and will throw away at the end: the challenge will deal with other
-directories and other files. The point is to learn to read and write a path, not
-to copy a line.
-
-Every output reproduced here was obtained with `GNU bash, version
-5.2.21(1)-release` and `realpath (GNU coreutils) 9.4`.
-
-### The demonstration setup
-
-Build the tree. No command in this section needs `sudo`: everything happens in
-`/tmp`, where your account can write.
+If you follow this course in the learning workspace (TUI), the lab is already
+started: the terminal is open in its work folder. Otherwise, start the lab:
 
 ```bash
-mkdir -p /tmp/cours-l1-paths/atelier/notes
-mkdir -p /tmp/cours-l1-paths/atelier/outils
-mkdir -p /tmp/cours-l1-paths/atelier/archives/2019
-echo 'Memo du mardi.' > /tmp/cours-l1-paths/atelier/notes/memo.txt
-echo 'Bilan 2019.'    > /tmp/cours-l1-paths/atelier/archives/2019/bilan.md
-find /tmp/cours-l1-paths | sort
+dsoxlab run l1-paths-absolute-relative
+```
+
+Print the path of the work folder with `pwd` and keep it in sight: you will
+come back to it for the challenge.
+
+## 📚 1. Build the setting
+
+Paths are worked out on a known tree. Create the course's tree:
+
+```bash
+mkdir -p /tmp/cours-chemins/atelier/notes
+```
+
+Your turn: create `outils` and `archives/2019` next to `notes`, in `atelier`.
+Then create two files with `echo` and `>`:
+
+```bash
+echo "Memo du mardi." > /tmp/cours-chemins/atelier/notes/memo.txt
+echo "Bilan 2019." > /tmp/cours-chemins/atelier/archives/2019/bilan.md
+```
+
+Check with `ls -R /tmp/cours-chemins`:
+
+```text
+/tmp/cours-chemins:
+atelier
+
+/tmp/cours-chemins/atelier:
+archives  notes  outils
+
+/tmp/cours-chemins/atelier/archives:
+2019
+
+/tmp/cours-chemins/atelier/archives/2019:
+bilan.md
+
+/tmp/cours-chemins/atelier/notes:
+memo.txt
+
+/tmp/cours-chemins/atelier/outils:
+```
+
+Draw this tree on a sheet of paper: it serves until the end of the course.
+
+```text
+atelier/
+├── archives/
+│   └── 2019/
+│       └── bilan.md
+├── notes/
+│   └── memo.txt
+└── outils/
+```
+
+## 📚 2. Read the same file from two places
+
+```bash
+cd /tmp/cours-chemins/atelier/notes
+cat memo.txt
 ```
 
 ```text
-/tmp/cours-l1-paths
-/tmp/cours-l1-paths/atelier
-/tmp/cours-l1-paths/atelier/archives
-/tmp/cours-l1-paths/atelier/archives/2019
-/tmp/cours-l1-paths/atelier/archives/2019/bilan.md
-/tmp/cours-l1-paths/atelier/notes
-/tmp/cours-l1-paths/atelier/notes/memo.txt
-/tmp/cours-l1-paths/atelier/outils
-```
-
-Every line of that output is an absolute path: it starts with `/`.
-
-### Absolute or relative: the difference can be measured
-
-A relative path means nothing as long as you do not know where you type it from.
-The same command, run from two different directories, therefore does not do the
-same thing. Here is the demonstration.
-
-```bash
-cd /tmp/cours-l1-paths/atelier/notes
-pwd
-cat memo.txt
-cd /tmp/cours-l1-paths/atelier/outils
-pwd
-cat memo.txt
-```
-
-```text
-/tmp/cours-l1-paths/atelier/notes
 Memo du mardi.
-/tmp/cours-l1-paths/atelier/outils
+```
+
+Before running the next lines, predict: what will `cat memo.txt` answer from
+`outils`?
+
+```bash
+cd /tmp/cours-chemins/atelier/outils
+cat memo.txt
+```
+
+**Answer:**
+
+```text
 cat: memo.txt: No such file or directory
 ```
 
-The file did not move and the command did not change by one letter. Only `pwd`
-changed, and that is enough to make it fail.
+`memo.txt` is a relative path: it is looked up in the folder you are in, and
+`outils` has none.
 
-The absolute path, on the other hand, depends on nothing. Even from the root:
+Your turn: read `memo.txt` without changing folder.
 
-```bash
-cd /
-pwd
-cat /tmp/cours-l1-paths/atelier/notes/memo.txt
-```
+**Answer:**
 
-```text
-/
-Memo du mardi.
-```
+With its absolute path, which works from anywhere:
+`cat /tmp/cours-chemins/atelier/notes/memo.txt`.
 
-### `..`, the parent directory
-
-`..` goes up one level. You chain it as many times as needed, and you can go
-back down in the same move. Each `cd` is followed by a `pwd` to see where you
-landed:
+## 📚 3. Write the absolute path of a file
 
 ```bash
-cd /tmp/cours-l1-paths/atelier/notes
-pwd
-cd ..
-pwd
-cd ..
+cd /tmp/cours-chemins/atelier/archives/2019
 pwd
 ```
 
 ```text
-/tmp/cours-l1-paths/atelier/notes
-/tmp/cours-l1-paths/atelier
-/tmp/cours-l1-paths
+/tmp/cours-chemins/atelier/archives/2019
 ```
 
-In a single command, you go up then back down into another branch:
+Your turn: fill in "the absolute path of `bilan.md` is ____". Then go back to
+your home directory with `cd`, and check your answer with `ls -l` followed by
+the path.
+
+**Answer:**
+
+`/tmp/cours-chemins/atelier/archives/2019/bilan.md`: the output of `pwd`, plus
+`/bilan.md`.
+
+```text
+-rw-rw-r-- 1 student student 12 Dec 11 13:04 /tmp/cours-chemins/atelier/archives/2019/bilan.md
+```
+
+## 📚 4. Copy with absolute paths, then relative ones
+
+Your turn: from your home directory, copy `memo.txt` into `archives/2019`
+writing only absolute paths. Then go into `atelier` and copy `bilan.md` into
+`notes` writing only relative paths.
+
+Question: how many files will `notes` then hold?
+
+**Answer:**
+
+`cp /tmp/cours-chemins/atelier/notes/memo.txt /tmp/cours-chemins/atelier/archives/2019/`,
+then `cd /tmp/cours-chemins/atelier` and `cp archives/2019/bilan.md notes/`.
+
+```text
+student@ubuntu-vm:/tmp/cours-chemins/atelier$ ls notes archives/2019
+archives/2019:
+bilan.md  memo.txt
+
+notes:
+bilan.md  memo.txt
+```
+
+Two files in `notes`.
+
+Now, copy to a folder that does not exist:
 
 ```bash
-cd /tmp/cours-l1-paths/atelier/notes
-cd ../archives/2019
-pwd
+cp notes/memo.txt brouillons/
 ```
 
 ```text
-/tmp/cours-l1-paths/atelier/archives/2019
+cp: cannot create regular file 'brouillons/': Not a directory
 ```
 
-Read `../archives/2019` from left to right: go up into `atelier`, then down into
-`archives`, then into `2019`. That is exactly the reasoning you follow to build
-a relative path between two points.
+`cp` does not create folders. Create it first with `mkdir`.
 
-One particular case to know: **the root has no parent**. `cd ..` from `/`
-produces neither an error nor a move.
+## 📚 5. Go up several levels
+
+Go into `archives/2019`. Predict: where does `cd ../..` lead?
+
+**Answer:**
+
+```text
+student@ubuntu-vm:/tmp/cours-chemins/atelier/archives/2019$ cd ../..
+student@ubuntu-vm:/tmp/cours-chemins/atelier$ pwd
+/tmp/cours-chemins/atelier
+```
+
+Each `..` goes up one level: from `2019` to `archives`, then to `atelier`.
+
+Question: what does `cd ..` do from the root `/`?
+
+**Answer:**
+
+Nothing: `pwd` still prints `/`. The root has no parent, and there is no error
+message.
+
+## 📚 6. Work out a path from one branch to another
+
+Work out in your head, on your sheet, the relative path from `notes/` to
+`archives/2019/bilan.md`. The method: go up to the folder both share, then go
+down to the target.
+
+Only then, check:
 
 ```bash
-cd /
-pwd
-cd ..
-pwd
+cd /tmp/cours-chemins/atelier/notes
+```
+
+and `cat` followed by your answer.
+
+**Answer:**
+
+The shared folder is `atelier`, one level above `notes`. Go up one level, then
+down: `../archives/2019/bilan.md`.
+
+```text
+Bilan 2019.
+```
+
+Your turn, in your head: the relative path from `archives/2019/` to `outils/`.
+
+**Answer:**
+
+`../../outils`: two levels up to `atelier`, then one level down.
+
+## 📚 7. Choose the shortest path
+
+From `notes/`, run these two commands:
+
+```bash
+cat ../archives/2019/bilan.md
+cat ../../atelier/archives/2019/bilan.md
+```
+
+Both print `Bilan 2019.`.
+
+Question: which one is shorter, and why does the other take a detour?
+
+**Answer:**
+
+The first. The second goes up to `cours-chemins`, higher than the shared
+folder, then comes down into `atelier` again: a useless detour. Only go up to
+the shared folder.
+
+Your turn, in your head: from `atelier/`, the path to `archives/2019/bilan.md`.
+
+**Answer:**
+
+`archives/2019/bilan.md`, with no `..` at all: the target is under the start.
+A leading `./` (`./archives/2019/bilan.md`) points to the same file.
+
+## 📚 8. Fix a wrong path
+
+From `archives/2019`, this command fails:
+
+```bash
+cat ../notes/memo.txt
 ```
 
 ```text
-/
-/
+cat: ../notes/memo.txt: No such file or directory
 ```
 
-### `.`, `~` and `-`
+Question: how many `..` are missing? Check your answer with `cat`.
 
-`.` designates the current directory. Its most frequent use is to serve as a
-destination: "copy this file here".
+**Answer:**
+
+One. `..` leads to `archives`, which has no `notes`. You must go up to
+`atelier`: `../../notes/memo.txt` prints `Memo du mardi.`.
+
+## 🧹 Cleanup
 
 ```bash
-cd /tmp/cours-l1-paths/atelier/notes
-pwd
-cp /tmp/cours-l1-paths/atelier/archives/2019/bilan.md .
-ls
+cd
+rm -r /tmp/cours-chemins
 ```
 
-```text
-/tmp/cours-l1-paths/atelier/notes
-bilan.md
-memo.txt
-```
+## 🎯 The challenge
 
-`~` is replaced by your home directory, whatever the place you are in. It is
-worth the same as the `$HOME` variable:
+Go back to the lab's work folder: `cd`, a space, then the path you noted at the
+start with `pwd`. List its content with `ls`, then open `puzzles.txt` in an
+editor to see where to write the answers.
 
-```bash
-cd /tmp/cours-l1-paths/atelier/outils
-echo "$HOME"
-cd ~
-pwd
-```
+Now follow the challenge statement (`dsoxlab challenge`). When you are done,
+click **4 Check** in the learning workspace, or run
+`dsoxlab check l1-paths-absolute-relative`.
 
-```text
-/home/student
-/home/student
-```
+## Troubleshooting
 
-On the machine that produced this output, the user is called `student`: on yours,
-`pwd` will display your own home directory.
-
-The dash `-` takes you back to the last directory visited, and `cd -` displays
-along the way the directory it takes you to:
-
-```bash
-cd /tmp/cours-l1-paths/atelier/archives
-pwd
-cd /tmp/cours-l1-paths/atelier/outils
-pwd
-cd -
-pwd
-```
-
-```text
-/tmp/cours-l1-paths/atelier/archives
-/tmp/cours-l1-paths/atelier/outils
-/tmp/cours-l1-paths/atelier/archives
-/tmp/cours-l1-paths/atelier/archives
-```
-
-The third line is displayed by `cd -` itself, the fourth by the `pwd` that
-follows: it is indeed the same directory.
-
-### `./script` and `script` are not the same command
-
-This is the only place where the `.` is mandatory rather than decorative. Create
-a script and run it both ways:
-
-```bash
-printf '#!/bin/bash\necho "script lance depuis $(pwd)"\n' \
-  > /tmp/cours-l1-paths/atelier/outils/bonjour.sh
-chmod +x /tmp/cours-l1-paths/atelier/outils/bonjour.sh
-cd /tmp/cours-l1-paths/atelier/outils
-./bonjour.sh
-bonjour.sh
-```
-
-```text
-script lance depuis /tmp/cours-l1-paths/atelier/outils
-bash: bonjour.sh: command not found
-```
-
-`./bonjour.sh` is a path, the shell opens the file. `bonjour.sh` without a prefix
-is a **command name**: the shell looks for it in the directories of the `PATH`,
-and the current directory is not one of them. Check it: the search below returns
-no line, and the return code 1 of `grep` means "no match".
-
-```bash
-echo "$PATH" | tr ':' '\n' | grep -x '\.'
-echo "code retour = $?"
-```
-
-```text
-code retour = 1
-```
-
-> **This is deliberate.** If the current directory were in the `PATH`, a file
-> named `ls` dropped in a directory you pass through would be executed instead of
-> the real `ls`. The mandatory `./` makes the intent explicit.
-
-This script displays `pwd`. Called by its absolute path from
-`/tmp/cours-l1-paths/atelier/notes` then from `/tmp`, it answers
-`script lance depuis /tmp/cours-l1-paths/atelier/notes`, then
-`script lance depuis /tmp`. Any relative path written inside would therefore
-resolve to two different places depending on the call: that is why the guide
-recommends absolute paths in scripts.
-
-### Knowing where you really are: `pwd -P` and `realpath`
-
-Add a symbolic link and enter it:
-
-```bash
-ln -s atelier/notes /tmp/cours-l1-paths/raccourci
-cd /tmp/cours-l1-paths/raccourci
-pwd
-pwd -P
-```
-
-```text
-/tmp/cours-l1-paths/raccourci
-/tmp/cours-l1-paths/atelier/notes
-```
-
-`pwd` displays the **logical** path, the one you arrived by. `pwd -P` displays
-the **physical** path, links resolved. As long as no link is crossed, the two
-are identical; here they diverge.
-
-Direct consequence, and a classic trap: `cd ..` follows the logical path.
-
-```bash
-cd ..
-pwd
-```
-
-```text
-/tmp/cours-l1-paths
-```
-
-You go up into the parent of the **link**, not into that of the real directory.
-To reason in physical terms, enter with `cd -P /tmp/cours-l1-paths/raccourci`:
-the following `cd ..` then leads to `/tmp/cours-l1-paths/atelier`.
-
-`realpath` does the reverse of what you do in your head: it translates a
-relative path into an absolute path, taking the current directory into account.
-
-```bash
-cd /tmp/cours-l1-paths/atelier/notes
-realpath memo.txt
-cd /tmp/cours-l1-paths/atelier/outils
-realpath memo.txt
-```
-
-```text
-/tmp/cours-l1-paths/atelier/notes/memo.txt
-/tmp/cours-l1-paths/atelier/outils/memo.txt
-```
-
-Two different answers for the same argument: that is the very definition of a
-relative path. The second one concerns, by the way, a file that does not exist,
-and `realpath` answers all the same: it computes the path without requiring the
-target. Add `-e` for it to refuse a nonexistent path (`realpath -e memo.txt`
-then returns `realpath: memo.txt: No such file or directory` and a return code
-of 1).
-
-`readlink -f` gives the same result and additionally resolves the symbolic
-links, where `realpath -s` refrains from it:
-
-```bash
-cd /tmp/cours-l1-paths
-readlink -f raccourci
-realpath -s raccourci
-```
-
-```text
-/tmp/cours-l1-paths/atelier/notes
-/tmp/cours-l1-paths/raccourci
-```
-
-### Troubleshooting
-
-| Symptom | Likely cause | Check |
+| Symptom | Cause | What to do |
 |---|---|---|
-| `cat: file: No such file or directory` on a relative path | you are not in the directory you think you are | `pwd`, then try again in absolute form |
-| `cat: /path/…: No such file or directory` on an absolute path | typo in the path | complete with **Tab**, or `ls` on the parent directory |
-| `bash: command: command not found` for a local script | the current directory is not in the `PATH` | prefix it with `./` |
-| `bash: ./script.sh: Permission denied` | the script is not executable | `ls -l script.sh`, then `chmod +x script.sh` |
-| `bash: cd: notes/memo.txt: Not a directory` | you gave a file to `cd` | `ls -ld` on the target |
-| `pwd` and `pwd -P` do not say the same thing | you crossed a symbolic link | `ls -l` on the suspect link |
-| `~` is not interpreted in a script | tilde inside quotes | use `$HOME` |
-
-To wipe everything and start again from scratch, a single absolute path is
-enough:
-
-```bash
-cd ~
-rm -rf /tmp/cours-l1-paths
-```
+| `No such file or directory` with a relative path | one `..` is missing, or one too many | `pwd`, then count the levels on the tree |
+| `cp: cannot create regular file … Not a directory` | the destination folder does not exist | `mkdir` first |
+| a correct path refused by the challenge | it is not the shortest | only go up to the shared folder |
+| `cd ..` changes nothing | you are at the root `/` | normal, the root has no parent |

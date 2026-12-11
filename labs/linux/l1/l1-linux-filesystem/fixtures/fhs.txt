@@ -1,21 +1,17 @@
 # FHS : localiser de vrais éléments / FHS: locate real items
 #
-# En t'appuyant sur la hiérarchie FHS, localise chaque élément sur TA machine et
-# donne son chemin absolu. La validation vérifie que le chemin existe réellement.
-# Using the FHS hierarchy, locate each item on YOUR machine and give its absolute
-# path. The validation checks that the path really exists.
+# Écrivez le chemin absolu de chaque élément, vérifié sur VOTRE machine.
+# Write the absolute path of each item, checked on YOUR machine.
 
-# which ls        → le chemin absolu de ls / the absolute path of ls
+# Chemin complet du programme ls / Full path of the ls program
 LS_PATH: <value>
 
-# le fichier qui liste les comptes locaux (indice : /etc)
-# the file that lists the local accounts (clue: /etc)
+# Fichier qui liste les comptes locaux / File that lists the local accounts
 USER_DB: <value>
 
-# le répertoire des journaux système (indice : /var)
-# the directory of the system logs (clue: /var)
+# Répertoire des journaux du système / Directory of the system logs
 LOG_DIR: <value>
 
-# le répertoire parent des dossiers personnels des utilisateurs standard
-# the parent directory of the standard users' home directories
+# Répertoire qui contient les dossiers personnels des utilisateurs
+# Directory that holds the users' home directories
 HOME_PARENT: <value>

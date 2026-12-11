@@ -1,38 +1,47 @@
-# Pointing at a file without getting it wrong
+# Absolute and relative paths
 
 ## The situation
 
-Every command that touches a file must first know where it is. There are two ways
-to tell it: one starts from the root and holds from anywhere, the other starts
-from where you stand and changes meaning as soon as you move. Confusing them
-means writing to the wrong place, or finding nothing at all.
+An absolute path starts from the root `/` and works from anywhere. A relative
+path starts from the folder you are in. This lab has you copy a file, write the
+absolute path of a copy, then work out relative paths in your head.
 
-This lab has you practise both notations on the same file copy, then tests you on
-navigation problems to be worked out in your head, without running a single
-shell.
-
-Method in the companion guide:
+Companion lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/absolute-relative-paths/
 
-## Absolute and relative paths
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in this folder. On the command line,
+start the lab, it puts you there:
 
-Three tasks:
+```bash
+dsoxlab run l1-paths-absolute-relative
+```
 
-1. Copy `source.txt` to `backup/absolute/source.txt` using an **absolute path**.
-2. Copy `source.txt` to `backup/relative/source.txt` using a **relative path**.
-3. Solve the 5 path puzzles in `puzzles.txt`.
+This folder holds `source.txt` and `puzzles.txt`.
 
-### Constraints
+1. Copy `source.txt` into `backup/absolute/` and into `backup/relative/`, under
+   the same name.
+2. In `puzzles.txt`, on the `ABSOLUTE` line, write the absolute path of your
+   copy `backup/absolute/source.txt`.
+3. For each of the five puzzles in `puzzles.txt`, replace `<value>` with the
+   shortest relative path from the start to the target. A leading `./` is
+   accepted. Upper and lower case matter.
 
-- Both copies must exist.
-- Puzzle answers must be relative paths (no leading `/`).
-- No placeholder left in `puzzles.txt`.
+## Constraints
 
+- Keep the lines that start with `#`.
+- No `<value>` may be left.
 
-### Validation
+If you make a mistake, `dsoxlab reset l1-paths-absolute-relative` gives you the
+starting folder back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-paths-absolute-relative
 ```
+
+Stuck? `dsoxlab hint l1-paths-absolute-relative` gives a hint, which costs
+points.

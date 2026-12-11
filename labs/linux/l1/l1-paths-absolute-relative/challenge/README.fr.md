@@ -1,39 +1,48 @@
-# Désigner un fichier sans se tromper
+# Chemins absolus et relatifs
 
 ## La situation
 
-Toute commande qui touche un fichier doit d'abord savoir où il se trouve. Deux
-écritures existent pour le lui dire : l'une part de la racine et vaut depuis
-n'importe où, l'autre part de l'endroit où tu te tiens et change de sens dès que
-tu te déplaces. Les confondre, c'est écrire au mauvais endroit, ou ne rien
-trouver du tout.
+Un chemin absolu part de la racine `/` et marche depuis n'importe où. Un
+chemin relatif part du dossier où vous êtes. Ce lab vous fait copier un
+fichier, écrire le chemin absolu d'une copie, puis calculer des chemins
+relatifs de tête.
 
-Ce lab te fait pratiquer les deux écritures sur une même copie de fichier, puis
-te met à l'épreuve sur des trajets à calculer de tête, sans exécuter le moindre
-shell.
-
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/se-reperer-fichiers/chemins-linux/
 
-## Chemins absolus et relatifs
+## Mission
 
-### Mission
+Placez-vous dans le dossier de travail du lab. Dans l'espace de formation
+(TUI), le lab est déjà lancé et le terminal s'ouvre dans ce dossier. En ligne
+de commande, lancez le lab, il vous y place :
 
-Trois tâches :
+```bash
+dsoxlab run l1-paths-absolute-relative
+```
 
-1. Copie `source.txt` vers `backup/absolute/source.txt` en utilisant un **chemin absolu**.
-2. Copie `source.txt` vers `backup/relative/source.txt` en utilisant un **chemin relatif**.
-3. Résous les 5 énigmes de chemins de `puzzles.txt`.
+Ce dossier contient `source.txt` et `puzzles.txt`.
 
-### Contraintes
+1. Copiez `source.txt` dans `backup/absolute/` et dans `backup/relative/`, sous
+   le même nom.
+2. Dans `puzzles.txt`, à la ligne `ABSOLUTE`, écrivez le chemin absolu de
+   votre copie `backup/absolute/source.txt`.
+3. Pour chacune des cinq énigmes de `puzzles.txt`, remplacez `<value>` par le
+   plus court chemin relatif qui mène du départ à la cible. Un `./` en tête est
+   accepté. Majuscules et minuscules comptent.
 
-- Les deux copies doivent exister.
-- Les réponses aux énigmes doivent être des chemins relatifs (sans `/` initial).
-- Aucun placeholder ne doit subsister dans `puzzles.txt`.
+## Contraintes
 
+- Gardez les lignes qui commencent par `#`.
+- Il ne doit plus rester aucun `<value>`.
 
-### Validation
+Si vous vous trompez, `dsoxlab reset l1-paths-absolute-relative` vous rend le
+dossier de départ.
+
+## Validation
 
 ```bash
 dsoxlab check l1-paths-absolute-relative
 ```
+
+Bloqué ? `dsoxlab hint l1-paths-absolute-relative` donne un indice, qui coûte
+des points.

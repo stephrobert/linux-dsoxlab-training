@@ -1,28 +1,33 @@
-# Path Puzzles
-# For each puzzle: write the shortest relative path from START to TARGET.
-# Use .. to go up. Do not use absolute paths.
+# Énigmes de chemins / Path puzzles
+#
+# Copie : le chemin absolu de votre copie backup/absolute/source.txt.
+# Copy: the absolute path of your copy backup/absolute/source.txt.
+ABSOLUTE: <value>
 
-## Puzzle 1
-# START:  /home/bob/projects/web/
-# TARGET: /home/bob/projects/docs/index.html
+# Énigmes : le plus court chemin relatif du départ à la cible.
+# Puzzles: the shortest relative path from the start to the target.
+
+## Énigme 1 / Puzzle 1
+# Départ / Start : /home/bob/projects/web/
+# Cible / Target : /home/bob/projects/docs/index.html
 ANSWER: <value>
 
-## Puzzle 2
-# START:  /var/log/nginx/
-# TARGET: /var/log/syslog
+## Énigme 2 / Puzzle 2
+# Départ / Start : /var/log/nginx/
+# Cible / Target : /var/log/syslog
 ANSWER: <value>
 
-## Puzzle 3
-# START:  /home/alice/scripts/
-# TARGET: /home/alice/data/2024/report.csv
+## Énigme 3 / Puzzle 3
+# Départ / Start : /home/alice/scripts/
+# Cible / Target : /home/alice/data/2024/report.csv
 ANSWER: <value>
 
-## Puzzle 4
-# START:  /etc/ssl/certs/
-# TARGET: /etc/nginx/nginx.conf
+## Énigme 4 / Puzzle 4
+# Départ / Start : /etc/ssl/certs/
+# Cible / Target : /etc/nginx/nginx.conf
 ANSWER: <value>
 
-## Puzzle 5
-# START:  /home/bob/
-# TARGET: /home/bob/projects/web/index.html
+## Énigme 5 / Puzzle 5
+# Départ / Start : /home/bob/
+# Cible / Target : /home/bob/projects/web/index.html
 ANSWER: <value>

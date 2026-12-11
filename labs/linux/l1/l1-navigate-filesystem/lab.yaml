@@ -1,6 +1,7 @@
 id: l1-navigate-filesystem
-title: Navigate the filesystem
-description: Use cd, ls, mkdir, cp, mv, rm to build a target directory tree from scratch.
+title: Build a directory tree
+description: Build a target directory tree with mkdir and touch, move one provided file
+  with mv and copy another with cp.
 section: l1
 lab_type: lab
 level: l1
@@ -10,6 +11,9 @@ estimated_time: 30m
 runtime:
   type: shell
   workdir: challenge/work
+  fixtures:
+  - brouillon.txt
+  - modele.conf
 distros:
 - debian12
 - ubuntu24.04

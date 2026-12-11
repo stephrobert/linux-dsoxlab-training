@@ -1,0 +1,3 @@
+Projet de démonstration
+
+Ce fichier décrit le projet. Il doit être rangé dans projet/docs/README.txt.

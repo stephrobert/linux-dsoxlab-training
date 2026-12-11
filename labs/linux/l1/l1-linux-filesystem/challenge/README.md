@@ -1,58 +1,49 @@
-# Knowing where Linux keeps its things
+# Linux filesystem hierarchy (FHS)
 
 ## The situation
 
-On an unfamiliar machine, the real question is never "what is this file called?"
-but "where is it supposed to be?". Linux answers with a convention, the **FHS**,
-which every distribution follows: each kind of file has its place, and whoever
-knows the plan finds it first time.
+Most Linux distributions store their files according to the same standard, the
+FHS. Before administering a machine, you check that you know where to find four
+items.
 
-This lab does not ask you to recite the map. It asks you to locate four real
-places on your machine and give their absolute path. Validation checks that each
-one truly exists where you claim it does.
+Validation checks that each path exists on your machine, at the place the FHS
+sets.
 
-Method in the companion guide:
+Companion lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/navigate-filesystem/filesystem-hierarchy/
 
-## Find your way around the tree (FHS)
+## Mission
 
-Work in **`challenge/work/`** — the file `fhs.txt` was created there by
-`dsoxlab run`.
-
----
-
-### Mission
-
-The FHS (Filesystem Hierarchy Standard) says where each thing lives under Linux. Put
-that knowledge to the test: **locate four real items** on your
-machine and give their absolute path in `fhs.txt`.
-
-1. `LS_PATH` — the absolute path of the `ls` command (via `which ls`).
-2. `USER_DB` — the file that lists the local user accounts.
-3. `LOG_DIR` — the system logs directory.
-4. `HOME_PARENT` — the parent directory of the personal folders.
-
-### Constraints
-
-- Each path must **actually exist at the expected location**: validation
-  checks it on your machine. An invented or misplaced path fails.
-- All `<value>` placeholders must be replaced.
-
-### Useful commands
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in this folder. On the command line,
+start the lab, it puts you there:
 
 ```bash
-which ls
-ls -l /etc/passwd
-ls -d /var/log
-ls -d /home
+dsoxlab run l1-linux-filesystem
 ```
 
-### Validation
+This folder holds the file `fhs.txt`. Open it in an editor and replace each
+`<value>` with an absolute path, starting with `/`:
+
+1. `LS_PATH`: the full path of the `ls` program.
+2. `USER_DB`: the file that lists the local accounts.
+3. `LOG_DIR`: the directory of the system logs.
+4. `HOME_PARENT`: the directory that holds the ordinary users' home
+   directories.
+
+## Constraints
+
+- Check each path on your machine before writing it.
+- Keep the lines that start with `#`.
+- No `<value>` may be left.
+
+If you damage the file, `dsoxlab reset l1-linux-filesystem` gives you the
+starting file back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-linux-filesystem
 ```
 
-> The **role** of each branch of the tree (`/etc`, `/var`, `/usr`,
-> `/dev`, `/tmp`…) is explained in the course and checked by the quiz. This lab
-> proves that you can find these locations on a real system.
+Stuck? `dsoxlab hint l1-linux-filesystem` gives a hint, which costs points.

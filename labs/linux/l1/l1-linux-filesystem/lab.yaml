@@ -1,7 +1,7 @@
 id: l1-linux-filesystem
 title: Linux filesystem hierarchy (FHS)
-description: Match the standard Linux directories to their roles and classify files
-  by location.
+description: Find on your own machine where the FHS puts a program, the account file,
+  the system logs and the users' home directories.
 section: l1
 lab_type: lab
 level: l1
