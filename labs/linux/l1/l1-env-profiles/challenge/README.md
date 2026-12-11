@@ -1,49 +1,50 @@
-# A per-project environment file
+# Environment variables: export, PATH and a sourced env file
 
 ## The situation
 
-Real projects ship an environment file you `source` to set everything up in one
-shot: a few variables, one built from another, and a project-local `bin/` put
-first on `PATH` so its tools win. Write that file.
+Many projects ship an environment file that you source to set everything at
+once: a few variables, one built from another, and the project's tool folder
+put at the head of `PATH` so that its tools come first. Write that file for
+the `dsoxlab` project.
 
-The contract, the one the tests check: `env.sh`, in the work directory, once
-sourced (`source env.sh`), leaves the environment in this state:
+Validation sources your file in a fresh shell, without anything from your
+terminal, then checks what a program started afterwards receives.
 
-1. `PROJET` is exported and equals `dsoxlab`;
-2. `EDITOR` is exported and equals `vim`;
-3. `GREETING` reuses `PROJET`: its value is `Bienvenue sur dsoxlab`;
-4. `PATH` starts with `$PWD/bin`, the project's `bin/` coming first.
-
-The point: a variable only exists for child processes if it is published to
-them, and the order of `PATH` decides which binary wins when two share a name.
-The tests source your file in a subshell and launch a child process to confirm
-the variables are truly exported.
-
-Method in the companion guide:
+Related lesson:
 https://www.stephane-robert.info/en/docs/linux/fundamentals/shell-efficiency/environment-variables/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-Write `env.sh` in `challenge/work/`. Once sourced, it configures
-the project environment.
+```bash
+dsoxlab run l1-env-profiles
+```
 
-### Contract (after `source env.sh`)
+This folder is empty. Write in it a file `env.sh` that, once sourced from
+this folder, leaves the environment in this state:
 
-1. `PROJET` exported = `dsoxlab`.
-2. `EDITOR` exported = `vim`.
-3. `GREETING` = `Bienvenue sur dsoxlab` (built from `$PROJET`).
-4. `PATH` starts with `$PWD/bin`.
+1. `PROJET` is `dsoxlab`, and a program started afterwards receives it.
+2. `EDITOR` is `vim`, and a program started afterwards receives it.
+3. `GREETING` is `Bienvenue sur dsoxlab`, built from the value of `PROJET`:
+   if `PROJET` changes in the file, `GREETING` follows. A program started
+   afterwards receives it.
+4. The first folder of `PATH` is the `bin` folder of the directory the file
+   is sourced from. The system folders stay in `PATH`, after it.
 
-### Constraints
+## Constraints
 
-- `export` to publish the variables, `$PWD/bin` at the head of `PATH`.
-- Validation **sources** your file in a subshell and launches a child to
-  verify the real export. Do not touch your actual `~/.bashrc`.
+- Write the file with `echo` and redirections, or with an editor.
+- Change neither `~/.bashrc`, nor `~/.profile`, nor `~/.bash_profile`.
 
-### Validation
+`dsoxlab reset l1-env-profiles` gives you the starting folder back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-env-profiles
 ```
+
+Stuck? `dsoxlab hint l1-env-profiles` gives a hint, which costs points.
