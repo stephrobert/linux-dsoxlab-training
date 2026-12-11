@@ -61,8 +61,12 @@
         set -e
         DISK="{{ disque.stdout }}"
         # Un autre lab a pu monter ce disque ou une de ses partitions ailleurs.
-        for p in $(lsblk -rno PATH "$DISK" | tail -n +2); do umount "$p" 2>/dev/null || true; done
-        umount "$DISK" 2>/dev/null || true
+        # Le disque sert à tous les labs de stockage : un processus laissé par un
+        # autre lab peut tenir un de ses montages. On arrête ce processus, puis on démonte.
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
+        done
         for p in $(lsblk -rno PATH "$DISK" | tail -n +2); do wipefs -a "$p" || true; done
         wipefs -a "$DISK"
         parted -s "$DISK" mklabel gpt mkpart essai xfs 1MiB 1GiB mkpart donnees ext4 1GiB 100%

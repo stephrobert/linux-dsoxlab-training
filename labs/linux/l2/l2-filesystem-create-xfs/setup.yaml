@@ -31,8 +31,24 @@
     - name: Prepare one blank 2 GiB partition (GPT), unformatted, unmounted
       ansible.builtin.shell: |
         set -e
+        # Déjà prêt : on garde le travail en cours, à condition que la partition
+        # du lab soit toujours là. Un autre lab de stockage a pu effacer le
+        # disque depuis, et le marqueur seul ne le dit pas.
+        if [ -f /root/.xfs-lab-ready ] && grep -q '^PART=' /root/xfs-disk.env; then
+          . /root/xfs-disk.env
+          if [ -b "$PART" ] && [ "$(lsblk -no PARTLABEL "$PART")" = primary ]; then
+            exit 0
+          fi
+        fi
+        rm -f /root/.xfs-lab-ready
+        sed -i '/^PART=/d' /root/xfs-disk.env
         . /root/xfs-disk.env
-        umount "${DISK}"* 2>/dev/null || true
+        # Le disque sert à tous les labs de stockage : un processus laissé par un
+        # autre lab peut tenir un de ses montages. On arrête ce processus, puis on démonte.
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
+        done
         wipefs -a "$DISK"
         sgdisk --zap-all "$DISK" 2>/dev/null || true
         parted -s "$DISK" mklabel gpt
@@ -61,8 +77,6 @@
         wipefs -a "$part" 2>/dev/null || true
         echo "PART=${part}" >> /root/xfs-disk.env
         touch /root/.xfs-lab-ready
-      args:
-        creates: /root/.xfs-lab-ready
 
     - name: Brief the learner
       ansible.builtin.debug:

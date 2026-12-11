@@ -31,7 +31,12 @@
       ansible.builtin.shell: |
         set -e
         . /root/part-disk.env
-        umount "${DISK}"* 2>/dev/null || true
+        # Le disque sert à tous les labs de stockage : un processus laissé par un
+        # autre lab peut tenir un de ses montages. On arrête ce processus, puis on démonte.
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
+        done
         # Wipe the signatures INSIDE the partitions first: a filesystem header
         # sitting at an offset the disk-level wipefs never reads would survive
         # and resurface the moment a new partition covers it again.

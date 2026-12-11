@@ -83,8 +83,12 @@
         set -e
         . /root/dsk-disk.env
         systemctl stop collecteur demo-ecrivain 2>/dev/null || true
-        for m in /srv/data /mnt/demo-inodes /mnt/demo; do umount "$m" 2>/dev/null || true; done
-        umount "${DISK}"* 2>/dev/null || true
+        # Le disque sert à tous les labs de stockage : un processus laissé par un
+        # autre lab peut tenir un de ses montages. On arrête ce processus, puis on démonte.
+        for m in $(lsblk -lno MOUNTPOINTS "$DISK" | grep '^/'); do
+          fuser -km "$m" 2>/dev/null || true
+          umount "$m"
+        done
         # Une ligne /srv/data laissée par un autre lab désignerait un système de
         # fichiers effacé ici : elle bloquerait le prochain démarrage.
         sed -i '\#[[:space:]]/srv/data[[:space:]]#d' /etc/fstab
