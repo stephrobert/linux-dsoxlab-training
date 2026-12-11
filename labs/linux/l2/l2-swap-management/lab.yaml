@@ -12,7 +12,7 @@ skills:
   - fstab
   - sysctl
 difficulty: intermediate
-estimated_time: 25m
+estimated_time: 35m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -28,7 +28,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/swap/
 validation:
   functional: true

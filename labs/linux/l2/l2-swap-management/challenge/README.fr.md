@@ -1,47 +1,54 @@
-# Ajouter du swap à un serveur juste en mémoire
+# Ajouter et gérer le swap
 
 ## La situation
 
-Vous administrez **alma-rhcsa-1.lab**. Un traitement par lots fait
-ponctuellement grimper la mémoire, et le OOM killer du noyau l'a déjà tué
-deux fois. En attendant la correction du traitement, il vous faut une
-**soupape** : un petit espace de swap qui absorbe les pics, sans pour autant
-faire swapper la machine en permanence.
+Vous administrez `alma-rhcsa-1.lab`. Un traitement par lots fait grimper la
+mémoire par moments, et le noyau l'a déjà arrêté deux fois faute de mémoire.
+En attendant la correction du traitement, il vous faut une soupape : un petit
+espace de swap qui absorbe les pics, sans que la machine swappe en
+permanence. Cette soupape doit être là après un redémarrage, et le noyau ne
+doit s'en servir qu'en dernier recours.
 
-Deux exigences vont de pair : cette soupape doit être là au prochain démarrage,
-et le noyau ne doit y recourir qu'en dernier ressort.
+La validation lit l'état de la machine : fichier, droits, swap actif,
+`/etc/fstab` et réglage du noyau.
 
-La méthode complète est dans le guide associé :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/swap/
 
-## Ajouter et gérer de l'espace de swap
+## Mission
 
-### Mission
+Lancez le lab depuis votre poste. Dans l'espace de formation (TUI), il est
+déjà lancé ; en ligne de commande :
 
-Sur **alma-rhcsa-1.lab**, ajoute un **fichier de swap de 256 MiB** au système,
-rends-le sûr et persistant, et règle le comportement du noyau vis-à-vis du swap.
+```bash
+dsoxlab run l2-swap-management
+```
 
-Tu dois :
+Le terminal reste sur votre poste. Entrez sur `alma-rhcsa-1.lab` et
+obtenez cet état :
 
-1. Créer un fichier de swap `/swapfile` de **256 MiB**, appartenant à `root:root`, en mode **0600**.
-2. Le formater (`mkswap`) et l'**activer** (`swapon`).
-3. Le rendre **persistant** au redémarrage via `/etc/fstab`.
-4. Fixer durablement **`vm.swappiness = 10`** (drop-in dans `/etc/sysctl.d/`).
+1. Un fichier de swap `/swapfile` de 256 MiB, qui appartient à `root:root`
+   et que seul root peut lire et écrire.
+2. Ce fichier est un swap actif.
+3. `/etc/fstab` le déclare, avec le type `swap`, pour qu'il revienne après un
+   redémarrage.
+4. `vm.swappiness` vaut 10, et cette valeur est posée par un fichier de
+   `/etc/sysctl.d/`, pour qu'elle revienne elle aussi après un redémarrage.
 
-### Contraintes
+## Contraintes
 
-- Le fichier de swap **doit** être en mode `0600` (il contient des pages mémoire).
-- L'entrée fstab doit référencer `/swapfile` avec le type `swap`.
-- `vm.swappiness` doit valoir `10` (`sysctl -n vm.swappiness`).
+- Tout se fait sur `alma-rhcsa-1.lab`, rien sur votre poste.
+- La validation ne redémarre pas la machine : elle vérifie la configuration
+  que le démarrage relira.
 
-### Approche utile
+Revenez sur votre poste (`exit`) avant de lancer la validation.
+`dsoxlab reset l2-swap-management` remet la machine dans son état de départ.
 
-Les gestes se déduisent du guide compagnon, dont le lien figure dans le
-`## Rappel` du cours. Si tu bloques, `dsoxlab hint` les donne, au prix
-annoncé.
-
-### Validation
+## Validation
 
 ```bash
 dsoxlab check l2-swap-management
 ```
+
+Bloqué ? `dsoxlab hint l2-swap-management` donne un indice, qui coûte des
+points.

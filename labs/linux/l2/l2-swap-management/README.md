@@ -1,129 +1,309 @@
-# Lab — Add and manage swap space
+# Add and manage swap space
 
-## Reminder
+Swap is disk space the kernel uses as an extension of memory: when memory
+fills up, it moves the least used pages there. It absorbs peaks, but a
+machine that swaps all the time becomes slow. A swap file is created,
+formatted, enabled, then declared in `/etc/fstab` so that it comes back at
+boot. The `vm.swappiness` setting tells the kernel how much to use it.
 
-[**Manage swap on Linux**](https://www.stephane-robert.info/en/docs/linux/storage/swap/)
+The course works on `/var/soupape.swap`. The challenge will ask you for
+another file, of another size.
 
-Swap is a disk area the kernel uses as an overflow for RAM: when memory
-fills up, idle pages are moved there. It absorbs spikes and enables
-hibernation, but a box that swaps constantly is slow. A swap file is the
-most flexible option; it must be mode `0600` because it holds memory pages.
+Related page: [Manage swap](https://www.stephane-robert.info/en/docs/linux/storage/swap/).
 
-## The course
+## 🔧 Before you start
 
-The examples below work on `/var/swap-demo`, a demonstration file: the
-challenge will ask you for another one, elsewhere and of another size. The goal
-is to learn the method, not to copy a line.
-
-### Where the machine stands
-
-Before touching anything, look at what already exists:
+If you follow this course in the learning workspace (TUI), the lab is already
+started. Otherwise, start it from your computer:
 
 ```bash
-free -h                # "Swap" column: total, used, free
-swapon --show          # the active swap areas, or nothing at all
+dsoxlab run l2-swap-management
 ```
 
-An empty output from `swapon --show` means no swap is active. That is the
-starting state on a lab VM.
+Either way, the terminal stays on your computer.
 
-### Creating a swap file
+## 📚 1. Where to type
 
-Four steps, in this order. The order matters: you secure the file **before**
-formatting it.
+`dsoxlab` runs on your computer, but the swap is created on the lab machine.
+First note the name of your computer:
 
 ```bash
-sudo dd if=/dev/zero of=/var/swap-demo bs=1M count=64 status=none
-sudo chmod 0600 /var/swap-demo
-sudo mkswap /var/swap-demo
-sudo swapon /var/swap-demo
+hostname
 ```
 
-- **`dd`** allocates the file block by block. `bs=1M count=64` gives 64 MiB:
-  the size is the product of the two.
-- **`chmod 0600`** is not a stylistic precaution. The file contains memory
-  pages, so potentially passwords or keys in clear text. Readable by everyone,
-  it exposes the memory of the machine.
-- **`mkswap`** writes the swap area signature and gives it a UUID.
-- **`swapon`** activates it immediately.
-
-Check, then deactivate to test the rest cleanly:
+Then enter the lab machine, and note its name:
 
 ```bash
-swapon --show          # /var/swap-demo must appear, type "file"
-sudo swapoff /var/swap-demo
+dsoxlab ssh alma-rhcsa-1
+hostname
 ```
 
-> **`dd` rather than `fallocate`.** The `swapon(8)` manual is explicit: a file
-> created with `fallocate` is not reliable as swap on some filesystems, because
-> it can contain holes (unallocated extents) that the kernel refuses. `dd`
-> really writes the blocks.
-
-### Making the swap persistent
-
-`swapon` does not survive a reboot. For the swap to come back, you need a line
-in `/etc/fstab`:
-
-```text title="/etc/fstab"
-/var/swap-demo none swap sw 0 0
+```text
+alma-rhcsa-1.lab
 ```
 
-The five fields, in order: the file (or the UUID for a partition), the mount
-point, which does not exist for swap hence `none`, the `swap` type, the options
-(`sw` is enough), then `0 0` for dump and fsck.
+The prompt now shows `alma-rhcsa-1`. Everything that follows is typed
+**there**, never on your computer. This machine is disposable: you will change
+`/var`, `/etc/fstab` and `/etc/sysctl.d/` on it, and `dsoxlab reset` puts it
+back in shape.
 
-Test **without rebooting**, with `swapon -a` which activates every swap entry
-declared in `fstab`:
+## 📚 2. Look before acting
+
+Predict: does this machine already have swap? The kernel sets
+`vm.swappiness` to 60 by default: which value will you read?
 
 ```bash
+swapon --show
+free -h
+sysctl -n vm.swappiness
+```
+
+**Answer:**
+
+`swapon --show` prints nothing: no swap is active, and the `Swap` line of
+`free -h` is at `0B`. `vm.swappiness` is `30`, not 60. The `tuned` service
+applies a profile suited to virtual machines, which sets that value:
+
+```bash
+tuned-adm active
+```
+
+```text
+Current active profile: virtual-guest
+```
+
+## 📚 3. Create the file
+
+`dd` copies blocks from a source to a file. `if=/dev/zero` reads zeros, `of=`
+names the file written, `bs=1M` sets blocks of 1 MiB and `count=` their
+number. Your turn: complete this for a 64 MiB file.
+
+```text
+sudo dd if=/dev/zero of=/var/soupape.swap bs=1M count=___
+```
+
+**Answer:**
+
+`count=64`:
+
+```text
+64+0 records in
+64+0 records out
+67108864 bytes (67 MB, 64 MiB) copied, 0.0841985 s, 797 MB/s
+```
+
+Look at its permissions:
+
+```bash
+ls -l /var/soupape.swap
+```
+
+Question: who can read this file?
+
+**Answer:**
+
+Everyone: the line starts with `-rw-r--r--`. The dot after these permissions
+marks an SELinux label, unrelated to permissions.
+
+## 📚 4. The formatting that does not refuse
+
+`mkswap` formats a file as swap. Predict: will it refuse this file readable by
+everyone?
+
+```bash
+sudo mkswap /var/soupape.swap
+```
+
+**Answer:**
+
+No. It warns, then formats anyway:
+
+```text
+mkswap: /var/soupape.swap: insecure permissions 0644, fix with: chmod 0600 /var/soupape.swap
+Setting up swapspace version 1, size = 64 MiB (67104768 bytes)
+no label, UUID=33fe2bef-b960-490f-add1-d6176a0ab2f3
+```
+
+The UUID differs on your side. Nothing stops the mistake: a swap file holds
+memory pages, maybe passwords. Your turn: keep it for root only, then check
+with `ls -l`.
+
+**Answer:**
+
+`sudo chmod 0600 /var/soupape.swap`. `ls -l` then shows `-rw-------`.
+
+## 📚 5. Enable, then make it persistent
+
+```bash
+sudo swapon /var/soupape.swap
+swapon --show
+```
+
+```text
+NAME              TYPE SIZE USED PRIO
+/var/soupape.swap file  64M   0B   -2
+```
+
+`free -h` also shows a `Swap` line of about 64 MiB. This swap will go away at
+reboot: it must be declared in `/etc/fstab`. First back up this file, which
+you are about to change:
+
+```bash
+sudo cp -a /etc/fstab /etc/fstab.bak
+sudo vi /etc/fstab
+```
+
+In `vi`, `o` opens a new line below the cursor, `Esc` then `:wq` and `Enter`
+save and quit. An `fstab` line has five fields: the file, the mount point, the
+type, the options, then two numbers. Your turn: add the line for
+`/var/soupape.swap`. A swap has no mount point.
+
+**Answer:**
+
+```text
+/var/soupape.swap none swap sw 0 0
+```
+
+`none` stands in for the mount point, `sw` is the usual option of a swap, and
+the two `0` turn off backup and boot-time checking.
+
+Check that the line is read: disable the swap, then enable everything `fstab`
+declares.
+
+```bash
+sudo swapoff /var/soupape.swap
 sudo swapon -a
 swapon --show
 ```
 
-> **A mistake in `fstab` can block boot.** Back it up before editing
-> (`sudo cp -a /etc/fstab /etc/fstab.bak`) and always check with
-> `sudo swapon -a`: if the command passes without an error, the line is correct.
+`/var/soupape.swap` is active again: the line is right.
 
-### Tuning the swappiness
+## 📚 6. The line with the wrong type
 
-`vm.swappiness` controls how **aggressive** the kernel is at moving pages to
-swap. Contrary to a widespread idea, it is not a percentage of remaining RAM:
-it is a relative weight between reclaiming cache memory and moving pages.
+Open `/etc/fstab` again and replace the `swap` type of your line with `swp`.
+Then:
 
 ```bash
-sysctl -n vm.swappiness         # 60 on many distributions,
-                                # 30 on the VM of this lab: check, do not assume
+sudo swapoff /var/soupape.swap
+sudo swapon -a
 ```
 
-A **low** value keeps the data in RAM and swaps only as a last resort, which is
-what you want on a server that has enough memory. A high value swaps earlier.
+Predict: does `swapon -a` print an error?
 
-A setting made on the fly disappears at reboot. For it to hold, you drop a file
-in `/etc/sysctl.d/`:
+**Answer:**
+
+No, no message at all. But `swapon --show` no longer prints anything: the
+line with the wrong type was skipped silently. The absence of an error proves
+nothing; the proof is `swapon --show`.
+
+Fix the type back to `swap`, then run `sudo swapon -a` again and check.
+
+## 📚 7. Swappiness, live then lasting
+
+`sysctl` reads and sets kernel parameters. `-w` changes a value right away:
 
 ```bash
-echo "vm.swappiness = 45" | sudo tee /etc/sysctl.d/99-demo.conf
-sudo sysctl -p /etc/sysctl.d/99-demo.conf
-sysctl -n vm.swappiness         # must return 45
+sudo sysctl -w vm.swappiness=45
+sysctl -n vm.swappiness
 ```
 
-The name of the file matters little, but it ends in `.conf` and its numeric
-prefix sets the reading order: `99-` comes last, so it wins.
+```text
+vm.swappiness = 45
+45
+```
 
-### Troubleshooting
+This value will be lost at reboot. A `.conf` file in `/etc/sysctl.d/` sets it
+again at each boot. Create `/etc/sysctl.d/90-soupape.conf` with `sudo vi`,
+with this single line:
 
-| Symptom | Likely cause |
-|---|---|
-| `swapon: insecure permissions 0644` | the `chmod 0600` was forgotten or done after `mkswap` |
-| `swapon: read swap header failed` | the file was not formatted by `mkswap` |
-| The swap disappears at reboot | no line in `/etc/fstab` |
-| `vm.swappiness` goes back to its initial value at reboot | setting made on the fly (`sysctl -w`), with no file in `/etc/sysctl.d/` |
-| The value does not go back down after deleting the file | deleting the file resets nothing: the value lives in memory until the reboot. Set it back with `sudo sysctl -w vm.swappiness=<value>` |
+```text
+vm.swappiness = 45
+```
 
-To undo everything and start over:
+Your turn: find in `man sysctl` the option that reloads **all** the
+configuration files, and run it.
+
+**Answer:**
+
+`--system`:
 
 ```bash
-sudo swapoff /var/swap-demo
-sudo rm -f /var/swap-demo /etc/sysctl.d/99-demo.conf
-sudo sysctl -w vm.swappiness=30      # removing the file is not enough
+sudo sysctl --system
 ```
+
+The command prints each file read, in order, then the values applied. Your
+file is among them:
+
+```text
+* Applying /etc/sysctl.d/90-soupape.conf ...
+```
+
+Files are read in name order: a file read after yours that set another value
+would win.
+
+## 📚 8. Reboot and check
+
+Predict: after a reboot, will the swap be active? Which swappiness will you
+read?
+
+```bash
+sudo systemctl reboot
+```
+
+The connection closes. Wait about fifteen seconds, then go back to the machine
+with the command of exercise 1 and check:
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+swapon --show
+sysctl -n vm.swappiness
+```
+
+**Answer:**
+
+The swap is active, thanks to the `fstab` line. Swappiness is `45`: at boot,
+`tuned` reapplies the files of `/etc/sysctl.d/` after its profile, so your
+file wins over the profile's `30`.
+
+## 📚 9. Clean up
+
+Remove everything the course created:
+
+```bash
+sudo swapoff /var/soupape.swap
+sudo rm /var/soupape.swap
+sudo cp -a /etc/fstab.bak /etc/fstab
+sudo rm /etc/fstab.bak
+sudo rm /etc/sysctl.d/90-soupape.conf
+```
+
+Predict: what is `sysctl -n vm.swappiness` now?
+
+**Answer:**
+
+Still `45`. Removing the file does not change the value in memory: the file
+would only have served at the next boot. Put back the profile's value:
+
+```bash
+sudo sysctl -w vm.swappiness=30
+```
+
+`swapon --show` must print nothing any more.
+
+## 🎯 The challenge
+
+Stay on `alma-rhcsa-1.lab` and follow the challenge statement
+(`dsoxlab challenge`, run from your computer). When you are done, go back to
+your computer with `exit`, then click **4 Check** in the learning workspace,
+or run `dsoxlab check l2-swap-management`. `dsoxlab reset l2-swap-management`
+puts the machine back in its starting state.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| the commands find nothing, or change your computer | they were typed on your computer | `hostname`, then `dsoxlab ssh alma-rhcsa-1` |
+| `insecure permissions 0644` | the file is readable by everyone | `chmod 0600` on the file |
+| `swapon -a` says nothing and no swap is active | the `fstab` line has a wrong type, or a wrong path | read the line again, the type must be `swap` |
+| swappiness goes back to 30 after a reboot | the value was only set with `sysctl -w` | write it in a file of `/etc/sysctl.d/` |
+| swappiness does not take the value of your file | a file read after yours sets another one | `sudo sysctl --system` shows the reading order |

@@ -1,32 +1,47 @@
 ---
-# Etat initial : aucun swap file ni entree fstab. L'apprenant part de zero.
-# Joue par dsoxlab run (via ansible-runner). hosts: lab_target est injecte
-# dynamiquement avec le host de la target choisie.
-- name: Setup swap-management lab (clean initial state)
+# État initial : aucun swap, swappiness du profil tuned (30 sur une VM).
+# Joué par dsoxlab run (via ansible-runner) sur la cible du lab.
+# Retire aussi ce que le cours fait créer (/var/soupape.swap et
+# 90-soupape.conf), pour qu'un cours mal nettoyé ne fausse pas le challenge.
+- name: Préparer le lab swap-management
   hosts: lab_target
   become: true
   gather_facts: false
+  vars:
+    fichiers_swap:
+      - /swapfile
+      - /var/soupape.swap
+    fichiers_sysctl:
+      - /etc/sysctl.d/99-swappiness.conf
+      - /etc/sysctl.d/90-soupape.conf
   tasks:
-    - name: Deactivate any leftover /swapfile
-      ansible.builtin.command: swapoff /swapfile
+    - name: Désactiver les fichiers de swap restés d'un essai
+      ansible.builtin.command:
+        cmd: "swapoff {{ item }}"
+      loop: "{{ fichiers_swap }}"
       changed_when: false
       failed_when: false
-    - name: Remove any leftover /swapfile
+
+    - name: Retirer les fichiers de swap
       ansible.builtin.file:
-        path: /swapfile
+        path: "{{ item }}"
         state: absent
-    - name: Remove any swap line for /swapfile from /etc/fstab
+      loop: "{{ fichiers_swap }}"
+
+    - name: Retirer leurs lignes de /etc/fstab
       ansible.builtin.lineinfile:
         path: /etc/fstab
-        regexp: '^\s*/swapfile\s'
+        regexp: '^\s*{{ item | regex_escape }}\s'
         state: absent
-    - name: Remove any leftover swappiness drop-in
+      loop: "{{ fichiers_swap }}"
+
+    - name: Retirer les réglages de swappiness
       ansible.builtin.file:
-        path: /etc/sysctl.d/99-swappiness.conf
+        path: "{{ item }}"
         state: absent
-    - name: Brief the learner
-      ansible.builtin.debug:
-        msg: >-
-          VM prete : aucun swap configure. Creez /swapfile (256 Mo, mode 0600),
-          activez-le, rendez-le persistant dans /etc/fstab et reglez
-          vm.swappiness=10 de facon durable.
+      loop: "{{ fichiers_sysctl }}"
+
+    - name: Remettre la swappiness du profil tuned
+      ansible.builtin.systemd:
+        name: tuned
+        state: restarted

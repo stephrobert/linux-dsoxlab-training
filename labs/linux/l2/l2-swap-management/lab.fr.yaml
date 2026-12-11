@@ -1,2 +1,2 @@
 title: "Ajouter et gérer le swap"
-description: "Créer un swap file sécurisé, l'activer, le rendre persistant dans /etc/fstab et régler vm.swappiness."
+description: "Créez un fichier de swap protégé, activez-le, rendez-le persistant dans /etc/fstab et réglez durablement vm.swappiness."
