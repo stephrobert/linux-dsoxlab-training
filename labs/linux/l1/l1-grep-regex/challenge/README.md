@@ -1,41 +1,52 @@
-# Read an access log with grep alone
+# Filter a log with grep and regular expressions
 
 ## The situation
 
-You have `acces.log`, ten lines of the shape `IP - METHOD /path CODE`. Using only
-`grep` and regular expressions, extract four exact facts into separate files: the
-server errors, everything that is not a success, the distinct client IPs, and how
-many POST requests there were.
+The same file gives different answers depending on the question you ask it
+with `grep`: keep lines, exclude some, extract only a piece of each line, or
+return nothing but a number. This lab has you ask these four questions to a
+web access log.
 
-The point: the same file yields four different facts depending on how you
-question it. Selecting lines, excluding them, extracting only part of a line, or
-returning nothing but a number are four distinct uses of a single tool.
+Validation reads the content of the files you produce.
 
-Method in the companion guide:
+Related lesson:
 https://www.stephane-robert.info/en/docs/linux/operate/regex-basics/
 
-## What is asked
+## Mission
 
-### Mission
+Go to the lab's work folder. In the learning workspace (TUI), the lab is
+already started and the terminal opens in that folder. On the command line,
+start the lab, it takes you there:
 
-From `acces.log` (in `challenge/work/`), produce four files with
-`grep` and regular expressions.
+```bash
+dsoxlab run l1-grep-regex
+```
 
-### Goal (files to produce)
+This folder holds `acces.log`, ten lines of the form `IP - METHOD /path CODE`,
+for example `10.0.0.5 - GET /admin 403`. The HTTP code is always the last item
+on the line. Produce four files:
 
-1. `erreurs5xx.txt` — only the lines whose **HTTP code is 5xx**.
-2. `sans-200.txt` — all lines **except** the `200` ones.
-3. `ips.txt` — the **distinct IPs**, sorted.
-4. `nb-post.txt` — the **number** of POST requests.
+1. `erreurs5xx.txt`: the lines whose HTTP code starts with 5 (500, 502…),
+   unchanged and in the order of the log.
+2. `sans-200.txt`: every line except those whose HTTP code is 200, unchanged
+   and in the order of the log.
+3. `ips.txt`: the IP addresses of the log, one per line, each one once,
+   sorted.
+4. `nb-post.txt`: the number of `POST` requests, alone in the file.
 
-### Constraints
+## Constraints
 
-- Only `grep` (and `sort -u` to deduplicate the IPs): no editor.
-- Validation reads the **real content** of the files, not the command typed, and
-  recomputes each expected result from `acces.log`.
+- Do not modify `acces.log`: your results go into new files.
+- No editor: `grep`, redirections, and `sort -u` to remove duplicate
+  addresses.
 
-### Validation
+If you damage `acces.log`, `dsoxlab reset l1-grep-regex` gives you the
+starting file back.
+
+## Validation
 
 ```bash
 dsoxlab check l1-grep-regex
 ```
+
+Stuck? `dsoxlab hint l1-grep-regex` gives a hint, which costs points.
