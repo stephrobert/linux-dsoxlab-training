@@ -344,7 +344,7 @@ The machine starts again in the state the challenge describes.
 
 Enter `alma-rhcsa-1.lab` again with `dsoxlab ssh alma-rhcsa-1` and follow the
 challenge statement (`dsoxlab challenge`, to run from your workstation). When
-you are done, go back to your workstation with `exit`, then click **4 Validate**
+you are done, go back to your workstation with `exit`, then click **4 Check**
 in the learning workspace, or run `dsoxlab check l3-boot-target`.
 
 ## Troubleshooting
