@@ -1,29 +1,27 @@
 ---
-# Reset idempotent : remet /srv/partage en root:root 0755, retire le probe.
+# Reset idempotent : retire les dossiers, comptes et groupes du lab et du cours.
+# Les comptes alice et bob doivent partir : les laisser casse l2-user-lifecycle,
+# dont la solution crée un compte alice et échoue sur un compte déjà pris.
 - name: Cleanup collaborative-setgid lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Reset the shared directory
-      ansible.builtin.shell:
-        cmd: |
-          rm -f /srv/partage/probe
-          chown root:root /srv/partage 2>/dev/null || true
-          chmod 0755 /srv/partage 2>/dev/null || true
-        chdir: /
-      changed_when: false
+    - name: Remove the shared and course directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [/srv/partage, /srv/chantier]
 
-    # Le setup cree alice, bob et devteam : les laisser derriere soi casse
-    # l2-user-lifecycle, dont la solution fait un useradd alice et echoue sur
-    # un compte deja pris. Un cleanup rend la machine comme il l a trouvee.
-    - name: Remove the accounts this lab created
-      ansible.builtin.shell:
-        cmd: |
-          set +e
-          userdel -r alice 2>/dev/null
-          userdel -r bob 2>/dev/null
-          groupdel devteam 2>/dev/null
-          exit 0
-        chdir: /
-      changed_when: false
+    - name: Remove the lab and course accounts, homes included
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: absent
+        remove: true
+      loop: [alice, bob, eve, nadia, pierre]
+
+    - name: Remove the lab and course groups
+      ansible.builtin.group:
+        name: "{{ item }}"
+        state: absent
+      loop: [devteam, redaction]

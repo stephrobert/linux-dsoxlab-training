@@ -1,40 +1,34 @@
-# Un répertoire partagé qui partage vraiment
+# Un dossier partagé qui partage vraiment
 
 ## La situation
 
-Le groupe `devteam` (alice, bob) a besoin d'un répertoire commun, `/srv/partage`,
-où chacun dépose des fichiers que **tout le groupe** peut ensuite modifier. Pour
-l'instant il appartient à `root:root` et chaque fichier créé garde le groupe *de
-son auteur* — donc la collaboration casse. La solution : le **bit set-GID** sur le
-répertoire.
+Sur `alma-rhcsa-1.lab`, le groupe `devteam` (`alice` et `bob`) a besoin d'un
+dossier commun, `/srv/partage`. Aujourd'hui, il appartient à `root:root` en
+`0755`, et contient déjà `plan.txt`, déposé par `alice` avant la mise en place.
 
-L'idée : sur un **répertoire**, le bit set-GID fait que tout nouveau fichier
-dedans hérite du groupe du répertoire au lieu du groupe primaire de son créateur —
-la condition pour qu'un dossier partagé soit vraiment collaboratif.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/securiser/durcissement/permissions-ownership/
+L'équipe veut que chacun puisse reprendre le travail des autres, sans pouvoir
+effacer le travail des autres.
 
 ## Ce qui est demandé
 
-### Mission
+1. `/srv/partage` appartient au groupe `devteam`, et tout ce qui y est créé
+   reçoit le groupe `devteam`.
+2. Un fichier créé dans le dossier par `alice`, depuis un shell de connexion
+   ordinaire, peut être modifié par `bob`. L'inverse aussi.
+3. `plan.txt` appartient au groupe `devteam`, et `bob` peut le modifier.
+4. `bob` ne peut pas supprimer un fichier créé par `alice`.
+5. Un compte hors de `devteam`, comme `eve`, ne peut rien écrire dans le
+   dossier.
 
-Fais de `/srv/partage` un répertoire collaboratif pour le groupe `devteam` avec le
-bit set-GID.
+## Contraintes
 
-### Objectif (état attendu)
+- La validation fait agir `alice`, `bob` et `eve` : elle crée des fichiers en
+  tant qu'`alice`, tente de les modifier et de les supprimer en tant que `bob`.
+  Elle ne lit pas les commandes tapées.
 
-1. `/srv/partage` est un répertoire de groupe `devteam`.
-2. Son mode est `2775` (set-GID + `rwxrwxr-x`).
-3. Un fichier créé dedans par un membre de `devteam` hérite du groupe `devteam`.
+## Validation
 
-### Contraintes
-
-- Le groupe `devteam` et les membres `alice`/`bob` existent déjà.
-- On lit le mode/groupe du répertoire et on crée un fichier témoin en tant
-  qu'`alice` pour vérifier le groupe hérité.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-collaborative-setgid

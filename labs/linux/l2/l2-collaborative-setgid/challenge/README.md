@@ -1,39 +1,34 @@
-# A shared directory that actually shares
+# A shared directory that really shares
 
 ## The situation
 
-The `devteam` group (alice, bob) needs a common directory, `/srv/partage`, where
-everyone can drop files that the **whole group** can then edit. Right now it's
-owned by `root:root` and every file someone creates keeps *their own* group — so
-collaboration breaks. The fix is the **set-GID bit** on the directory.
+On `alma-rhcsa-1.lab`, the `devteam` group (`alice` and `bob`) needs a common
+directory, `/srv/partage`. Today, it belongs to `root:root` with `0755`, and
+already holds `plan.txt`, left by `alice` before the setup.
 
-The point: on a **directory**, the set-GID bit makes every new file inside
-inherit the directory's group instead of the creator's primary group — the one
-thing that makes a shared folder truly collaborative.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/secure/permissions-ownership/
+The team wants everyone to be able to take over the work of the others,
+without being able to erase the work of the others.
 
 ## What is asked
 
-### Mission
+1. `/srv/partage` belongs to the `devteam` group, and everything created in it
+   gets the `devteam` group.
+2. A file created in the directory by `alice`, from an ordinary login shell,
+   can be changed by `bob`. And the other way round.
+3. `plan.txt` belongs to the `devteam` group, and `bob` can change it.
+4. `bob` cannot delete a file created by `alice`.
+5. An account outside `devteam`, such as `eve`, cannot write anything in the
+   directory.
 
-Make `/srv/partage` a collaborative directory for the `devteam` group with the
-set-GID bit.
+## Constraints
 
-### Goal (expected state)
+- Grading makes `alice`, `bob` and `eve` act: it creates files as `alice`,
+  tries to change and delete them as `bob`. It does not read the commands
+  typed.
 
-1. `/srv/partage` is a directory owned by group `devteam`.
-2. Its mode is `2775` (set-GID + `rwxrwxr-x`).
-3. A file created inside by a `devteam` member inherits the `devteam` group.
+## Grading
 
-### Constraints
-
-- The group `devteam` and members `alice`/`bob` already exist.
-- Validation reads the directory mode/group and creates a probe file as `alice`
-  to check the inherited group.
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-collaborative-setgid
