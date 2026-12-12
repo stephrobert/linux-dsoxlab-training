@@ -229,9 +229,9 @@ L'invite revient tout de suite.
 | Tab | complète un nom ; deux fois, liste les choix |
 | Flèche Haut | rappelle la commande précédente |
 | Ctrl+C | arrête la commande en cours, ou efface la ligne |
-| Ctrl+D sur une ligne vide | ferme le terminal, comme `exit` |
+| Ctrl+D sur une ligne vide | signale la fin de la saisie : le shell n'a plus rien à lire et se ferme, comme avec `exit` |
 
-N'essayez pas Ctrl+D maintenant : il fermerait votre terminal.
+N'essayez pas Ctrl+D maintenant : le shell se fermerait, et votre terminal avec.
 
 ## 📚 6. Créer un fichier avec nano
 
