@@ -12,7 +12,7 @@ skills:
   - visudo
   - least-privilege
 difficulty: intermediate
-estimated_time: 25m
+estimated_time: 35m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers

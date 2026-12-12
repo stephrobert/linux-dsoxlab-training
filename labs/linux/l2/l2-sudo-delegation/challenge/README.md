@@ -1,42 +1,32 @@
-# Hand out just enough sudo
+# Restart services without becoming root
 
 ## The situation
 
-The operations team needs to restart services, but they must **not** get full
-root. This is delegation with least privilege: letting the `operators` group run
-`systemctl` — and only that — without a password.
-
-The point: sudo policy is split into independent fragments rather than piled into
-one file, and it is the list of allowed commands that makes the delegation worth
-anything. A syntax error there is catastrophic: it gets validated before it is
-applied, never after.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/secure/sudo/
+On `alma-rhcsa-1.lab`, the operations team, the `operators` group, must be
+able to drive services. It must get nothing else as root. Its members are
+`ops` and `nadia`. For now, the group has no sudo right.
 
 ## What is asked
 
-### Mission
+1. Any member of `operators` runs `/usr/bin/systemctl` as root through `sudo`,
+   **without a password**.
+2. The right is given to the **group**, not account by account: `ops` and
+   `nadia` both have it.
+3. The rule lives in its own file under `/etc/sudoers.d`. `/etc/sudoers` does
+   not change.
+4. `ops` cannot run **any other** command as root.
+5. The sudo policy stays valid: `visudo -c` accepts all of it.
 
-Delegate a restricted sudo to the `operators` group (of which `ops` is a member).
+## Constraints
 
-### Goal (expected state)
+- A broken sudo policy can block every `sudo` on the machine: check yours
+  before leaving the session.
+- Grading makes `ops` and `nadia` run `systemctl`, and reads the effective
+  policy: it does not read the commands typed.
 
-1. A drop-in `/etc/sudoers.d/operators` exists.
-2. `%operators` can run **`/usr/bin/systemctl` only**, with **`NOPASSWD`**.
-3. The sudoers syntax stays **valid** (`visudo -c` returns 0).
-4. No full sudo for ops (least privilege).
+## Grading
 
-### Constraints
-
-- Edit via `visudo -f /etc/sudoers.d/operators`: it validates the syntax on
-  save, but it does **not** set the expected permissions. It leaves the file at
-  `0640`, and `visudo -c` then rejects the whole set (`bad permissions, should
-  be mode 0440`) even though the rule works. So finish with
-  `chmod 0440 /etc/sudoers.d/operators`.
-- Validation reads the **effective policy** (`sudo -l -U ops`).
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-sudo-delegation

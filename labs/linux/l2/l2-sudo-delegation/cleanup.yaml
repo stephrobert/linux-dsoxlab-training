@@ -1,22 +1,31 @@
 ---
-# Reset idempotent : retire le drop-in, ops et operators. Joué par dsoxlab clean.
+# Reset idempotent : retire les fragments, les comptes et les groupes du lab et
+# du cours. Joué par dsoxlab clean.
 - name: Cleanup sudo-delegation lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Remove the sudoers drop-in
+    - name: Remove the sudoers fragments
       ansible.builtin.file:
-        path: /etc/sudoers.d/operators
+        path: "/etc/sudoers.d/{{ item }}"
         state: absent
+      loop: [operators, astreinte]
 
-    - name: Remove user ops
+    - name: Remove the lab and course accounts
       ansible.builtin.user:
-        name: ops
+        name: "{{ item }}"
         state: absent
         remove: true
+      loop: [ops, nadia, veilleur]
 
-    - name: Remove group operators
+    - name: Remove the lab and course groups
       ansible.builtin.group:
-        name: operators
+        name: "{{ item }}"
+        state: absent
+      loop: [operators, astreinte]
+
+    - name: Remove the fingerprint of /etc/sudoers
+      ansible.builtin.file:
+        path: /root/.sudo-lab-sudoers.sha256
         state: absent

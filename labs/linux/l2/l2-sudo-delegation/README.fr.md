@@ -1,351 +1,287 @@
-# Lab — déléguer un sudo limité
+# Déléguer des droits sudo limités avec un fichier de /etc/sudoers.d
 
-## Rappel
+`sudo` lance une commande sous une autre identité, root le plus souvent, si sa
+politique l'autorise. Cette politique se lit dans `/etc/sudoers` et dans les
+fichiers de `/etc/sudoers.d`. Une règle dit **qui** peut lancer **quelle**
+commande, **en tant que qui**, et si un mot de passe est demandé. Déléguer au
+plus juste, c'est écrire une règle qui ne donne que la commande utile.
 
-[**sudo sur le guide compagnon**](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/sudo/)
+Le cours travaille avec le groupe `astreinte` et le compte `veilleur`, qui
+reçoivent `journalctl`. Le challenge porte sur le groupe `operators` : n'y
+touchez pas pendant le cours.
 
-Mets la politique sudo dans des drop-ins `/etc/sudoers.d/` (mode `0440`). Une
-règle se lit `qui où=(en-tant-que) commandes` ; `%groupe` cible un groupe,
-`NOPASSWD:` supprime la demande de mot de passe, et lister des commandes
-explicites, c'est le moindre privilège. **Toujours** valider avec
-`visudo -cf <fichier>` — une erreur de syntaxe peut casser tout sudo.
-`sudo -l -U <user>` montre la politique effective.
+Page associée : [Déléguer avec sudo](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/sudo/).
 
-## Le cours
+## 🔧 Avant de commencer
 
-Les exemples ci-dessous délèguent des commandes de sauvegarde au groupe
-`sauvegarde` et à l'utilisatrice `nadia`, dans le drop-in
-`/etc/sudoers.d/30-sauvegarde` : le challenge, lui, vous demandera un autre
-groupe, un autre compte, un autre fichier et d'autres commandes. Le but est
-d'apprendre la méthode et de savoir la prouver, pas de recopier une ligne.
-
-Toutes les sorties viennent d'une AlmaLinux 10.2 avec `sudo 1.9.17p2`. Le nom
-d'hôte affiché sera le vôtre.
-
-> Avant votre première modification, ouvrez une **seconde session SSH** et
-> laissez-la ouverte. Une configuration sudoers cassée se répare depuis un shell
-> déjà authentifié, pas depuis un terminal qui vient de perdre `sudo`.
-
-### Le décor de démonstration
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé. Sinon, lancez-le depuis votre poste :
 
 ```bash
-sudo groupadd sauvegarde
-sudo useradd -m -G sauvegarde nadia
-id nadia
-sudo -l -U nadia
+dsoxlab run l2-sudo-delegation
+```
+
+Dans les deux cas, le terminal reste sur votre poste.
+
+## 📚 1. Où taper
+
+Relevez d'abord le nom de votre poste :
+
+```bash
+hostname
+```
+
+Entrez ensuite sur la machine du lab, puis relevez son nom :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
 ```
 
 ```text
-uid=1002(nadia) gid=1003(nadia) groups=1003(nadia),1002(sauvegarde)
-User nadia is not allowed to run sudo on atelier.
+alma-rhcsa-1.lab
 ```
 
-Appartenir à un groupe ne donne rien tant qu'aucune règle ne nomme ce groupe.
-Relevez aussi ce qui est déjà en place, pour ne pas l'écraser :
+L'invite affiche maintenant `alma-rhcsa-1`. Tout ce qui suit se tape **là**.
+
+## 📚 2. Le point de départ
+
+Créez le groupe et son membre, puis demandez à sudo ce que `veilleur` a le
+droit de faire. `sudo -l -U` lit la politique d'un autre compte :
 
 ```bash
-sudo ls -l /etc/sudoers.d/ ; sudo grep -n includedir /etc/sudoers
+sudo groupadd astreinte
+sudo useradd -m -G astreinte veilleur
+sudo -l -U veilleur
 ```
 
 ```text
--r--r-----. 1 root root 188 Jul 22 13:30 90-cloud-init-users
-120:#includedir /etc/sudoers.d
+User veilleur is not allowed to run sudo on alma-rhcsa-1.
 ```
 
-Ce fichier `90-cloud-init-users` porte le sudo des comptes d'administration de
-la VM : n'y touchez pas, écrivez toujours dans **votre** fichier. Notez qu'
-AlmaLinux 10 utilise encore la forme historique `#includedir`, pas
-`@includedir` : les deux fonctionnent.
+Aucun droit. Le compte `ops` du challenge est dans le même état.
 
-### Écrire la règle, la valider, et vérifier qu'elle est bien lue
+## 📚 3. Écrire la règle, et la valider
 
-Une règle tient sur une ligne, `qui hôte=(cible) commandes`, les commandes en
-**chemin absolu**. Écrivez d'abord le fichier ailleurs que dans
-`/etc/sudoers.d/`, et validez-le avant de l'installer :
+On n'édite jamais un fichier de sudo avec un éditeur ordinaire : une faute de
+syntaxe peut bloquer tout `sudo` sur la machine. `visudo` ouvre le fichier dans
+`vi`, et refuse de l'enregistrer si la syntaxe est fausse. `-f` désigne un
+fichier de `/etc/sudoers.d` :
 
 ```bash
-cat -n /tmp/30-sauvegarde.bad
-sudo visudo -c -f /tmp/30-sauvegarde.bad ; echo "rc=$?"
+sudo visudo -f /etc/sudoers.d/astreinte
 ```
+
+Écrivez une seule ligne, puis enregistrez :
 
 ```text
-     1	# Delegation sauvegarde
-     2	Cmnd_Alias TAILLES = /usr/bin/du
-     3	%sauvegarde ALL=(root) NOPASSWD /usr/bin/du
-
-/tmp/30-sauvegarde.bad:3:44: syntax error
-%sauvegarde ALL=(root) NOPASSWD /usr/bin/du
-                                           ^
-rc=1
+%astreinte ALL=(root) /usr/bin/journalctl
 ```
 
-Le message donne le **fichier**, la **ligne**, la **colonne** et un curseur.
-Ici, il manque le deux-points de `NOPASSWD:`. Tant que `rc` vaut 1, ce fichier
-n'a rien à faire dans `/etc/sudoers.d/`.
+Lue de gauche à droite : les membres du groupe `astreinte` (le `%` désigne un
+groupe), sur toutes les machines (`ALL`), peuvent lancer en tant que `root`
+la commande `/usr/bin/journalctl`. Le chemin est complet : un nom sans chemin
+serait refusé.
 
-Corrigé, il s'installe avec `visudo -f`, qui édite en place et valide à
-l'enregistrement :
+`visudo -c` relit toute la politique. Prédisez son verdict :
 
 ```bash
-sudo visudo -f /etc/sudoers.d/30-sauvegarde
-sudo ls -l /etc/sudoers.d/30-sauvegarde
-sudo visudo -c ; echo "rc=$?"
+sudo visudo -c
+echo $?
 ```
 
-```text
--rw-r-----. 1 root root 77 Jul 22 14:57 /etc/sudoers.d/30-sauvegarde
+**Réponse :**
 
-/etc/sudoers.d/30-sauvegarde: bad permissions, should be mode 0440
+```text
+/etc/sudoers.d/astreinte: bad permissions, should be mode 0440
 /etc/sudoers: parsed OK
 /etc/sudoers.d/90-cloud-init-users: parsed OK
-rc=1
-```
-
-Premier piège, contre-intuitif : `visudo -f` a posé `0640`, pas `0440`. sudo
-s'en contente et applique la règle, mais `visudo -c` refuse de valider : le
-fichier fautif n'obtient **pas** son `parsed OK` et le code de retour passe à 1.
-Un `chmod 0440` suffit, et les trois fichiers repassent au vert :
-
-```bash
-sudo chmod 0440 /etc/sudoers.d/30-sauvegarde
-sudo visudo -c ; echo "rc=$?"
 ```
 
 ```text
-/etc/sudoers: parsed OK
-/etc/sudoers.d/30-sauvegarde: parsed OK
-/etc/sudoers.d/90-cloud-init-users: parsed OK
-rc=0
+1
 ```
 
-Deuxième piège, plus vicieux : un drop-in peut être **ignoré en silence**. Le
-même fichier, nommé `30-sauvegarde.conf` :
+La syntaxe est bonne, les droits du fichier non. Lisez-les :
 
 ```bash
-sudo visudo -c ; echo "rc=$?" ; sudo -l -U nadia
+sudo stat -c %a /etc/sudoers.d/astreinte
+```
+
+```text
+640
+```
+
+`visudo -f` a créé le fichier en `640`. À vous : donnez-lui les droits que
+`visudo -c` attend, puis relancez la vérification.
+
+**Réponse :**
+
+```bash
+sudo chmod 0440 /etc/sudoers.d/astreinte
+sudo visudo -c
 ```
 
 ```text
 /etc/sudoers: parsed OK
 /etc/sudoers.d/90-cloud-init-users: parsed OK
-rc=0
-User nadia is not allowed to run sudo on atelier.
+/etc/sudoers.d/astreinte: parsed OK
 ```
 
-`visudo -c` renvoie 0 et ne mentionne même pas le fichier : un nom contenant un
-point, ou finissant par `~`, est sauté sans le moindre avertissement. Renommé
-sans point, il réapparaît dans la liste et la règle prend effet. Un fichier
-laissé en `0666` est écarté de la même façon, à un message près
-(`sudo: /etc/sudoers.d/30-sauvegarde is world writable`).
+## 📚 4. Lire la politique effective
 
-D'où le réflexe : après chaque dépôt de fichier, ne supposez rien, demandez à
-sudo ce qu'il a compris avec `sudo -l -U <user>`.
-
-### NOPASSWD, et le refus quand rien ne matche
-
-Sans le tag `NOPASSWD:`, la règle exige le mot de passe de l'appelante :
-
-```text title="/etc/sudoers.d/30-sauvegarde"
-Cmnd_Alias TAILLES = /usr/bin/du -sh /var/log
-%sauvegarde ALL=(root) TAILLES
-```
+Demandez de nouveau ce que `veilleur` peut faire :
 
 ```bash
-sudo -u nadia sudo -n du -sh /var/log
+sudo -l -U veilleur
+```
+
+Extrait :
+
+```text
+User veilleur may run the following commands on alma-rhcsa-1:
+    (root) /usr/bin/journalctl
+```
+
+`sudo -l -U` montre ce que sudo appliquera vraiment, toutes règles et tous
+fichiers réunis. C'est lui qu'on lit pour vérifier une délégation, pas le
+fichier qu'on vient d'écrire.
+
+## 📚 5. Le mot de passe, et le refus
+
+`sudo -u veilleur` lance une commande en tant que `veilleur`. Faites-lui lancer
+`journalctl` par sudo. `-n` interdit à sudo de demander un mot de passe : il
+échoue au lieu d'attendre.
+
+```bash
+sudo -u veilleur sudo -n /usr/bin/journalctl --version
 ```
 
 ```text
 sudo: a password is required
 ```
 
-`sudo -n` (*non interactive*) refuse de demander quoi que ce soit : c'est le
-moyen de prouver qu'un mot de passe **serait** réclamé. Ajoutez le tag
-(`%sauvegarde ALL=(root) NOPASSWD: TAILLES`) :
+Question : pourquoi, alors que la règle autorise `journalctl` ?
 
-```bash
-sudo -l -U nadia | tail -2 ; sudo -u nadia sudo -n du -sh /var/log
-```
+**Réponse :** la règle l'autorise **avec** le mot de passe de `veilleur`. Une
+tâche automatique ou un script n'aurait personne pour le taper.
 
-```text
-    (root) NOPASSWD: /usr/bin/du -sh /var/log
-5.7M	/var/log
-```
+À vous : avec `sudo visudo -f /etc/sudoers.d/astreinte`, modifiez la règle pour
+qu'aucun mot de passe ne soit demandé, puis relancez la même commande. Le mot
+à ajouter se place juste avant la commande : cherchez-le dans `man sudoers`.
 
-L'alias a été **résolu** : sudo affiche la commande réelle, pas l'étiquette.
-La délégation est bien étroite, le moindre argument différent ne matche plus :
-`sudo -u nadia sudo -n du -sh /var/log/dnf` répond `sudo: a password is
-required`, et un chemin sans rapport comme `du -sh /etc` donne exactement la
-même réponse.
-
-**Ce message trompe.** On attendrait un refus explicite ; sudo réclame d'abord
-le mot de passe, car `NOPASSWD:` ne vaut que pour les commandes **effectivement
-matchées**. Une fois l'utilisatrice authentifiée sur ce second essai, le vrai
-verdict tombe :
+**Réponse :**
 
 ```text
-Sorry, user nadia is not allowed to execute '/bin/du -sh /etc' as root on atelier.lab.
-```
-
-Retenez que `sudo: a password is required` ne dit **rien** sur vos droits : seul
-`sudo -l -U` répond à cette question. Notez au passage `/bin/du` là où la règle
-dit `/usr/bin/du` : sur cette distribution `/bin` est un lien symbolique vers
-`usr/bin`, et sudo travaille sur le chemin résolu.
-
-### La dernière règle qui matche gagne
-
-Contrairement au réflexe « premier match » des pare-feux, sudo applique la
-**dernière** correspondance. Deux fichiers ne différant que par l'ordre :
-
-```text title="Ordre A : interdiction puis autorisation"
-%sauvegarde ALL=(root) NOPASSWD: !/usr/bin/find
-%sauvegarde ALL=(root) NOPASSWD: /usr/bin/du, /usr/bin/find
-```
-
-`sudo -u nadia sudo -n find /var/log -maxdepth 0` affiche `/var/log` :
-l'interdiction est **annulée** par la règle permissive qui la suit. On inverse
-les deux lignes, sans rien changer d'autre :
-
-```text title="Ordre B : autorisation puis interdiction"
-%sauvegarde ALL=(root) NOPASSWD: /usr/bin/du, /usr/bin/find
-%sauvegarde ALL=(root) NOPASSWD: !/usr/bin/find
-```
-
-```text
-Sorry, user nadia is not allowed to execute '/bin/find /var/log -maxdepth 0' as root on atelier.lab.
-```
-
-Même politique écrite, résultat inverse. Cela vaut aussi **entre fichiers** de
-`/etc/sudoers.d/`, lus en ordre lexical : d'où la convention du préfixe
-numérique (`30-`, `90-`) pour maîtriser cet ordre.
-
-### Ce que déléguer un binaire donne vraiment
-
-Une règle peut sembler restrictive et rendre root quand même. Déléguez `find`
-nu :
-
-```text
-%sauvegarde ALL=(root) NOPASSWD: /usr/bin/du, /usr/bin/find
+%astreinte ALL=(root) NOPASSWD: /usr/bin/journalctl
 ```
 
 ```bash
-sudo -u nadia sudo -n find /var/log -maxdepth 0 -exec id \;
+sudo -u veilleur sudo -n /usr/bin/journalctl --version
 ```
+
+Extrait :
 
 ```text
-uid=0(root) gid=0(root) groups=0(root) context=unconfined_u:unconfined_r:...
+systemd 257 (257-33.el10.alma.2-g6a45444)
 ```
 
-`find` sait lancer d'autres programmes : déléguer une commande de recherche vaut
-déléguer **root entier**. `vim`, `less`, `awk` et `tar` partagent ce défaut.
-Imposer les arguments referme la porte : avec la règle
-`/usr/bin/find /var/log -name *.log`, la recherche prévue passe et le
-`-exec id \;` retombe sur `sudo: a password is required`, faute de matcher.
-
-Le cas de l'éditeur mérite sa propre démonstration, car c'est le plus fréquent.
-Avec `/usr/bin/vi` délégué, l'éditeur tourne en root, et son évasion `:!` aussi :
+Prédisez : `veilleur` peut-il lire `/etc/shadow` ?
 
 ```bash
-sudo -u nadia sudo -n vi -es -c ':!id > /tmp/preuve-vi.txt' -c ':q!' /etc/motd
-cat /tmp/preuve-vi.txt
+sudo -u veilleur sudo -n /usr/bin/cat /etc/shadow
 ```
+
+**Réponse :**
 
 ```text
-uid=0(root) gid=0(root) groups=0(root) [...]
+sudo: a password is required
 ```
 
-`sudoedit` renverse la mécanique : seul le remplacement final du fichier est
-privilégié, l'éditeur, lui, tourne sous **votre** identité. Avec la règle
-`%sauvegarde ALL=(root) NOPASSWD: sudoedit /etc/motd` et un faux éditeur qui se
-contente d'écrire la sortie d'`id` dans un fichier :
+Non. Aucune règle sans mot de passe ne couvre `cat`, et `-n` interdit d'en
+demander un. Sans `-n`, sudo demanderait le mot de passe de `veilleur`, puis
+refuserait.
+
+## 📚 6. Ce que déléguer un programme donne vraiment
+
+Une règle donne une commande, mais tout ce que cette commande sait faire vient
+avec. Un pager comme `less` sait lancer un autre programme : `!` suivi d'une
+commande, dans `less`, l'exécute. Donnez `less` à `veilleur`, dans un fichier à
+part :
 
 ```bash
-sudo -u nadia env SUDO_EDITOR=/tmp/faux-editeur.sh sudoedit -n /etc/motd
-cat /tmp/preuve-editeur.txt
+sudo visudo -f /etc/sudoers.d/zz-less
 ```
 
 ```text
-uid=1002(nadia) gid=1003(nadia) groups=1003(nadia),1002(sauvegarde) [...]
+veilleur ALL=(root) NOPASSWD: /usr/bin/less
 ```
 
-Deux règles qui se ressemblent, deux niveaux de privilège opposés. Pour laisser
-modifier un fichier, c'est toujours `sudoedit`, jamais `sudo <editeur>`.
-
-### Defaults : le mot de passe qui ne revient pas, et la trace
-
-sudo ne redemande pas le mot de passe pendant quelques minutes : il garde un
-**timestamp** de la session authentifiée. Deux appels d'affilée dans le même
-shell, avec une règle **sans** `NOPASSWD:` :
-
-```text
-uid=0(root)                            <- 1er appel, mot de passe saisi
---- 2e appel, sans mot de passe ---
-uid=0(root)
-```
-
-Ce délai se règle par un `Defaults`, qui peut ne viser qu'une utilisatrice :
-
-```text title="/etc/sudoers.d/30-sauvegarde"
-Defaults:nadia timestamp_timeout=0
-Defaults:nadia logfile=/var/log/sudo-sauvegarde.log
-%sauvegarde ALL=(root) /usr/bin/id
-```
+Donnez-lui les droits `0440`, puis faites ouvrir un fichier anodin à
+`veilleur` :
 
 ```bash
-sudo -l -U nadia | head -3
+sudo -u veilleur sudo /usr/bin/less /etc/hostname
 ```
+
+Dans `less`, tapez `!id` puis Entrée. Prédisez ce que `id` va répondre.
+
+**Réponse :**
 
 ```text
-Matching Defaults entries for nadia on atelier:
-    !visiblepw, always_set_home, [...] secure_path=/sbin\:/bin\:/usr/sbin\:/usr/bin,
-    timestamp_timeout=0, logfile=/var/log/sudo-sauvegarde.log
+uid=0(root) gid=0(root) groups=0(root) context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
 ```
 
-Avec `timestamp_timeout=0`, le second appel redemande le mot de passe
-(`sudo: a password is required`). Et `logfile` détourne le journal vers un
-fichier dédié, autorisations comme refus :
+`id` a tourné en root : `veilleur` peut lancer n'importe quoi. Appuyez sur
+Entrée, puis `q` pour quitter, et retirez cette règle :
 
 ```bash
-sudo cat /var/log/sudo-sauvegarde.log
+sudo rm /etc/sudoers.d/zz-less
 ```
 
-```text
-Jul 22 15:00:22 : nadia : PWD=/home/ansible ; USER=root ; COMMAND=/usr/bin/id
-Jul 22 15:00:22 : nadia : a password is required ; PWD=/home/ansible ; USER=root
-    ; COMMAND=/usr/bin/id
-```
+`journalctl` ouvre aussi un pager. Lancé par sudo, il le met en mode
+sécurisé : le même `!id` y répond `Command not available`. Ce n'est pas vrai de
+tout programme. Avant de déléguer, on se demande si la
+commande peut en lancer une autre : un éditeur, un pager, un interpréteur
+donnent root.
 
-Sans ce `Defaults`, tout part dans le journal système, où le verdict se lit
-aussi bien : `sudo journalctl -t sudo --no-pager | tail -2` y affiche par
-exemple `nadia : command not allowed ; ... ; COMMAND=/bin/du -sh /etc`.
+## 📚 7. Nettoyer et ouvrir le challenge
 
-Un dernier `Defaults` vaut d'être connu : `requiretty`, qui interdit à sudo de
-s'exécuter sans terminal. Il n'apparaît **pas** dans les `Matching Defaults`
-ci-dessus, et c'est bien pour cela que toutes les commandes de ce cours ont pu
-tourner à travers `ssh <hôte> 'commande'`, sans tty.
-
-### Dépannage et remise à zéro
-
-| Symptôme | Cause probable |
-|---|---|
-| `X is not allowed to run sudo` alors que le fichier existe | nom contenant un `.` ou finissant par `~` : le fichier est sauté en silence |
-| `bad permissions, should be mode 0440`, `visudo -c` en `rc=1` | droits du drop-in ; `visudo -f` laisse `0640`, corriger par `chmod 0440` |
-| `is world writable` | drop-in en `0666` : sudo l'ignore complètement |
-| `sudo: a password is required` malgré une règle `NOPASSWD:` | la commande tapée ne matche pas la règle (argument en trop, chemin différent) |
-| `Sorry, user ... is not allowed to execute ...` | la règle ne couvre pas cette commande ; comparer avec `sudo -l -U <user>` |
-| Une interdiction `!` reste sans effet | une règle permissive matche **après** : la dernière gagne |
-| `syntax error` avec ligne et colonne | relire le caractère pointé par le curseur (souvent le `:` de `NOPASSWD:`) |
-| La règle semble bonne mais rien ne change | chemin non absolu, ou différent du réel : vérifier avec `command -v <binaire>` |
-
-Pour tout défaire et repartir de zéro :
+Retirez la règle, le compte et le groupe du cours, puis vérifiez que la
+politique reste valide :
 
 ```bash
-sudo rm -f /etc/sudoers.d/30-sauvegarde /var/log/sudo-sauvegarde.log
-sudo userdel -r nadia
-sudo groupdel sauvegarde
+sudo rm /etc/sudoers.d/astreinte
+sudo userdel -r veilleur
+sudo groupdel astreinte
 sudo visudo -c
-sudo -l
 ```
 
-Les deux dernières commandes ne sont pas facultatives : elles prouvent que la
-configuration sudoers est de nouveau saine et que **votre** accès administrateur
-est intact.
+```text
+/etc/sudoers: parsed OK
+/etc/sudoers.d/90-cloud-init-users: parsed OK
+```
+
+Revenez sur votre poste, puis remettez le lab à neuf :
+
+```bash
+exit
+dsoxlab clean l2-sudo-delegation
+dsoxlab run l2-sudo-delegation
+```
+
+## 🎯 Le challenge
+
+Entrez à nouveau sur `alma-rhcsa-1.lab` avec `dsoxlab ssh alma-rhcsa-1` et
+suivez l'énoncé du challenge (`dsoxlab challenge`, à lancer depuis votre
+poste). Quand vous avez fini, revenez sur votre poste avec `exit`, puis
+cliquez sur **4 Valider** dans l'espace de formation, ou lancez
+`dsoxlab check l2-sudo-delegation`.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
+|---|---|---|
+| `bad permissions, should be mode 0440` | le fichier n'a pas les droits que sudo attend | `chmod 0440` sur le fichier |
+| `sudo: a password is required` avec `-n` | la règle demande un mot de passe, ou aucune règle ne couvre la commande | `sudo -l -U <compte>` pour lire ce qui est autorisé |
+| `User … is not allowed to run sudo` | aucune règle pour ce compte ni ses groupes | vérifiez le `%` devant un nom de groupe, et l'appartenance au groupe avec `id` |
