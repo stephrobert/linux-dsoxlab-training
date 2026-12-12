@@ -109,34 +109,34 @@ command -v vi
 
 Un chemin s'affiche : `vi` est installé.
 
-À vous : vérifiez si `tree` est installé. `tree` affiche le contenu d'un
-dossier sous forme d'arbre.
+À vous : vérifiez si `mc` est installé. `mc` est un gestionnaire de fichiers
+en mode texte.
 
 **Réponse :**
 
 ```text
-student@ubuntu-vm:~$ command -v tree
+student@ubuntu-vm:~$ command -v mc
 student@ubuntu-vm:~$
 ```
 
-Rien ne s'affiche : `tree` n'est pas installé sur cette machine. Si vous
+Rien ne s'affiche : `mc` n'est pas installé sur cette machine. Si vous
 lancez quand même la commande, le shell répond :
 
 ```text
--bash: tree: command not found
+-bash: mc: command not found
 ```
 
 Sur une Ubuntu qui a le paquet `command-not-found`, comme une Ubuntu Server, la
 réponse propose aussi le paquet à installer :
 
 ```text
-Command 'tree' not found, but can be installed with:
-sudo apt install tree
+Command 'mc' not found, but can be installed with:
+sudo apt install mc
 ```
 
 Dans les deux cas, la commande n'existe pas sur la machine.
 
-Chez vous, `tree` est peut-être installé : un chemin s'affiche alors.
+Chez vous, `mc` est peut-être installé : un chemin s'affiche alors.
 
 ## 📚 4. Une commande absente ne dit pas la famille
 
@@ -151,37 +151,40 @@ obtient :
 |---|---|---|
 | Ubuntu 24.04 | `/usr/sbin/netplan` | rien |
 | Debian 12 | rien | rien |
-| AlmaLinux 10 | rien | `/usr/bin/nmcli` |
+| AlmaLinux 10 | rien | `/bin/nmcli` |
 
 Question : si `netplan` est absent, est-ce que la machine est de la famille
 Red Hat ?
 
 **Réponse :**
 
-Non. Cette Debian n'a ni l'un ni l'autre, et elle est de la famille Debian.
-La présence d'un outil dépend de ce qui a été installé, pas seulement de la
-famille. Pour connaître la famille, lisez `/etc/os-release`, comme à
-l'exercice 1.
+Non. Cette Debian ne répond pour aucun des deux, et elle est de la famille
+Debian. Mieux : `netplan` y est installé. `command -v` ne cherche que dans les
+dossiers listés par la variable `PATH`, et `/usr/sbin`, où vit `netplan`,
+n'est pas dans celui de ce compte. Une réponse vide dit seulement que la
+commande n'est pas trouvée par ce compte. La présence d'un outil dépend de ce
+qui a été installé et de qui le cherche, pas de la famille. Pour connaître la
+famille, lisez `/etc/os-release`, comme à l'exercice 1.
 
 ## 📚 5. Écrire la commande d'installation de l'autre famille
 
 La commande d'installation est la première chose qui change d'une famille à
-l'autre. Un collègue sur une AlmaLinux tape `apt install tree` et obtient :
+l'autre. Un collègue sur une AlmaLinux tape `apt install mc` et obtient :
 
 ```text
-[student@alma-vm ~]$ apt install tree
+[student@alma-vm ~]$ apt install mc
 -bash: apt: command not found
 ```
 
 Question : qu'aurait-il fallu écrire ? Et à l'inverse, pour un collègue sur
-Debian qui a tapé `dnf install tree` ?
+Debian qui a tapé `dnf install mc` ?
 
 Écrivez seulement les deux commandes, ne les lancez pas.
 
 **Réponse :**
 
-Sur AlmaLinux, famille Red Hat : `sudo dnf install tree`. Sur Debian, famille
-Debian : `sudo apt install tree`.
+Sur AlmaLinux, famille Red Hat : `sudo dnf install mc`. Sur Debian, famille
+Debian : `sudo apt install mc`.
 
 `sudo` lance une commande avec les droits d'administration : installer un
 logiciel en a besoin. Ce lab vous demande d'**écrire** la commande, pas de la

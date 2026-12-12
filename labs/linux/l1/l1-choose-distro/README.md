@@ -108,34 +108,34 @@ command -v vi
 
 A path is printed: `vi` is installed.
 
-Your turn: check whether `tree` is installed. `tree` prints the content of a
-folder as a tree.
+Your turn: check whether `mc` is installed. `mc` is a text-mode file
+manager.
 
 **Answer:**
 
 ```text
-student@ubuntu-vm:~$ command -v tree
+student@ubuntu-vm:~$ command -v mc
 student@ubuntu-vm:~$
 ```
 
-Nothing is printed: `tree` is not installed on this machine. If you run the
+Nothing is printed: `mc` is not installed on this machine. If you run the
 command anyway, the shell answers:
 
 ```text
--bash: tree: command not found
+-bash: mc: command not found
 ```
 
 On an Ubuntu that has the `command-not-found` package, such as Ubuntu Server,
 the answer also suggests the package to install:
 
 ```text
-Command 'tree' not found, but can be installed with:
-sudo apt install tree
+Command 'mc' not found, but can be installed with:
+sudo apt install mc
 ```
 
 Either way, the command does not exist on the machine.
 
-`tree` may be installed on your machine: a path is then printed.
+`mc` may be installed on your machine: a path is then printed.
 
 ## 📚 4. A missing command does not tell the family
 
@@ -149,36 +149,40 @@ On three machines installed from a minimal image, here is what you get:
 |---|---|---|
 | Ubuntu 24.04 | `/usr/sbin/netplan` | nothing |
 | Debian 12 | nothing | nothing |
-| AlmaLinux 10 | nothing | `/usr/bin/nmcli` |
+| AlmaLinux 10 | nothing | `/bin/nmcli` |
 
 Question: if `netplan` is missing, does the machine belong to the Red Hat
 family?
 
 **Answer:**
 
-No. This Debian has neither tool, and it belongs to the Debian family. Whether a
-tool is there depends on what was installed, not only on the family. To know
+No. This Debian answers for neither tool, and it belongs to the Debian family.
+Better still: `netplan` is installed there. `command -v` only searches the
+folders listed in the `PATH` variable, and `/usr/sbin`, where `netplan` lives,
+is not in this account's one. An empty answer only says that this account does
+not find the command. Whether a tool is there depends on what was installed and
+on who looks for it, not on the family. To know
 the family, read `/etc/os-release`, as in exercise 1.
 
 ## 📚 5. Write the install command of the other family
 
 The install command is the first thing that changes from one family to the
-other. A colleague on AlmaLinux types `apt install tree` and gets:
+other. A colleague on AlmaLinux types `apt install mc` and gets:
 
 ```text
-[student@alma-vm ~]$ apt install tree
+[student@alma-vm ~]$ apt install mc
 -bash: apt: command not found
 ```
 
 Question: what should they have written? And the other way round, for a
-colleague on Debian who typed `dnf install tree`?
+colleague on Debian who typed `dnf install mc`?
 
 Only write the two commands, do not run them.
 
 **Answer:**
 
-On AlmaLinux, Red Hat family: `sudo dnf install tree`. On Debian, Debian
-family: `sudo apt install tree`.
+On AlmaLinux, Red Hat family: `sudo dnf install mc`. On Debian, Debian
+family: `sudo apt install mc`.
 
 `sudo` runs a command with administrator rights: installing software needs
 them. This lab asks you to **write** the command, not to run it: you install
