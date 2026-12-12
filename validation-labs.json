@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-12 11:53:27",
+  "genere_le": "2026-12-12 18:59:29",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.2",
   "labs": {
@@ -190,10 +190,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 3.7,
+      "duree_s": 3.5,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-11-24"
+      "date": "2026-12-12"
     },
     "l1-discover-linux-map": {
       "id": "l1-discover-linux-map",
@@ -645,11 +645,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "1/1",
-      "duree_s": 13.3,
+      "tests": "4/4",
+      "duree_s": 42.1,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l3-fs-readonly-recover": {
       "id": "l3-fs-readonly-recover",
@@ -669,11 +669,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "2/2",
-      "duree_s": 16.6,
+      "tests": "4/4",
+      "duree_s": 32.9,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l3-journald-persist": {
       "id": "l3-journald-persist",
@@ -741,11 +741,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "3/3",
-      "duree_s": 18.7,
+      "tests": "4/4",
+      "duree_s": 44.5,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l3-service-diagnose": {
       "id": "l3-service-diagnose",
