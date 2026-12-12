@@ -1,325 +1,340 @@
-# Lab — ACL POSIX
+# Accorder des accès fins avec les ACL POSIX
 
-## Rappel
+Les droits `ugo` ne connaissent que trois cases : le propriétaire, le groupe
+propriétaire et tous les autres. Une ACL (liste de contrôle d'accès) ajoute des
+entrées pour un utilisateur ou un groupe nommés, sans toucher à ces trois
+cases. `setfacl` pose les entrées, `getfacl` les lit.
 
-[**ACL sur le guide compagnon**](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/acl/)
+Le cours travaille dans `/srv/atelier`, avec les comptes `hugo` et `ines` et le
+groupe `lecteurs`. Le challenge porte sur `/srv/projet` : n'y touchez pas
+pendant le cours.
 
-`setfacl -m u:<user>:<droits> <chemin>` ajoute une entrée utilisateur nommé,
-`g:<groupe>:` une entrée groupe nommé. Sur un répertoire, `d:` (ou `-d`) pose une
-ACL **par défaut** dont les nouveaux fichiers héritent. `getfacl <chemin>`
-affiche toutes les entrées ; `setfacl -b` les retire ; `ls -l` montre un `+`
-final sur les fichiers porteurs d'ACL.
+Page associée : [Les ACL POSIX](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/acl/).
 
-## Le cours
+## 🔧 Avant de commencer
 
-Les exemples ci-dessous travaillent sur `/srv/atelier`, un répertoire de
-démonstration, avec l'utilisateur `bruno` et le groupe `relecteurs` : le
-challenge, lui, vous demandera d'autres chemins, d'autres comptes et d'autres
-droits. Le but est d'apprendre la méthode, pas de recopier une ligne.
-
-### Vérifier que les ACL sont disponibles
-
-Deux conditions : les outils, et un système de fichiers qui sait les stocker.
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé. Sinon, lancez-le depuis votre poste :
 
 ```bash
-command -v setfacl getfacl      # rien ne s'affiche si le paquet manque
-sudo dnf -y install acl         # sur une image AlmaLinux minimale, il manque
-findmnt -no FSTYPE,OPTIONS /
+dsoxlab run l2-acl-posix
 ```
 
-Sur la VM de ce lab, `findmnt` répond :
+Dans les deux cas, le terminal reste sur votre poste.
+
+## 📚 1. Où taper
+
+Relevez d'abord le nom de votre poste :
+
+```bash
+hostname
+```
+
+Entrez ensuite sur la machine du lab, puis relevez son nom :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
+```
 
 ```text
-xfs rw,relatime,seclabel,attr2,inode64,logbufs=8,logbsize=32k,noquota
+alma-rhcsa-1.lab
 ```
 
-Notez qu'**aucune option `acl` n'apparaît**, et pourtant tout ce qui suit
-fonctionne : sur **XFS** les ACL sont toujours actives, il n'y a rien à monter
-en plus. Ne cherchez donc pas une option `acl` dans `/etc/fstab` : son absence
-ne prouve rien. La VM de ce lab n'a que du XFS (`lsblk -f` le confirme), la
-question ne se pose donc pas ici ; sur les vieux **ext3**, en revanche,
-l'option de montage `acl` était nécessaire.
+L'invite affiche maintenant `alma-rhcsa-1`. Tout ce qui suit se tape **là**.
 
-### Le décor de démonstration
+## 📚 2. Lire une ACL
+
+`getfacl` et `setfacl` viennent du paquet `acl`. Sur l'image AlmaLinux 10 du
+lab, il n'est pas installé d'origine : la préparation du lab l'a installé.
+Lisez l'ACL d'un fichier ordinaire :
 
 ```bash
-sudo useradd -m bruno
-sudo groupadd relecteurs
-sudo mkdir -p /srv/atelier
-echo "compte rendu de la reunion" | sudo tee /srv/atelier/notes.md
-sudo chown -R root:root /srv/atelier
-sudo chmod 0750 /srv/atelier
-sudo chmod 0640 /srv/atelier/notes.md
+getfacl /etc/hostname
 ```
-
-Le fichier appartient à `root:root`, le répertoire est en `0750` : `bruno`
-n'a strictement aucun accès. C'est le point de départ typique d'un besoin
-d'ACL : on veut ouvrir un accès **sans** changer le propriétaire, ni le
-groupe, ni les droits ugo.
-
-### Poser une ACL utilisateur, et la première surprise
-
-```bash
-sudo setfacl -m u:bruno:r /srv/atelier/notes.md
-sudo getfacl -p /srv/atelier/notes.md
-```
-
-`-m` veut dire *modify* : il ajoute l'entrée si elle n'existe pas, la remplace
-sinon. `-p` demande à `getfacl` de garder le `/` initial du chemin, ce qui
-évite une ambiguïté sur laquelle nous reviendrons. Sortie :
 
 ```text
-# file: /srv/atelier/notes.md
+getfacl: Removing leading '/' from absolute path names
+# file: etc/hostname
 # owner: root
 # group: root
 user::rw-
-user:bruno:r--
 group::r--
-mask::r--
-other::---
+other::r--
 ```
 
-`ls -l` signale la présence d'une ACL par un `+` final :
+La première ligne est un simple avertissement. Sans entrée nommée, l'ACL ne
+contient que les trois cases `ugo` : `user::` pour le propriétaire, `group::`
+pour le groupe propriétaire, `other::` pour les autres.
 
-```text
--rw-r-----+ 1 root root 27 Jul 22 12:01 /srv/atelier/notes.md
-```
+## 📚 3. Le décor
 
-Et pourtant, `bruno` ne lit toujours rien :
+Créez un dossier et un fichier fermés au reste du monde, puis les comptes du
+cours :
 
 ```bash
-sudo -u bruno cat /srv/atelier/notes.md
-# cat: /srv/atelier/notes.md: Permission denied
+sudo mkdir /srv/atelier
+echo "note du cours" | sudo tee /srv/atelier/note.txt
+sudo chmod 750 /srv/atelier
+sudo chmod 640 /srv/atelier/note.txt
+sudo useradd -m hugo
+sudo groupadd lecteurs
+sudo useradd -m -G lecteurs ines
 ```
 
-C'est le piège que la théorie oublie : une ACL sur un fichier ne donne aucun
-droit sur le **chemin** qui y mène. Pour ouvrir un fichier, il faut le droit
-`x` (traversée) sur **chaque** répertoire du chemin. Ici `/srv/atelier` est en
-`0750 root:root` : `bruno` ne peut même pas entrer.
+`hugo` et `ines` ne sont ni propriétaires ni dans le groupe `root` : pour eux,
+c'est la case `other`, vide.
 
-### Ouvrir le chemin avec une ACL de groupe sur le répertoire
+## 📚 4. Une ACL utilisateur, et la première surprise
+
+Donnez à `hugo` la lecture et l'écriture sur la note. `-m` ajoute ou modifie
+une entrée ; `u:hugo:rw` veut dire « utilisateur hugo, droits rw » :
 
 ```bash
-sudo usermod -aG relecteurs bruno
-sudo setfacl -m g:relecteurs:rwx /srv/atelier
-sudo getfacl -p /srv/atelier
+sudo setfacl -m u:hugo:rw /srv/atelier/note.txt
+sudo getfacl /srv/atelier/note.txt
 ```
 
-```text
-# file: /srv/atelier
-# owner: root
-# group: root
-user::rwx
-group::r-x
-group:relecteurs:rwx
-mask::rwx
-other::---
-```
-
-Cette fois la lecture passe :
-
-```bash
-sudo -u bruno cat /srv/atelier/notes.md
-# compte rendu de la reunion
-id bruno
-# uid=1003(bruno) gid=1004(bruno) groups=1004(bruno),1005(relecteurs)
-```
-
-`sudo -u bruno` démarre un nouveau processus, dont la liste de groupes est
-relue à ce moment-là : l'ajout est donc pris en compte tout de suite. Un
-processus déjà lancé, lui, garde les groupes qu'il avait à son démarrage, d'où
-le réflexe de se reconnecter après un `usermod -aG` quand le test se fait
-depuis une session ouverte.
-
-### Le mask : un plafond qu'un simple `chmod` déplace
-
-Passons `bruno` en écriture, et vérifions qu'il écrit vraiment :
-
-```bash
-sudo setfacl -m u:bruno:rw /srv/atelier/notes.md
-sudo -u bruno sh -c 'echo ligne-ajoutee >> /srv/atelier/notes.md'   # OK
-```
-
-Maintenant, l'accident classique : quelqu'un « range » les droits du fichier.
-
-```bash
-sudo chmod g=r /srv/atelier/notes.md
-sudo getfacl -p /srv/atelier/notes.md
-```
+Extrait :
 
 ```text
 user::rw-
-user:bruno:rw-	#effective:r--
+user:hugo:rw-
 group::r--
-mask::r--
-other::---
-```
-
-```bash
-sudo -u bruno sh -c 'echo deuxieme-ligne >> /srv/atelier/notes.md'
-# sh: line 1: /srv/atelier/notes.md: Permission denied
-```
-
-L'entrée de `bruno` n'a pas bougé, elle affiche toujours `rw-`. C'est le
-**mask** qui est tombé à `r--`, et le mask est un **plafond** appliqué à toutes
-les entrées nommées (`user:<nom>:`, `group:<nom>:`) ainsi qu'au groupe
-propriétaire. La colonne `#effective:` donne le droit réellement obtenu. Sur
-un fichier porteur d'ACL, `chmod g=…` ne touche pas le groupe propriétaire :
-il réécrit le mask.
-
-On le relève explicitement :
-
-```bash
-sudo setfacl -m m::rw /srv/atelier/notes.md
-```
-
-Corollaire à connaître : **`ls -l` affiche le mask, pas `group::`**. Après
-réparation, `getfacl` dit `group::r--` alors que `ls -l` affiche :
-
-```text
--rw-rw----+ 1 root root 57 Jul 22 12:01 /srv/atelier/notes.md
-```
-
-Le `rw` du milieu est le mask. Dès qu'il y a un `+`, ne lisez plus les droits
-de groupe dans `ls -l` : lisez `getfacl`.
-
-### L'ACL par défaut, pour que les nouveaux fichiers héritent
-
-Une ACL par défaut ne donne aucun droit sur le répertoire lui-même : elle est
-un **modèle** recopié dans tout ce qui sera créé dedans ensuite.
-
-```bash
-sudo setfacl -d -m g:relecteurs:rw /srv/atelier
-sudo getfacl -p /srv/atelier
-```
-
-```text
-user::rwx
-group::r-x
-group:relecteurs:rwx
-mask::rwx
-other::---
-default:user::rwx
-default:group::r-x
-default:group:relecteurs:rw-
-default:mask::rwx
-default:other::---
-```
-
-Une seule entrée demandée, cinq lignes `default:` créées : un jeu d'ACL par
-défaut doit être complet, le noyau comble les entrées obligatoires à partir des
-droits ugo du répertoire. `-d -m g:…` et `-m d:g:…` sont deux écritures de la
-même chose.
-
-Vérifions l'héritage sur un fichier neuf, puis sur un sous-répertoire :
-
-```bash
-sudo touch /srv/atelier/herite.txt
-sudo getfacl -p /srv/atelier/herite.txt
-```
-
-```text
-user::rw-
-group::r-x	#effective:r--
-group:relecteurs:rw-
 mask::rw-
 other::---
 ```
 
-L'entrée `relecteurs` est bien là. Notez au passage un `#effective:` sur une
-entrée que personne n'a posée à la main : `group::` a hérité de `r-x`, plafonné
-par un mask `rw-` calculé à la création. Un `#effective:` n'est donc pas
-toujours le signe d'une erreur.
+L'entrée `user:hugo:rw-` est là. `sudo -u hugo` lance une commande en tant que
+`hugo`. Prédisez : peut-il lire la note ?
 
 ```bash
-sudo mkdir /srv/atelier/sous-dossier
-sudo getfacl -p /srv/atelier/sous-dossier
+sudo -u hugo cat /srv/atelier/note.txt
 ```
 
-Un sous-répertoire hérite des deux jeux à la fois : l'ACL d'accès **et** l'ACL
-par défaut, qui se propage donc de proche en proche.
-
-Deux limites à retenir :
-
-```bash
-sudo setfacl -d -m g:relecteurs:r /srv/atelier/notes.md
-# setfacl: /srv/atelier/notes.md: Only directories can have default ACLs
-```
-
-Et surtout : une ACL par défaut ne s'applique **qu'au futur**. Les fichiers
-déjà présents ne bougent pas. Pour rattraper l'existant, il faut un passage
-récursif :
-
-```bash
-sudo setfacl -R -m u:bruno:rX /srv/atelier
-```
-
-Le `X` **majuscule** n'accorde `x` que sur les répertoires et sur les fichiers
-qui l'ont déjà. Sur l'arborescence de démonstration, la même commande donne
-`user:bruno:r-x` au répertoire, `user:bruno:r--` à `notes.md` et
-`user:bruno:r-x` au sous-répertoire. Avec un `x` minuscule, tous les fichiers
-seraient devenus exécutables.
-
-### Retirer, auditer, sauvegarder
-
-```bash
-sudo setfacl -x u:bruno /srv/atelier/notes.md   # une entrée nommée
-sudo setfacl -k /srv/atelier                    # les ACL par défaut seulement
-sudo setfacl -b /srv/atelier                    # tout, retour aux droits ugo
-```
-
-Après `setfacl -b`, `getfacl` ne montre plus que `user::`, `group::` et
-`other::`, et le `+` disparaît de `ls -l`. Attention : retirer une entrée avec
-`-x` recalcule le mask, qui redescend souvent. Vérifiez les entrées restantes.
-
-Pour l'audit, listez les seules entrées nommées de toute une arborescence,
-entrées par défaut comprises :
-
-```bash
-sudo getfacl -pR /srv/atelier 2>/dev/null | grep -E '^(default:)?(user|group):[^:]+:'
-```
-
-Le motif écarte `user::`, `group::`, `mask::` et `other::`, qui ne sont que la
-traduction des droits ugo, et ne garde que ce qui a été accordé nommément.
-
-Pour la sauvegarde, `-p` n'est pas un détail :
-
-```bash
-sudo sh -c 'getfacl -pR /srv/atelier > /root/acl-atelier.bak'
-sudo setfacl --restore=/root/acl-atelier.bak
-```
-
-Sans `-p`, `getfacl` prévient (`Removing leading '/' from absolute path
-names`) et écrit `# file: srv/atelier`. La restauration devient alors relative
-au répertoire courant, et depuis n'importe où ailleurs que `/` elle échoue :
+**Réponse :**
 
 ```text
-setfacl: srv/atelier: No such file or directory
+cat: /srv/atelier/note.txt: Permission denied
 ```
 
-Dernier point de vigilance, la copie : `cp` sans option perd les ACL en
-silence (plus de `+` sur la copie), `cp -a` les conserve. Même logique avec
-`rsync`, qui a besoin de `-A`.
+Non. Pour atteindre un fichier, il faut aussi pouvoir **traverser** chaque
+dossier du chemin, c'est le droit `x`. `/srv/atelier` est en `750`, et `hugo`
+est dans la case `other`.
 
-### Dépannage
+À vous : donnez à `hugo` le seul droit de traverser `/srv/atelier`, sans lui
+permettre d'en lister le contenu, puis relisez la note.
 
-| Symptôme | Cause probable |
-|---|---|
-| `command -v setfacl` ne renvoie rien | le paquet `acl` n'est pas installé |
-| `setfacl: Option -m: Invalid argument near character 3` | l'utilisateur ou le groupe nommé n'existe pas |
-| `Only directories can have default ACLs` | `-d` (ou `d:`) appliqué à un fichier |
-| `Permission denied` alors que l'ACL du fichier est bonne | il manque le droit `x` sur un répertoire du chemin |
-| `Permission denied` et une entrée marquée `#effective:` | le mask plafonne ; le relever avec `setfacl -m m::rw <chemin>` |
-| Les droits ont changé sans qu'on touche à l'ACL | un `chmod` est passé et a réécrit le mask |
-| Les nouveaux fichiers n'ont pas l'ACL attendue | pas d'ACL par défaut sur le répertoire parent |
-| Les fichiers déjà présents n'ont pas l'ACL attendue | l'ACL par défaut ne vaut que pour le futur, passer `setfacl -R -m` |
-| `setfacl: srv/…: No such file or directory` au `--restore` | sauvegarde faite sans `-p` ; se placer dans `/` ou refaire avec `-p` |
-| `Permission denied` avec ACL et mask corrects | vérifier la couche MAC : `sudo ausearch -m AVC -ts recent` (SELinux est en `Enforcing` sur cette VM) |
-
-Pour tout défaire et repartir de zéro :
+**Réponse :**
 
 ```bash
-sudo rm -rf /srv/atelier
-sudo userdel -r bruno
-sudo groupdel relecteurs
+sudo setfacl -m u:hugo:x /srv/atelier
+sudo -u hugo cat /srv/atelier/note.txt
 ```
+
+```text
+note du cours
+```
+
+`test -w` vérifie qu'un compte peut écrire, sans rien écrire : un code 0 veut
+dire oui.
+
+```bash
+sudo -u hugo test -w /srv/atelier/note.txt
+echo $?
+```
+
+```text
+0
+```
+
+## 📚 5. Une ACL de groupe sur un dossier
+
+Donnez au groupe `lecteurs` le droit de lister le dossier et de le traverser.
+`g:` désigne un groupe :
+
+```bash
+sudo setfacl -m g:lecteurs:rx /srv/atelier
+sudo -u ines ls /srv/atelier
+```
+
+```text
+note.txt
+```
+
+Prédisez : `ines`, membre de `lecteurs`, peut-elle lire la note ?
+
+```bash
+sudo -u ines cat /srv/atelier/note.txt
+```
+
+**Réponse :**
+
+```text
+cat: /srv/atelier/note.txt: Permission denied
+```
+
+Non. L'ACL du dossier ne vaut que pour le dossier. La note a sa propre ACL, qui
+ne cite pas `lecteurs`.
+
+## 📚 6. Le masque : un plafond que `chmod` déplace
+
+Retirez l'écriture au groupe avec un `chmod` ordinaire, puis relisez l'ACL :
+
+```bash
+sudo chmod g-w /srv/atelier/note.txt
+sudo getfacl /srv/atelier/note.txt
+```
+
+Extrait :
+
+```text
+user::rw-
+user:hugo:rw-	#effective:r--
+group::r--
+mask::r--
+other::---
+```
+
+Question : `hugo` peut-il encore écrire ?
+
+**Réponse :** non. Sur un fichier qui a une ACL, les bits de groupe de `chmod`
+règlent le **masque** (`mask::`), et le masque plafonne toutes les entrées
+nommées. `#effective:r--` le dit : `hugo` n'a plus que la lecture.
+`sudo -u hugo test -w` rend maintenant `1`.
+
+À vous : remontez le masque à `rw`, sans `chmod`, puis vérifiez que `hugo`
+peut de nouveau écrire. Le masque se désigne par `m::`.
+
+**Réponse :**
+
+```bash
+sudo setfacl -m m::rw /srv/atelier/note.txt
+sudo -u hugo test -w /srv/atelier/note.txt
+echo $?
+```
+
+```text
+0
+```
+
+## 📚 7. L'ACL par défaut, pour que les nouveaux fichiers héritent
+
+Une ACL **par défaut**, posée sur un dossier, est recopiée sur chaque fichier
+créé ensuite dans ce dossier. Elle se pose avec `d:` devant l'entrée :
+
+```bash
+sudo setfacl -m d:g:lecteurs:r /srv/atelier
+sudo getfacl /srv/atelier
+```
+
+Extrait :
+
+```text
+group:lecteurs:r-x
+default:group:lecteurs:r--
+```
+
+Créez un fichier, puis lisez-le en tant qu'`ines` :
+
+```bash
+sudo touch /srv/atelier/nouveau.txt
+sudo getfacl /srv/atelier/nouveau.txt
+sudo -u ines cat /srv/atelier/nouveau.txt
+```
+
+Extrait :
+
+```text
+group:lecteurs:r--
+mask::r--
+```
+
+Le nouveau fichier a reçu l'entrée `group:lecteurs:r--`, et `ines` le lit sans
+erreur. Prédisez : peut-elle lire maintenant `note.txt`, créée avant ?
+
+```bash
+sudo -u ines cat /srv/atelier/note.txt
+```
+
+**Réponse :**
+
+```text
+cat: /srv/atelier/note.txt: Permission denied
+```
+
+Non. L'ACL par défaut ne s'applique qu'aux fichiers créés **après** elle. À
+vous : donnez à `lecteurs` la lecture de `note.txt`, puis relisez-la en tant
+qu'`ines`.
+
+**Réponse :**
+
+```bash
+sudo setfacl -m g:lecteurs:r /srv/atelier/note.txt
+sudo -u ines cat /srv/atelier/note.txt
+```
+
+```text
+note du cours
+```
+
+## 📚 8. Retirer une entrée, ou toute l'ACL
+
+`-x` retire une entrée, `-b` retire toute l'ACL et ne garde que les droits
+`ugo` :
+
+```bash
+sudo setfacl -x u:hugo /srv/atelier/note.txt
+sudo -u hugo test -w /srv/atelier/note.txt
+echo $?
+sudo setfacl -b /srv/atelier/note.txt
+sudo getfacl /srv/atelier/note.txt
+```
+
+```text
+1
+```
+
+Extrait :
+
+```text
+user::rw-
+group::r--
+other::---
+```
+
+## 📚 9. Nettoyer et ouvrir le challenge
+
+Retirez le dossier, les comptes et le groupe du cours :
+
+```bash
+sudo rm -r /srv/atelier
+sudo userdel -r hugo
+sudo userdel -r ines
+sudo groupdel lecteurs
+```
+
+Revenez sur votre poste, puis remettez le lab à neuf :
+
+```bash
+exit
+dsoxlab clean l2-acl-posix
+dsoxlab run l2-acl-posix
+```
+
+## 🎯 Le challenge
+
+Entrez à nouveau sur `alma-rhcsa-1.lab` avec `dsoxlab ssh alma-rhcsa-1` et
+suivez l'énoncé du challenge (`dsoxlab challenge`, à lancer depuis votre
+poste). Quand vous avez fini, revenez sur votre poste avec `exit`, puis
+cliquez sur **4 Valider** dans l'espace de formation, ou lancez
+`dsoxlab check l2-acl-posix`.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
+|---|---|---|
+| `getfacl: command not found` | le paquet `acl` n'est pas installé | installez le paquet `acl` |
+| `Permission denied` malgré une ACL sur le fichier | un dossier du chemin n'est pas traversable | donnez `x` sur le dossier |
+| `#effective:` plus faible que l'entrée | le masque plafonne les entrées nommées, souvent après un `chmod` | `setfacl -m m::<droits>` |
+| un fichier existant ne suit pas l'ACL par défaut | l'ACL par défaut ne vaut que pour les fichiers créés après | posez l'entrée sur le fichier lui-même |

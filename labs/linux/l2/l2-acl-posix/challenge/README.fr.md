@@ -1,38 +1,37 @@
-# Un accès qu'ugo ne sait pas exprimer
+# Un accès que les droits ugo ne savent pas exprimer
 
 ## La situation
 
-`root` possède `/srv/projet` et `report.txt`. Tu dois donner à **un utilisateur
-précis** un accès en écriture au fichier et à **un groupe** un accès en lecture
-au répertoire — sans changer le propriétaire ni les bits `ugo`, et sans les
-rendre lisibles par tout le monde. C'est exactement le rôle des **ACL POSIX**.
+Sur `alma-rhcsa-1.lab`, `root` possède le dossier `/srv/projet` (`0750`) et le
+fichier `/srv/projet/report.txt` (`0640`). Deux besoins arrivent :
 
-L'idée : une ACL ajoute des entrées utilisateur ou groupe nommés par-dessus les
-droits `ugo`, sans toucher à ces derniers. Et ce dont héritent les fichiers créés
-plus tard ne se règle pas au même endroit que l'accès accordé aujourd'hui.
+- `carol` doit pouvoir modifier le rapport ;
+- le groupe `auditors`, dont `dora` est membre, doit pouvoir parcourir le
+  dossier et lire le rapport, ainsi que tout fichier créé plus tard dans le
+  dossier.
 
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/acl/
+Ni le propriétaire, ni le groupe propriétaire ne doivent changer, et le reste
+du monde ne doit rien voir. Les droits `ugo` ne savent pas exprimer ces besoins
+à eux seuls.
 
 ## Ce qui est demandé
 
-### Mission
+1. `carol` peut écrire dans `/srv/projet/report.txt`.
+2. Un membre d'`auditors` peut lister `/srv/projet`.
+3. Un fichier créé à partir de maintenant dans `/srv/projet` est lisible par un
+   membre d'`auditors`, sans autre intervention.
+4. Un membre d'`auditors` peut lire `/srv/projet/report.txt`.
+5. `/srv/projet` et `report.txt` restent à `root:root`, et un compte qui n'est
+   ni `carol` ni membre d'`auditors` ne lit pas le rapport.
 
-Accorde des accès fins par ACL sur `/srv/projet` sans toucher au propriétaire ni
-aux droits ugo.
+## Contraintes
 
-### Objectif (état attendu)
+- La validation fait agir les comptes eux-mêmes : `carol`, `dora`, et un
+  compte hors du groupe. Elle ne lit pas les commandes tapées.
 
-1. `carol` a `rw` (ACL utilisateur) sur `/srv/projet/report.txt`.
-2. `auditors` a `r-x` (ACL groupe) sur `/srv/projet`.
-3. Une ACL **par défaut** donne `r` à `auditors` sur les futurs fichiers de `/srv/projet`.
+## Validation
 
-### Contraintes
-
-- `setfacl -m` pour ajouter, `d:` pour l'ACL par défaut. Vérifie avec `getfacl`.
-- La validation lit les **ACL réelles** (`getfacl`), pas la commande tapée.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-acl-posix
