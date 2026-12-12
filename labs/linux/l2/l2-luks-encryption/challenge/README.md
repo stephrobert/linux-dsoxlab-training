@@ -1,43 +1,36 @@
-# Protect data at rest with LUKS
+# An encrypted vault that opens on its own at boot
 
 ## The situation
 
-On **alma-rhcsa-1.lab**, a removable disk will hold sensitive exports. If the
-disk leaves the building, its content must remain unreadable. You'll encrypt it
-with **LUKS2** and make it unlock automatically at boot via a key file.
+On `alma-rhcsa-1.lab`, sensitive exports will be stored on partition 1 of the
+spare disk, labelled `coffre`. If the disk leaves the room, its content must
+stay unreadable. The machine reboots with nobody in front of the screen: the
+volume must unlock and mount on its own.
 
-The spare disk to work on is named in `/root/luks-disk.env`, and the key that
-will open it is already on the machine.
+A key file is already on the machine: `/root/coffre.key`, readable by root
+only.
 
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/storage/luks-encryption/
+## What is asked
 
-## L2 : Encrypt a disk with LUKS
+1. The `coffre` partition is encrypted with **LUKS2**, and `/root/coffre.key`
+   opens it.
+2. The volume is open under the name `coffre`, holds an XFS filesystem, and
+   that filesystem is mounted on `/mnt/coffre`.
+3. At boot, the volume unlocks with `/root/coffre.key`, without asking for a
+   passphrase, and is mounted again on `/mnt/coffre`. systemd has taken your
+   changes into account.
+4. The LUKS header of the partition is backed up in `/root/coffre-entete.img`.
 
-### Mission
+## Constraints
 
-A spare disk is available on **alma-rhcsa-1.lab** (its name is in
-`/root/luks-disk.env`), with a key file `/root/luks.key`. Encrypt it so its
-data is unreadable if the disk is stolen.
+- Do not touch partition 2 of the disk, labelled `essai`: it is used by the
+  course.
+- Do not reboot the machine: grading reads the files the boot will use.
+- Grading reads the state of the machine, not the commands typed.
 
-1. Format the disk as **LUKS2** (use the key file).
-2. **Open** it as `/dev/mapper/coffre`.
-3. Put an **xfs** filesystem on it and mount it on `/mnt/coffre`.
-4. Declare it in **`/etc/crypttab`** so it unlocks at boot.
+## Grading
 
-### Constraints
-
-- The disk must be **LUKS version 2**.
-- `/dev/mapper/coffre` must be open and mounted on `/mnt/coffre`.
-- `/etc/crypttab` must contain the `coffre` entry.
-
-### Useful approach
-
-The steps follow from the companion guide linked in the course's
-`## Reminder`. If you get stuck, `dsoxlab hint` spells them out, at the
-stated cost.
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-luks-encryption

@@ -1,38 +1,37 @@
-# Intégrer un nouvel utilisateur, au détail près
+# Une arrivée, une mutation, un départ
 
 ## La situation
 
-Un nouveau développeur arrive. Tu dois créer son compte avec des attributs
-précis — le genre de tâche notée à la lettre au RHCSA : un UID fixe, un vrai
-shell de connexion, un home, le bon groupe **primaire** et le bon groupe
-**secondaire**.
+Sur `alma-rhcsa-1.lab`, l'équipe bouge cette semaine :
 
-L'idée : fixer l'identité d'un compte au moment de sa création n'est pas la même
-chose que l'ajuster ensuite. Et l'erreur classique tient dans une nuance :
-ajouter un groupe secondaire sans effacer ceux que l'utilisateur avait déjà.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/utilisateurs-groupes/
+- **alice** arrive, comme développeuse ;
+- **marc**, déjà membre des groupes `projets` et `audit`, rejoint aussi les
+  développeurs ;
+- **paul** quitte l'équipe. Ses fichiers doivent rester disponibles pour son
+  responsable.
 
 ## Ce qui est demandé
 
-### Mission
+1. Le compte `alice` existe, avec l'**UID 1500**, le dossier personnel
+   `/home/alice` (créé, et à elle) et le shell `/bin/bash`.
+2. Le groupe **primaire** d'`alice` est `staff`.
+3. `alice` est membre du groupe `developers`.
+4. `marc` est membre de `developers`, et l'est **toujours** de `projets` et
+   d'`audit`.
+5. `paul` ne peut plus se connecter, ni par mot de passe, ni par clé SSH, ni
+   par un shell ouvert depuis un autre compte. Son compte reste présent.
+6. `/home/paul` et `/home/paul/rapport-annuel.txt` restent en place, à `paul`.
 
-Crée le compte `alice` avec des attributs exacts (crée les groupes si besoin).
+Les groupes `staff` et `developers` n'existent pas encore.
 
-### Objectif (état attendu)
+## Contraintes
 
-1. `alice` existe, **UID 1500**, home `/home/alice`, shell `/bin/bash`.
-2. Groupe **primaire** : `staff`.
-3. Groupe **secondaire** : `developers`.
+- La validation lit l'état de la machine (`getent`, `id`, `/etc/shadow`), pas
+  les commandes tapées.
 
-### Contraintes
+## Validation
 
-- `useradd` (et `groupadd`) ; `usermod -aG` pour ajouter un groupe secondaire
-  sans écraser les autres (le `-a` est vital).
-- La validation lit l'**état réel** (`getent`, `id`), pas la commande tapée.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-user-lifecycle

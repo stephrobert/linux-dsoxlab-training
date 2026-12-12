@@ -1,37 +1,28 @@
-# Put teeth on password policy
+# A password policy that really applies
 
 ## The situation
 
-Passwords that never expire and can be one character long are an audit finding
-waiting to happen. Harden the policy at three levels: the existing account, the
-system default for new accounts, and the complexity rule.
-
-The point: those three levels are not set in the same place. Aging on an account
-that already exists, the values inherited by accounts created later, and the
-complexity demanded at the prompt are three distinct mechanisms, and you need to
-identify them before touching the first one.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/secure/users-groups/
+An audit of `alma-rhcsa-1.lab` finds three gaps: the password of `bob` never
+expires, accounts created in the future will inherit the same lack of expiry,
+and a 6-character password is accepted.
 
 ## What is asked
 
-### Mission
+1. The password of `bob` must change at most every **60 days**, cannot be
+   changed less than **7 days** after the previous one, and `bob` is warned
+   **7 days** before expiry.
+2. An account created from now on gets a maximum password age of **60 days**.
+3. A password shorter than **12 characters** is refused, even if it mixes
+   uppercase, lowercase, digits and symbols.
 
-Harden the password policy on the VM (`bob` account + system defaults).
+## Constraints
 
-### Goal (expected state)
+- Grading measures the effect: it reads `/etc/shadow`, creates then removes a
+  test account, and submits an 11-character password to `pwscore`.
 
-1. `bob` : **max 60** age, **min 7**, **warning 7** (`chage -l bob`).
-2. `PASS_MAX_DAYS 60` in `/etc/login.defs`.
-3. `minlen = 12` (≥ 12) in `/etc/security/pwquality.conf`.
+## Grading
 
-### Constraints
-
-- `chage` for the account, editing `/etc/login.defs` and `pwquality.conf` for
-  the defaults. Validation reads the **real state** (`chage -l`, file contents).
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-password-policy

@@ -1,42 +1,32 @@
-# Distribuer juste ce qu'il faut de sudo
+# Redémarrer des services sans devenir root
 
 ## La situation
 
-L'équipe d'exploitation doit redémarrer des services, mais elle ne doit **pas**
-obtenir root complet. C'est de la délégation au moindre privilège : autoriser le
-groupe `operators` à lancer `systemctl` — et seulement ça — sans mot de passe.
-
-L'idée : la politique sudo se découpe en fragments indépendants plutôt que de
-s'entasser dans un seul fichier, et c'est la liste des commandes autorisées qui
-fait tout l'intérêt de la délégation. Une erreur de syntaxe y est
-catastrophique : elle se valide avant de s'appliquer, jamais après.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/sudo/
+Sur `alma-rhcsa-1.lab`, l'équipe d'exploitation, le groupe `operators`, doit
+pouvoir piloter les services. Elle ne doit rien obtenir d'autre en root. Ses
+membres sont `ops` et `nadia`. Pour l'instant, le groupe n'a aucun droit sudo.
 
 ## Ce qui est demandé
 
-### Mission
+1. Tout membre d'`operators` lance `/usr/bin/systemctl` en root par `sudo`,
+   **sans mot de passe**.
+2. Le droit est donné au **groupe**, pas compte par compte : `ops` et `nadia`
+   l'ont tous les deux.
+3. La règle vit dans son propre fichier sous `/etc/sudoers.d`. `/etc/sudoers`
+   ne change pas.
+4. `ops` ne peut lancer **aucune autre** commande en root.
+5. La politique sudo reste valide : `visudo -c` l'accepte en entier.
 
-Délègue au groupe `operators` (dont `ops` est membre) un sudo restreint.
+## Contraintes
 
-### Objectif (état attendu)
+- Une politique sudo cassée peut bloquer tout `sudo` sur la machine : vérifiez
+  la vôtre avant de quitter la session.
+- La validation fait lancer `systemctl` par `ops` et par `nadia`, et lit la
+  politique effective : elle ne lit pas les commandes tapées.
 
-1. Un drop-in `/etc/sudoers.d/operators` existe.
-2. `%operators` peut lancer **`/usr/bin/systemctl` uniquement**, en **`NOPASSWD`**.
-3. La syntaxe sudoers reste **valide** (`visudo -c` retourne 0).
-4. Pas de sudo total pour ops (moindre privilège).
+## Validation
 
-### Contraintes
-
-- Édite via `visudo -f /etc/sudoers.d/operators` : il valide la syntaxe à
-  l'enregistrement, mais il **ne pose pas les droits attendus**. Il laisse le
-  fichier en `0640`, et `visudo -c` refuse alors l'ensemble (`bad permissions,
-  should be mode 0440`) alors même que la règle fonctionne. Termine donc par
-  `chmod 0440 /etc/sudoers.d/operators`.
-- La validation lit la **politique effective** (`sudo -l -U ops`).
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-sudo-delegation

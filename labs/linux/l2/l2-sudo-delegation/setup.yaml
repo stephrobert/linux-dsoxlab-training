@@ -1,33 +1,51 @@
 ---
-# État initial : un groupe 'operators' et un utilisateur 'ops' membre, mais AUCUN
-# droit sudo. L'apprenant délègue un sudo restreint. Joué par dsoxlab run.
+# État initial : le groupe operators, avec deux membres, ops et nadia, et AUCUN
+# droit sudo. L'empreinte de /etc/sudoers est relevée pour le correcteur : la
+# délégation doit vivre dans /etc/sudoers.d. Les objets du cours (groupe
+# astreinte, compte veilleur, leur fragment) sont retirés.
+# Joué par dsoxlab run.
 - name: Setup sudo-delegation lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
+    - name: Remove the sudoers fragments of a previous run
+      ansible.builtin.file:
+        path: "/etc/sudoers.d/{{ item }}"
+        state: absent
+      loop: [operators, astreinte]
+
+    - name: Remove the course account
+      ansible.builtin.user:
+        name: veilleur
+        state: absent
+        remove: true
+
+    - name: Remove the course group
+      ansible.builtin.group:
+        name: astreinte
+        state: absent
+
     - name: Group operators
       ansible.builtin.group:
         name: operators
         state: present
 
-    - name: User ops (member of operators)
+    - name: Members of operators
       ansible.builtin.user:
-        name: ops
+        name: "{{ item }}"
         shell: /bin/bash
         groups: operators
         append: true
         create_home: true
+      loop: [ops, nadia]
 
-    - name: Ensure no leftover delegation drop-in
-      ansible.builtin.file:
-        path: /etc/sudoers.d/operators
-        state: absent
+    - name: Record the fingerprint of /etc/sudoers
+      ansible.builtin.shell: sha256sum /etc/sudoers > /root/.sudo-lab-sudoers.sha256
+      changed_when: true
 
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Le groupe 'operators' (dont 'ops' est membre) n'a aucun droit sudo.
-          Crée un drop-in /etc/sudoers.d/operators qui autorise le groupe
-          operators à lancer /usr/bin/systemctl SANS mot de passe (NOPASSWD),
-          et RIEN d'autre. Valide la syntaxe avec visudo -cf avant de sauver.
+          Le groupe operators (ops, nadia) n'a aucun droit sudo. Voir l'énoncé
+          du challenge.

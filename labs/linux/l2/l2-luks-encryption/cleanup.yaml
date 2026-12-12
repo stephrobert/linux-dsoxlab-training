@@ -1,26 +1,41 @@
 ---
+# Défait ce que le lab et son cours posent : montages, volumes ouverts, lignes de
+# /etc/fstab et /etc/crypttab, fichiers-clés et sauvegardes d'en-tête. Le disque
+# lui-même est effacé par le setup du lab de stockage suivant.
 - name: Cleanup luks-encryption lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Unmount and close
+    - name: Unmount and close the lab volumes
       ansible.builtin.shell: |
         set +e
-        umount /mnt/coffre 2>/dev/null
-        cryptsetup close coffre 2>/dev/null
-        if [ -f /root/luks-disk.env ]; then . /root/luks-disk.env; losetup -d "$DISK" 2>/dev/null; fi
-        rm -f /root/luks.img /root/luks-disk.env /root/luks.key
-      changed_when: false
-    - name: Remove crypttab entry
+        for m in /mnt/coffre /mnt/essai; do
+          mountpoint -q "$m" && { fuser -km "$m"; umount "$m"; }
+        done
+        for nom in coffre essai; do
+          [ -e "/dev/mapper/$nom" ] && cryptsetup close "$nom"
+        done
+        rmdir /mnt/coffre /mnt/essai 2>/dev/null
+        rm -f /root/coffre.key /root/coffre-entete.img /root/essai.key /root/essai-entete.img
+        rm -f /root/luks.img /root/luks-disk.env /root/luks.key /root/.luks-lab-ready
+        exit 0
+      changed_when: true
+
+    - name: Remove the crypttab entries
       ansible.builtin.lineinfile:
         path: /etc/crypttab
-        regexp: '^coffre\s'
+        regexp: '^(coffre|essai)\s'
         state: absent
       failed_when: false
-    - name: Remove fstab entry
+
+    - name: Remove the fstab entries
       ansible.builtin.lineinfile:
         path: /etc/fstab
-        regexp: '^/dev/mapper/coffre\s'
+        regexp: '\s/mnt/(coffre|essai)\s'
         state: absent
       failed_when: false
+
+    - name: Let systemd forget the removed entries
+      ansible.builtin.command: systemctl daemon-reload
+      changed_when: false
