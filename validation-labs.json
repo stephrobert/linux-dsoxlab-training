@@ -489,11 +489,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "4/4",
-      "duree_s": 32.0,
+      "tests": "7/7",
+      "duree_s": 47.0,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l2-lvm-extend-persist": {
       "id": "l2-lvm-extend-persist",
@@ -550,10 +550,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 19.6,
+      "duree_s": 27.1,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l2-raid-mdadm": {
       "id": "l2-raid-mdadm",
@@ -597,11 +597,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "4/4",
-      "duree_s": 18.2,
+      "tests": "5/5",
+      "duree_s": 29.2,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l2-swap-management": {
       "id": "l2-swap-management",
@@ -621,11 +621,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "4/4",
-      "duree_s": 19.9,
+      "tests": "6/6",
+      "duree_s": 43.7,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l3-app-constraints": {
       "id": "l3-app-constraints",
