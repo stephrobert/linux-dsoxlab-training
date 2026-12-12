@@ -1,15 +1,20 @@
 ---
-# Reset idempotent : retire panic=10 des noyaux et de /etc/default/grub.
+# Reset idempotent : retire tout panic= et audit= des entrées de démarrage, de
+# GRUB_CMDLINE_LINUX et de /etc/kernel/cmdline, ce qui rend la ligne de
+# commande de l'image. C'est aussi le point de départ du cours, qui s'ouvre sur
+# dsoxlab clean. Joué par dsoxlab clean.
 - name: Cleanup grub-kernel-args lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Remove panic=10 everywhere
-      ansible.builtin.shell:
-        cmd: |
-          grubby --update-kernel=ALL --remove-args="panic=10" 2>/dev/null || true
-          sed -i 's/ *panic=10//g' /etc/default/grub 2>/dev/null || true
-          sed -i '/^GRUB_CMDLINE_LINUX="\s*"$/d' /etc/default/grub 2>/dev/null || true
-        chdir: /
+    - name: Remove every panic= and audit= written by grubby
+      ansible.builtin.command:
+        argv: [grubby, --update-kernel=ALL, --remove-args=panic audit]
       changed_when: false
+
+    - name: Remove any panic= or audit= left in /etc/default/grub by hand
+      ansible.builtin.replace:
+        path: /etc/default/grub
+        regexp: ' (panic|audit)=[^ "]*'
+        replace: ''

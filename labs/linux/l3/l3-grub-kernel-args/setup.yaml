@@ -1,6 +1,9 @@
 ---
-# État initial : grubby installé, aucun paramètre panic=10. L'apprenant l'ajoute
-# de façon persistante (noyau courant + futurs). Joué par dsoxlab run.
+# État initial : une intervention à moitié faite. Quelqu'un a voulu poser
+# panic=10 et a tapé panic=100 dans /etc/default/grub seulement ; il a aussi
+# laissé audit=0 sur les entrées de démarrage, dans GRUB_CMDLINE_LINUX et dans
+# /etc/kernel/cmdline (grubby --update-kernel=ALL écrit les trois). Joué par
+# dsoxlab run.
 - name: Setup grub-kernel-args lab
   hosts: lab_target
   become: true
@@ -11,20 +14,26 @@
         name: grubby
         state: present
 
-    - name: Clean any prior panic=10 (kernels + /etc/default/grub)
-      ansible.builtin.shell:
-        cmd: |
-          grubby --update-kernel=ALL --remove-args="panic=10" 2>/dev/null || true
-          sed -i 's/ *panic=10//g' /etc/default/grub
-          sed -i '/^GRUB_CMDLINE_LINUX="\s*"$/d' /etc/default/grub
-        chdir: /
+    - name: Start from a clean command line (no panic=, no audit=)
+      ansible.builtin.command:
+        argv: [grubby, --update-kernel=ALL, --remove-args=panic audit]
       changed_when: false
+
+    - name: Leave audit=0 everywhere grubby writes
+      ansible.builtin.command:
+        argv: [grubby, --update-kernel=ALL, --args=audit=0]
+      changed_when: true
+
+    - name: Leave a typo in /etc/default/grub only (panic=100 instead of panic=10)
+      ansible.builtin.lineinfile:
+        path: /etc/default/grub
+        regexp: '^(GRUB_CMDLINE_LINUX="[^"]*)"$'
+        line: '\1 panic=100"'
+        backrefs: true
 
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Ajoute le paramètre noyau panic=10 (reboot 10 s après un panic) de façon
-          PERSISTANTE : sur les noyaux existants avec
-          grubby --update-kernel=ALL --args="panic=10", ET pour les futurs noyaux
-          en l'ajoutant à GRUB_CMDLINE_LINUX dans /etc/default/grub. Vérifie avec
-          grubby --info=DEFAULT.
+          Sur alma-rhcsa-1.lab, une intervention sur la ligne de commande du noyau
+          est restée à moitié faite. Lisez l'énoncé du challenge, et relisez les
+          trois emplacements avant toute modification.

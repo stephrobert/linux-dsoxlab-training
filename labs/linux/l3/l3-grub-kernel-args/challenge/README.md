@@ -1,39 +1,42 @@
-# A kernel parameter that sticks
+# Finish a change of the kernel command line
 
 ## The situation
 
-You need the kernel to reboot automatically ten seconds after a panic
-(`panic=10`) — and it must hold across reboots **and** kernel updates. Editing the
-live `/proc/cmdline` is impossible; the parameter belongs in the **bootloader**.
+On `alma-rhcsa-1.lab`, someone was supposed to make the machine reboot ten
+seconds after a *kernel panic*, with the kernel parameter `panic=10`. They
+stopped halfway: a typo in one file, nothing elsewhere. They also left
+`audit=0`, which switches kernel auditing off, and has no business on this
+server.
 
-The point: a kernel parameter has to reach two distinct populations, the kernels
-already installed and the ones installed tomorrow. Nothing guarantees a single
-move covers both, and on a distribution using BLS boot entries that is exactly
-where the trap springs.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/secure/grub/
+Related lesson:
+https://www.stephane-robert.info/en/docs/linux/operate/kernel-boot-parameters/
 
 ## What is asked
 
-### Mission
+On `alma-rhcsa-1.lab`, the kernel command line lives in three places. In each
+of them:
 
-Add the kernel parameter `panic=10` persistently.
+1. Every boot entry carries `panic=10`, exactly, and keeps `root=` and `ro`.
+2. `GRUB_CMDLINE_LINUX`, in `/etc/default/grub`, carries `panic=10`, and no
+   other value of `panic`.
+3. `/etc/kernel/cmdline`, the template of kernels installed later, carries
+   `panic=10`.
+4. `audit=0` no longer appears in any of the three.
 
-### Goal (expected state)
+## Constraints
 
-1. The default kernel's arguments include `panic=10`
-   (`grubby --info=DEFAULT`).
-2. `/etc/default/grub` contains `panic=10` (for future kernels).
+- A boot entry without `root=` or without `ro` makes the machine unbootable:
+  read the three places again before you leave the session.
+- No reboot is asked. If you reboot anyway, wait about thirty seconds, then
+  connect again from your workstation with `dsoxlab ssh alma-rhcsa-1`.
+- The validation reads the three places, not the commands you typed.
 
-### Constraints
+## Validation
 
-- Both the current kernels (`grubby`) and the template (`/etc/default/grub`) must
-  have it — otherwise it's lost on the next kernel update.
-- Validation reads `grubby --info=DEFAULT` and `/etc/default/grub`.
-
-### Validation
+From your workstation:
 
 ```bash
 dsoxlab check l3-grub-kernel-args
 ```
+
+Stuck? `dsoxlab hint l3-grub-kernel-args` gives a hint, which costs points.
