@@ -1,44 +1,37 @@
-# Protéger les données au repos avec LUKS
+# Un coffre chiffré qui s'ouvre seul au démarrage
 
 ## La situation
 
-Sur **alma-rhcsa-1.lab**, un disque amovible va contenir des exports sensibles.
-Si le disque quitte les locaux, son contenu doit rester illisible. Vous le
-chiffrez avec **LUKS2** et le faites déverrouiller automatiquement au démarrage
-via un fichier-clé.
+Sur `alma-rhcsa-1.lab`, des exports sensibles vont être rangés sur la partition
+1 du disque de réserve, étiquetée `coffre`. Si le disque quitte la salle, son
+contenu doit rester illisible. La machine redémarre sans personne devant
+l'écran : le volume doit se déverrouiller et se monter seul.
 
-Le disque libre à traiter est désigné dans `/root/luks-disk.env`, et la clé qui
-servira à l'ouvrir est déjà déposée sur la machine.
+Un fichier-clé est déjà déposé sur la machine : `/root/coffre.key`, lisible par
+root seul.
 
-Méthode dans le guide associé :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/chiffrement-luks/
+## Ce qui est demandé
 
-## L2 : Chiffrer un disque avec LUKS
+1. La partition `coffre` est chiffrée en **LUKS2**, et `/root/coffre.key`
+   l'ouvre.
+2. Le volume est ouvert sous le nom `coffre`, porte un système de fichiers XFS,
+   et ce système de fichiers est monté sur `/mnt/coffre`.
+3. Au démarrage, le volume se déverrouille avec `/root/coffre.key`, sans
+   demander de phrase de passe, et se remonte sur `/mnt/coffre`. systemd a pris
+   en compte vos changements.
+4. L'en-tête LUKS de la partition est sauvegardé dans `/root/coffre-entete.img`.
 
-### Mission
+## Contraintes
 
-Un disque libre est disponible sur **alma-rhcsa-1.lab** (son nom est dans
-`/root/luks-disk.env`), avec un fichier de clé `/root/luks.key`. Chiffre-le pour
-que ses données soient illisibles en cas de vol du disque.
+- Ne touchez pas à la partition 2 du disque, étiquetée `essai` : elle sert au
+  cours.
+- Ne redémarrez pas la machine : la validation lit les fichiers que le
+  démarrage utilisera.
+- La validation lit l'état de la machine, pas les commandes tapées.
 
-1. Formate le disque en **LUKS2** (utilise le fichier de clé).
-2. **Ouvre**-le sous `/dev/mapper/coffre`.
-3. Pose un système de fichiers **xfs** dessus et monte-le sur `/mnt/coffre`.
-4. Déclare-le dans **`/etc/crypttab`** pour qu'il se déverrouille au démarrage.
+## Validation
 
-### Contraintes
-
-- Le disque doit être en **LUKS version 2**.
-- `/dev/mapper/coffre` doit être ouvert et monté sur `/mnt/coffre`.
-- `/etc/crypttab` doit contenir l'entrée `coffre`.
-
-### Approche utile
-
-Les gestes se déduisent du guide compagnon, dont le lien figure dans le
-`## Rappel` du cours. Si tu bloques, `dsoxlab hint` les donne, au prix
-annoncé.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-luks-encryption

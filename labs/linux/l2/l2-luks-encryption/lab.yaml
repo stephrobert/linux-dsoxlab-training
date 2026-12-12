@@ -1,6 +1,6 @@
 id: l2-luks-encryption
 title: "Encrypt a disk with LUKS"
-description: "Encrypt a block device with LUKS2, open it, put a filesystem on it, mount it and make it unlock at boot via crypttab."
+description: "Encrypt a partition with LUKS2 and a key file, mount it, make it unlock and mount at boot without typing anything, and back up its header."
 section: l2
 lab_type: lab
 level: l2
@@ -12,7 +12,7 @@ skills:
   - crypttab
   - encryption-at-rest
 difficulty: intermediate
-estimated_time: 30m
+estimated_time: 45m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers

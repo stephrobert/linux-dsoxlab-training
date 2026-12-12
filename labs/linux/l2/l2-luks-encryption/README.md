@@ -1,619 +1,457 @@
-# Lab — Encrypt a disk with LUKS
+# Encrypt a disk with LUKS
 
-## Reminder
+LUKS encrypts a whole partition. On the disk, it writes a header that
+describes the encryption and keeps the encryption key, itself protected by one
+or more passphrases or key files. While the volume is closed, the partition
+only holds unreadable bytes. Once open, it shows up as a new device,
+`/dev/mapper/<name>`, on which you put a filesystem as on any disk.
 
-[**Disk encryption with LUKS**](https://www.stephane-robert.info/en/docs/linux/storage/luks-encryption/)
+The course encrypts partition 2 of the spare disk, labelled `essai`, and mounts
+it on `/mnt/essai`. The challenge is about partition 1, labelled `coffre`: do
+not touch it during the course.
 
-LUKS encrypts a block device: without the key, the data is unreadable. The
-order is always format -> open -> mkfs on the mapping -> mount. Persistence is
-declared in `/etc/crypttab` (which creates `/dev/mapper/...`) plus `/etc/fstab`.
+Related page: [Encrypt a disk with LUKS](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/chiffrement-luks/).
 
-## The course
+## 🔧 Before you start
 
-The examples below work on a 256 MiB demonstration container
-`/srv/archives.img`, opened under the name `voute` and mounted on
-`/mnt/archives`: the challenge will give you another device, another mapping
-name, another mount point and another filesystem. The point is to learn the
-method, not to copy a line.
-
-> **`cryptsetup luksFormat` destroys the content of the target device, with no
-> way back.** Before each command in this course, identify the target with
-> `lsblk` and `losetup -a`, and act only on a device you created yourself.
-> Picking the wrong disk means losing its content.
-
-### Where the machine stands
-
-The tool is called `cryptsetup`. On a minimal AlmaLinux image it is not
-installed:
+If you follow this course in the learning workspace (TUI), the lab is already
+started. Otherwise, start it from your computer:
 
 ```bash
-cryptsetup --version          # "command not found" before installation
-sudo dnf -y install cryptsetup
+dsoxlab run l2-luks-encryption
 ```
 
-Once present, it prints its version and the compiled-in features:
+Either way, the terminal stays on your computer.
+
+## 📚 1. Where to type
+
+Encrypting a partition wipes what it holds: identify the disk before touching
+it. First write down the name of your computer:
+
+```bash
+hostname
+```
+
+Then enter the lab machine and read its name:
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
+```
 
 ```text
-cryptsetup 2.8.1 flags: UDEV BLKID KEYRING FIPS KERNEL_CAPI PWQUALITY HW_OPAL
+alma-rhcsa-1.lab
 ```
 
-Remember the **`PWQUALITY`** flag: this build refuses passphrases it considers
-too weak, which is checked further down.
-
-Then look at which devices exist, and which ones are free:
+The prompt now shows `alma-rhcsa-1`. Everything that follows is typed
+**there**.
 
 ```bash
 lsblk
-sudo losetup -a
 ```
 
-### The demonstration medium: a container file
+Question: which disk holds `/`? Which partitions are free?
 
-You do not need a spare disk to learn: LUKS encrypts a **file** just as well,
-presented to the kernel as a block device by `losetup`.
-
-```bash
-sudo dd if=/dev/zero of=/srv/archives.img bs=1M count=256 status=none
-sudo losetup --find --show /srv/archives.img
-```
+**Answer:**
 
 ```text
-/dev/loop1
+vda    252:0    0   20G  0 disk
+├─vda1 252:1    0    1M  0 part
+├─vda2 252:2    0  200M  0 part /boot/efi
+├─vda3 252:3    0    1G  0 part /boot
+└─vda4 252:4    0 18.8G  0 part /
+vdb    252:16   0   10G  0 disk
+├─vdb1 252:17   0    1G  0 part
+└─vdb2 252:18   0    1G  0 part
 ```
 
-`--find` takes the first free loop number, `--show` prints it. **Note that
-name, it is your target for everything that follows.** Check straight away that
-it points to your file, and to nothing else:
+`vda` holds the system. `vdb1` and `vdb2` are free: `vdb1` is for the
+challenge, `vdb2` for the course.
+
+## 📚 2. Encrypt the partition
+
+`cryptsetup luksFormat` writes the LUKS header and cuts access to everything
+the partition held. `--type luks2` picks version 2 of the format. Choose a
+passphrase, and remember it for the rest of the course:
 
 ```bash
-sudo losetup -a
-lsblk
+sudo cryptsetup luksFormat --type luks2 /dev/vdb2
 ```
-
-```text
-/dev/loop1: [64516]:8590690 (/srv/archives.img)
-```
-
-```text
-NAME    MAJ:MIN RM  SIZE RO TYPE  MOUNTPOINTS
-loop1     7:1    0  256M  0 loop
-```
-
-### Encrypt the volume: `luksFormat`
-
-The order is fixed: **format, open, create the filesystem on the mapping,
-mount**. The filesystem always goes on `/dev/mapper/...`, never on the raw
-encrypted device.
-
-```bash
-sudo cryptsetup luksFormat --type luks2 /dev/loop1
-```
-
-The command warns, requires a confirmation in capital letters, then asks for
-the passphrase twice:
 
 ```text
 WARNING!
 ========
-This will overwrite data on /dev/loop1 irrevocably.
+This will overwrite data on /dev/vdb2 irrevocably.
 
-Are you sure? (Type 'yes' in capital letters): Enter passphrase for /srv/archives.img:
+Are you sure? (Type 'yes' in capital letters): YES
+Enter passphrase for /dev/vdb2:
 Verify passphrase:
 ```
 
-Two details to read in this output. The expected word is indeed **`YES`** in
-capitals, a lowercase `yes` is not accepted. And the second prompt names
-`/srv/archives.img`, not `/dev/loop1`: `cryptsetup` traces back to the file
-behind the loop device, which is a free confirmation that you are targeting the
-right medium.
+The confirmation requires `YES` in capital letters: a lowercase `yes` cancels.
+The passphrase is not shown while you type it.
 
-The passphrase itself is filtered. With five characters:
+## 📚 3. Read the header
 
-```text
-Password quality check failed:
- The password is shorter than 8 characters
-```
-
-This is the `PWQUALITY` flag seen above: `cryptsetup` delegates to
-`libpwquality` and refuses anything under 8 characters. The format does not
-happen, the return code is `2`.
-
-The device then carries a LUKS signature:
+`luksDump` shows the header. Questions: which LUKS version? How many key slots
+are used?
 
 ```bash
-sudo blkid /dev/loop1
+sudo cryptsetup luksDump /dev/vdb2
 ```
 
-```text
-/dev/loop1: UUID="ce57a15e-cd9b-463b-975c-3a1c9b7b2736" TYPE="crypto_LUKS"
-```
+**Answer:**
 
-### Read the header: `luksDump`
-
-This is the command that proves what you created, rather than assuming it.
-
-```bash
-sudo cryptsetup luksDump /dev/loop1
-```
+Excerpt:
 
 ```text
 LUKS header information
 Version:       	2
-Epoch:         	3
-Metadata area: 	16384 [bytes]
-Keyslots area: 	16744448 [bytes]
-UUID:          	ce57a15e-cd9b-463b-975c-3a1c9b7b2736
-Label:         	(no label)
+UUID:          	95eafb9b-5ab8-4337-8fab-f39bad3b62ed
 
 Data segments:
   0: crypt
 	offset: 16777216 [bytes]
-	length: (whole device)
 	cipher: aes-xts-plain64
-	sector: 512 [bytes]
 
 Keyslots:
   0: luks2
-	Key:        512 bits
-	Cipher:     aes-xts-plain64
-	Cipher key: 512 bits
-	PBKDF:      argon2id
-	Time cost:  54
-	Memory:     136594
-	Threads:    2
-	AF stripes: 4000
-	AF hash:    sha256
 ```
 
-(excerpt: salts and digests have been removed.)
+LUKS2, a single slot in use, slot 0: the one of your passphrase. Data starts
+16 MiB from the start of the partition: the header takes what comes before.
+Your UUID differs.
 
-What this output establishes, without anything special being asked for:
-
-- **`Version: 2`**: this really is LUKS2. The guide recalls that it is the
-  default format since `cryptsetup` 2.1, with a header stored twice and up to
-  32 key slots, against 8 for LUKS1.
-- **`aes-xts-plain64`** with a **512-bit key**: XTS uses two keys, so this is
-  AES-256 and not some hypothetical AES-512.
-- **`argon2id`** for key derivation, designed to resist GPU cracking, where
-  LUKS1 was limited to PBKDF2. The `Time cost`, `Memory` and `Threads` lines
-  are calibrated at creation time according to the machine: that is what makes
-  opening deliberately slow.
-- **`offset: 16777216 [bytes]`**: the data starts **16 MiB** from the
-  beginning. Everything before that is the header, and its size explains what
-  follows.
-
-### Open, format, mount
+Predict what `blkid` will say about the type of the partition:
 
 ```bash
-sudo cryptsetup open /dev/loop1 voute
+sudo blkid /dev/vdb2
+```
+
+**Answer:**
+
+```text
+/dev/vdb2: UUID="95eafb9b-5ab8-4337-8fab-f39bad3b62ed" TYPE="crypto_LUKS" PARTLABEL="essai" PARTUUID="78befc8a-5d36-4f41-9ca3-04e0b21b6afb"
+```
+
+`crypto_LUKS`, with the UUID of the header. There is no filesystem yet: it
+goes on the open volume, not on the partition.
+
+## 📚 4. Open, format, mount
+
+`cryptsetup open` decrypts the partition and presents it under the chosen
+name:
+
+```bash
+sudo cryptsetup open /dev/vdb2 essai
+lsblk /dev/vdb
 ```
 
 ```text
-Enter passphrase for /srv/archives.img:
+NAME      MAJ:MIN RM  SIZE RO TYPE  MOUNTPOINTS
+vdb       252:16   0   10G  0 disk
+├─vdb1    252:17   0    1G  0 part
+└─vdb2    252:18   0    1G  0 part
+  └─essai 253:0    0 1008M  0 crypt
 ```
 
-The decrypted mapping appears under `/dev/mapper/`:
+Question: why is `essai` 1008 MiB and not 1 GiB?
+
+**Answer:** the 16 MiB of the header are not available for data.
+
+Your turn: put an XFS filesystem on the open volume, mount it on `/mnt/essai`,
+then write with `vi` a file `/mnt/essai/temoin.txt` holding the line
+`ligne témoin du cours`.
+
+**Answer:**
 
 ```bash
-lsblk
-ls -l /dev/mapper/
+sudo mkfs.xfs /dev/mapper/essai
+sudo mkdir /mnt/essai
+sudo mount /dev/mapper/essai /mnt/essai
+sudo vi /mnt/essai/temoin.txt
 ```
 
-```text
-NAME    MAJ:MIN RM  SIZE RO TYPE  MOUNTPOINTS
-loop1     7:1    0  256M  0 loop
-└─voute 253:0    0  240M  0 crypt
-```
+The filesystem goes on `/dev/mapper/essai`, never on `/dev/vdb2`: formatting
+the partition would destroy the LUKS header.
 
-```text
-lrwxrwxrwx. 1 root root 7 Jul 22 12:39 voute -> ../dm-0
-```
+## 📚 5. Check that encryption protects
 
-The container is 256 MiB, the mapping only **240**: the missing 16 MiB are
-exactly the header spotted in `luksDump`. It is a fixed cost, negligible on a
-real disk, very visible on a small container.
-
-`cryptsetup status` gives the full view of the open mapping:
+`grep -a` also searches a binary file, and `-c` counts the matching lines.
+First write to disk what is still in memory, then search for the witness line
+in the open volume:
 
 ```bash
-sudo cryptsetup status voute
-```
-
-```text
-/dev/mapper/voute is active.
-  type:    LUKS2
-  cipher:  aes-xts-plain64
-  keysize: 512 [bits]
-  key location: keyring
-  device:  /dev/loop1
-  loop:    /srv/archives.img
-  sector size:  512 [bytes]
-  offset:  32768 [512-byte units] (16777216 [bytes])
-  size:    491520 [512-byte units] (251658240 [bytes])
-  mode:    read/write
-```
-
-What remains is to put a filesystem **on the mapping**, then mount it:
-
-```bash
-sudo mkfs.ext4 /dev/mapper/voute
-sudo mkdir -p /mnt/archives
-sudo mount /dev/mapper/voute /mnt/archives
-findmnt -n /mnt/archives
-```
-
-```text
-/mnt/archives /dev/mapper/voute ext4 rw,relatime,seclabel
-```
-
-Two stacked layers, which `lsblk -f` shows clearly:
-
-```bash
-lsblk -f /dev/loop1
-```
-
-```text
-NAME    FSTYPE      FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
-loop1   crypto_LUKS 2           ce57a15e-cd9b-463b-975c-3a1c9b7b2736
-└─voute ext4        1.0         ba884bb7-2159-4d7e-b126-ea2f11fc3318  202.9M     0% /mnt/archives
-```
-
-**Two different UUIDs, and the distinction matters for what follows**: the one
-of the encrypted container (`crypto_LUKS`) is for `/etc/crypttab`, the one of
-the filesystem is for `/etc/fstab` when mounting by UUID. Confusing them is the
-classic mistake.
-
-### Check that the encryption really protects
-
-There is no need to take it on trust. Write a marker in the volume, then look
-for it in the raw container:
-
-```bash
-echo "SECRET-DE-DEMONSTRATION-42" | sudo tee /mnt/archives/dossier.txt
-sudo sync
-sudo grep -c "SECRET-DE-DEMONSTRATION" /srv/archives.img
-```
-
-```text
-0
-```
-
-Zero occurrences, while the volume is **still mounted** and the file is
-perfectly readable with `cat`. To be sure the search method is not at fault,
-the same test on an unencrypted container does return a match:
-
-```bash
-sudo dd if=/dev/zero of=/srv/temoin.img bs=1M count=32 status=none
-sudo mkfs.ext4 -q /srv/temoin.img
-sudo mkdir -p /mnt/temoin && sudo mount -o loop /srv/temoin.img /mnt/temoin
-echo "SECRET-DE-DEMONSTRATION-42" | sudo tee /mnt/temoin/dossier.txt >/dev/null
-sudo sync && sudo umount /mnt/temoin
-sudo grep -c "SECRET-DE-DEMONSTRATION" /srv/temoin.img
+sync
+sudo grep -a -c "ligne témoin" /dev/mapper/essai
 ```
 
 ```text
 1
 ```
 
-The plaintext control returns the pattern, the encrypted container does not.
-Now close the volume:
+Predict: how many times will it be found when reading the partition directly?
 
 ```bash
-sudo umount /mnt/archives
-sudo cryptsetup close voute
-lsblk -f /dev/loop1
+sudo grep -a -c "ligne témoin" /dev/vdb2
 ```
+
+**Answer:**
 
 ```text
-NAME  FSTYPE      FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
-loop1 crypto_LUKS 2           ce57a15e-cd9b-463b-975c-3a1c9b7b2736
+0
 ```
 
-The filesystem has disappeared from the display, along with its UUID. It is
-still there, but unreadable: without the key, the kernel only sees a
-`crypto_LUKS`.
+The same byte is written twice: in clear in the open volume, encrypted on the
+partition. Someone who takes the disk away only has the partition.
 
-The unmount order is not negotiable. Trying to close a volume that is still
-mounted fails cleanly:
+## 📚 6. Add a key file
+
+At boot, nobody will type the passphrase. A key file replaces it: a file of
+random data, readable by root only, added in a second slot of the header. `dd`
+copies 4 blocks of 512 bytes from the random generator into the file:
 
 ```bash
-sudo cryptsetup close voute
+sudo dd if=/dev/urandom of=/root/essai.key bs=512 count=4
+sudo chmod 0400 /root/essai.key
 ```
 
-```text
-Device voute is still in use.
-```
-
-### Add a key file and manage the slots
-
-LUKS2 keeps several independent keys in *key slots*: enough to give personal
-access to several administrators, then revoke one without touching the others.
-For unlocking without typing anything, you enrol a **key file** rather than a
+`luksAddKey` adds a key. It first asks for a key that is already valid, your
 passphrase:
 
 ```bash
-sudo dd if=/dev/urandom of=/root/archives.key bs=512 count=4
-sudo chmod 0400 /root/archives.key
-sudo cryptsetup luksAddKey /dev/loop1 /root/archives.key
+sudo cryptsetup luksAddKey /dev/vdb2 /root/essai.key
 ```
 
 ```text
 Enter any existing passphrase:
 ```
 
-The prompt says the essential thing: to **add** a key, you must already know a
-valid one. LUKS does not let you enrol a key on a volume you do not already
-have access to.
+Read the key slots again with `luksDump`. Question: how many are used now?
 
-The `chmod 0400` is not decorative: this file opens the volume just as well as
-the passphrase. Readable by everyone, it cancels the whole benefit of the
-encryption.
+**Answer:**
 
-The occupied slots are read in `luksDump`:
-
-```bash
-sudo cryptsetup luksDump /dev/loop1 | grep -E "^  [0-9]+: luks2"
-```
+Excerpt:
 
 ```text
+Keyslots:
   0: luks2
   1: luks2
 ```
 
-The volume now opens without any input:
+Two: slot 0 for the passphrase, slot 1 for the key file. Either one opens the
+volume.
+
+`--test-passphrase` checks that a key opens the volume, without opening
+anything. Predict the answer for the course key file, then for the challenge
+one:
 
 ```bash
-sudo cryptsetup open /dev/loop1 voute --key-file /root/archives.key
+sudo cryptsetup open --test-passphrase --key-file /root/essai.key /dev/vdb2
+echo $?
+sudo cryptsetup open --test-passphrase --key-file /root/coffre.key /dev/vdb2
+echo $?
 ```
 
-The other operations follow the same logic:
-
-```bash
-sudo cryptsetup luksAddKey    /dev/loop1        # add a passphrase
-sudo cryptsetup luksChangeKey /dev/loop1        # replace a passphrase
-sudo cryptsetup luksRemoveKey /dev/loop1        # remove the passphrase entered
-sudo cryptsetup luksKillSlot  /dev/loop1 2      # remove slot number 2
-```
-
-`luksKillSlot` also requires a valid key **other** than the one in the targeted
-slot, hence the `--key-file` below:
-
-```bash
-sudo cryptsetup luksKillSlot /dev/loop1 2 --key-file /root/archives.key
-sudo cryptsetup luksDump /dev/loop1 | grep -E "^  [0-9]+: luks2"
-```
+**Answer:**
 
 ```text
-  0: luks2
-  1: luks2
-```
-
-### Back up the header, and why it is vital
-
-The header contains the encrypted keys. **If it is lost or corrupted, the data
-is lost**, even with the right passphrase. An accidental write at the start of
-the device is enough, and that is exactly what happens when you run a `mkfs` on
-the raw encrypted device instead of the mapping.
-
-```bash
-sudo mkdir -p /root/secours
-sudo cryptsetup luksHeaderBackup /dev/loop1 --header-backup-file /root/secours/archives-header.img
-sudo ls -l --block-size=M /root/secours/archives-header.img
-```
-
-```text
--r--------. 1 root root 16M Jul 22 12:44 /root/secours/archives-header.img
-```
-
-Sixteen megabytes, the header size noted in `luksDump`. Note that `cryptsetup`
-creates the file as `0400` itself: it knows this file is sensitive.
-
-How sensitive? Let us check the guide's warning, which says that a header
-backup remains usable with a passphrase that was **valid at backup time**, even
-if it has been removed since. Remove the passphrase from slot 0:
-
-```bash
-sudo cryptsetup luksRemoveKey /dev/loop1
-sudo cryptsetup luksDump /dev/loop1 | grep -E "^  [0-9]+: luks2"
-sudo cryptsetup open --test-passphrase /dev/loop1
-```
-
-```text
-  1: luks2
+0
 ```
 
 ```text
 No key available with this passphrase.
 ```
 
-Slot 0 has indeed disappeared and the passphrase is now useless. Now restore
-the backup taken before the removal:
+```text
+2
+```
+
+The course file is in a slot, the challenge file in none.
+
+## 📚 7. Back up the header
+
+The encryption key only exists in the header. If its first megabytes are
+overwritten, by a `mkfs` or a `dd` on the wrong partition, no passphrase will
+ever open the volume again. A header backup is made once, stored off the
+machine, and protected like a key:
 
 ```bash
-sudo cryptsetup luksHeaderRestore /dev/loop1 --header-backup-file /root/secours/archives-header.img
-sudo cryptsetup luksDump /dev/loop1 | grep -E "^  [0-9]+: luks2"
-sudo cryptsetup open --test-passphrase /dev/loop1 ; echo "rc=$?"
+sudo cryptsetup luksHeaderBackup /dev/vdb2 --header-backup-file /root/essai-entete.img
+sudo stat -c %s /root/essai-entete.img
 ```
 
 ```text
-  0: luks2
-  1: luks2
+16777216
 ```
 
-```text
-rc=0
-```
-
-The "revoked" passphrase reopens the volume. **A `luksRemoveKey` therefore
-protects in no way against an old header backup.** Treat these backups like the
-data itself: encrypted, offline, and destroyed once they are out of date.
-
-`--test-passphrase` is worth remembering along the way: it checks a key without
-creating any mapping, it is the safest diagnostic tool.
-
-### Unlock at boot: `crypttab` then `fstab`
-
-Two files, two distinct roles. **`/etc/crypttab` creates the mapping**,
-**`/etc/fstab` mounts that mapping**. You never put the raw encrypted device in
-`fstab`.
-
-The `crypttab` line has four fields: mapping name, device, key, options.
+16 MiB, the size of the header. `cryptsetup` creates the file readable by root
+only. Predict: which UUID will `luksDump` show on this file?
 
 ```bash
-sudo cryptsetup luksUUID /dev/loop1
+sudo cryptsetup luksDump /root/essai-entete.img
 ```
+
+**Answer:** the same as the partition's:
 
 ```text
-ce57a15e-cd9b-463b-975c-3a1c9b7b2736
+UUID:          	95eafb9b-5ab8-4337-8fab-f39bad3b62ed
 ```
 
-```text title="/etc/crypttab"
-voute UUID=ce57a15e-cd9b-463b-975c-3a1c9b7b2736 /root/archives.key luks
+`luksDump` reads a backup like a partition. The backup also keeps the key
+slots of that moment: a key removed later still opens the volume with an old
+backup.
+
+## 📚 8. Unlock and mount at boot
+
+Two files come into play at boot, in this order. `/etc/crypttab` says which
+volumes to open, and with which key; `/etc/fstab` says what to mount. A
+`crypttab` line holds the volume name, the partition, the key and options.
+
+Read the LUKS UUID of the partition:
+
+```bash
+sudo cryptsetup luksUUID /dev/vdb2
 ```
 
-The third field is the path to the key file. The word **`none`** in its place
-asks for the passphrase interactively at boot.
+Your turn: with `sudo vi /etc/crypttab`, add the line that opens `essai` with
+the key file, filling the blanks:
 
-```text title="/etc/fstab"
-/dev/mapper/voute /mnt/archives ext4 defaults,nofail 0 2
+```text
+essai UUID=_____ _____ luks
 ```
 
-The **`nofail`** option prevents an absent or unlocked volume from blocking the
-boot: on removable media, it is indispensable.
+Then, with `sudo vi /etc/fstab`, add the line that mounts the open volume:
 
-You do not need to reboot to test. `systemd` generates one unit per `crypttab`
-line, which you can start by hand:
+```text
+/dev/mapper/essai /mnt/essai xfs defaults 0 0
+```
+
+**Answer:**
+
+```text
+essai UUID=95eafb9b-5ab8-4337-8fab-f39bad3b62ed /root/essai.key luks
+```
+
+With your UUID. According to `man crypttab`, with `none` instead of the key
+file, systemd looks for a file `essai.key` in `/etc/cryptsetup-keys.d/`; if
+there is none, the passphrase is typed at the console during boot, and nobody
+would answer.
+
+systemd reads both files to generate its units. Make it read them again, then
+check `fstab` and the unit generated for `essai`:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl start systemd-cryptsetup@voute.service
-sudo systemctl is-active systemd-cryptsetup@voute.service
-ls -l /dev/mapper/voute
+sudo findmnt --verify
+systemctl status systemd-cryptsetup@essai
 ```
 
 ```text
-active
-lrwxrwxrwx. 1 root root 7 Jul 22 12:44 /dev/mapper/voute -> ../dm-0
-```
-
-The mapping is created without anyone typing `cryptsetup open`: it really is
-the `crypttab` line doing the work. The mount is then tested by giving only the
-mount point, which forces `mount` to read `fstab`:
-
-```bash
-sudo mount /mnt/archives
-findmnt -n /mnt/archives
+Success, no errors or warnings detected
 ```
 
 ```text
-/mnt/archives /dev/mapper/voute ext4 rw,relatime,seclabel
+○ systemd-cryptsetup@essai.service - Cryptography Setup for essai
+     Loaded: loaded (/etc/crypttab; generated)
+     Active: inactive (dead)
 ```
 
-The generated unit is instructive, and can be read without installing
-anything:
+The unit exists, generated from `/etc/crypttab`. Question: why is it
+`inactive` while the volume is open?
+
+**Answer:** you opened the volume by hand, in step 4. The unit will only be
+used at the next boot.
+
+Reboot the machine. The connection drops:
 
 ```bash
-sudo systemctl cat systemd-cryptsetup@voute.service
+sudo systemctl reboot
+```
+
+Wait about twenty seconds, then enter the machine again and check, without
+opening anything by hand:
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+findmnt /mnt/essai
+cat /mnt/essai/temoin.txt
+systemctl status systemd-cryptsetup@essai
 ```
 
 ```text
-# /run/systemd/generator/systemd-cryptsetup@voute.service
-# Automatically generated by systemd-cryptsetup-generator
-...
-SourcePath=/etc/crypttab
-RequiresMountsFor=/root/archives.key
-BindsTo=dev-disk-by\x2duuid-ce57a15e\x2dcd9b\x2d463b\x2d975c\x2d3a1c9b7b2736.device
-```
-
-Three lessons. The unit lives in `/run/`, it is **regenerated at every
-`daemon-reload`**: do not edit it, fix `crypttab` instead. The
-`RequiresMountsFor` on the key file requires it to be on a filesystem that is
-**already mounted** when unlocking happens, which rules out putting it on the
-volume it is meant to open. And the `BindsTo` shows that the `crypttab` UUID is
-resolved through `/dev/disk/by-uuid/`: a typo in that UUID gives a unit that
-will wait for a device that never arrives.
-
-The guide adds one step this lab cannot verify: after a change, **regenerate
-the initramfs** so that unlocking works early at boot, with `sudo dracut
---force` on RHEL and AlmaLinux, or `sudo update-initramfs -u` on Debian and
-Ubuntu. It is indispensable as soon as the volume must be opened before the
-root filesystem is mounted.
-
-### What LUKS does not protect
-
-LUKS protects **at rest**. Once the volume is unlocked and mounted, the files
-are in plaintext for any authorised process, as the simple `cat` above shows on
-a volume whose raw content is nevertheless unreadable. LUKS answers disk theft,
-not intrusion on a running system.
-
-Encryption is also a matter of granularity: LUKS encrypts **the whole volume**,
-which suits a disk, a partition or swap. To encrypt a subfolder synchronised to
-a cloud, the guide points to a per-file tool such as `gocryptfs`, and advises
-against `eCryptfs`, which is deprecated.
-
-On the cost side, AES-NI acceleration makes the overhead negligible compared to
-the speed of a disk. The measurement takes one command, without touching
-storage:
-
-```bash
-cryptsetup benchmark
+TARGET     SOURCE            FSTYPE OPTIONS
+/mnt/essai /dev/mapper/essai xfs    rw,relatime,seclabel,attr2,inode64,logbufs=8,logbsize=32k,noquota
 ```
 
 ```text
-argon2id     52 iterations, 127546 memory, 4 parallel threads (CPUs) for 256-bit key (requested 2000 ms time)
-#     Algorithm |       Key |      Encryption |      Decryption
-        aes-cbc        256b      1298.5 MiB/s      5603.4 MiB/s
-        aes-xts        256b      8087.8 MiB/s      8237.9 MiB/s
-        aes-xts        512b      7439.7 MiB/s      7696.7 MiB/s
-    serpent-xts        512b       778.5 MiB/s       789.7 MiB/s
+ligne témoin du cours
 ```
 
-(excerpt, on this lab's VM.) `aes-xts` with a 512-bit key, the mode chosen by
-default, holds several gigabytes per second where `serpent-xts` tops out ten
-times lower. The default is not only safe, it is also the fastest.
+Excerpt:
 
-One last setting to know: **TRIM** is disabled by default on an encrypted
-volume, and `cryptsetup status` indeed shows no `discards` flag. Enabling it
-(`cryptsetup open --allow-discards`, or the `discard` option in `crypttab`)
-improves the performance of an SSD, but reveals at the physical level which
-blocks are in use. On a sensitive system, leave it disabled.
+```text
+● systemd-cryptsetup@essai.service - Cryptography Setup for essai
+     Loaded: loaded (/etc/crypttab; generated)
+```
 
-The guide finally describes **NBDE** (Clevis and Tang), which automatically
-unlocks a volume as long as the machine can reach a Tang server, without ever
-transmitting the key, as well as the TPM2-bound variant. The `clevis` and
-`tang` packages are not present on this VM: this is reading, not a hands-on
-part of this lab.
+The `Active` line now shows `active (exited)`. The volume was opened by the key
+file and mounted, without typing anything.
 
-### Troubleshooting
+## 📚 9. What LUKS does not protect
 
-| Symptom | Likely cause |
-|---|---|
-| `Password quality check failed: The password is shorter than 8 characters` | `cryptsetup` is built with `PWQUALITY`: at least 8 characters are required |
-| `No key available with this passphrase` | wrong passphrase, or deleted slot: check with `luksDump` and `open --test-passphrase` |
-| `Device voute already exists` | the mapping is already open: `cryptsetup close voute` before reopening |
-| `Device voute is still in use` | the volume is still mounted: `umount` first, `close` afterwards |
-| `luksAddKey` does not complete | you must supply an **already valid** key to enrol a new one |
-| The mapping is smaller than the device | normal: the LUKS2 header takes the first 16 MiB |
-| `mkfs` destroyed the volume | the filesystem was put on the raw device, not on `/dev/mapper/...` |
-| The volume is not unlocked at boot | missing or faulty `crypttab` line, or initramfs not regenerated (`dracut --force`) |
-| The `systemd-cryptsetup@…` unit stays pending | the `crypttab` UUID matches no device: compare with `cryptsetup luksUUID` |
-| The key file is not found at boot | it is on a filesystem not yet mounted at that stage |
-| Data unreadable after a header incident | restore with `cryptsetup luksHeaderRestore` |
-| Opening is slow | `argon2id` deliberately consumes RAM and CPU, this is the brute-force protection |
+LUKS protects the data while the volume is **closed**: a disk taken away on
+its own, a machine switched off. Once open, `/dev/mapper/essai` reads like any
+disk, for any user who has rights on the files.
 
-To undo everything and start from scratch:
+The key file is stored on `/`, a disk that is not encrypted here. Whoever
+takes the whole machine takes the key with the disk. Automatic unlocking
+therefore protects the spare disk stolen on its own, not the whole machine
+stolen.
+
+## 📚 10. Clean up and open the challenge
+
+With `sudo vi`, remove the `essai` line from `/etc/crypttab` and the
+`/mnt/essai` line from `/etc/fstab`. Then make systemd read them again, close
+the volume and erase the header:
 
 ```bash
-sudo umount /mnt/archives
-sudo systemctl stop systemd-cryptsetup@voute.service   # or: sudo cryptsetup close voute
-sudo sed -i '/^voute /d' /etc/crypttab
-sudo sed -i '\|^/dev/mapper/voute |d' /etc/fstab
 sudo systemctl daemon-reload
-sudo losetup -d /dev/loop1
-sudo rm -f /srv/archives.img /root/archives.key /root/secours/archives-header.img
-sudo rmdir /root/secours /mnt/archives
+sudo umount /mnt/essai
+sudo cryptsetup close essai
+sudo wipefs -a /dev/vdb2
+sudo rm /root/essai.key /root/essai-entete.img
+sudo rmdir /mnt/essai
 ```
 
-The `losetup -d` is not a detail: without it, the loop stays attached to a
-deleted file and occupies a device number until reboot. Check the return to the
-starting point with `lsblk`, `sudo losetup -a` and `sudo dmsetup ls`.
+`wipefs -a` erases the LUKS signatures of the partition:
+
+```text
+/dev/vdb2: 6 bytes were erased at offset 0x00000000 (crypto_LUKS): 4c 55 4b 53 ba be
+/dev/vdb2: 6 bytes were erased at offset 0x00004000 (crypto_LUKS): 53 4b 55 4c ba be
+```
+
+Go back to your computer, then reset the lab:
+
+```bash
+exit
+dsoxlab clean l2-luks-encryption
+dsoxlab run l2-luks-encryption
+```
+
+## 🎯 The challenge
+
+Enter `alma-rhcsa-1.lab` again with `dsoxlab ssh alma-rhcsa-1` and follow the
+challenge statement (`dsoxlab challenge`, run from your computer). When you are
+done, go back to your computer with `exit`, then click **4 Check** in the
+learning workspace, or run `dsoxlab check l2-luks-encryption`.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| `lsblk` does not show `vdb` | the commands are typed on your computer | `hostname`, then `dsoxlab ssh alma-rhcsa-1` |
+| `Operation aborted.` after `luksFormat` | the confirmation was not `YES` in capitals | run it again and type `YES` |
+| `No key available with this passphrase.` | the key is in no slot | read the slots with `luksDump`, add the key with `luksAddKey` |
+| `Unit systemd-cryptsetup@<name>.service could not be found.` | systemd has not read `/etc/crypttab` again, or the name differs | `sudo systemctl daemon-reload`, then check the first column of `crypttab` |
+| `/dev/mapper/<name>` is missing after boot | wrong `crypttab` line: UUID, key path | compare the UUID with `cryptsetup luksUUID` |
