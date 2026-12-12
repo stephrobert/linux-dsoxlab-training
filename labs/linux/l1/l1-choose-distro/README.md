@@ -61,7 +61,13 @@ the `suse` family. `ID_LIKE` gives the family. When it lists several names,
 take the first one that is a family: `debian`, `rhel`, `suse`, `arch` or
 `alpine`. For Rocky, it is `rhel`. A distribution derived from Ubuntu often
 writes `ID_LIKE="ubuntu debian"`: `ubuntu` is not a family, the family is
-`debian`.
+`debian`. If the `ID_LIKE` line names no family, the family is in the `ID`
+line. That is the case of Red Hat Enterprise Linux 10:
+
+```text
+ID="rhel"
+ID_LIKE="centos fedora"
+```
 
 A distribution with no `ID_LIKE` line is itself at the head of its family.
 That is the case of Debian: its `/etc/os-release` holds `ID=debian` and no
