@@ -1,345 +1,362 @@
-# Lab — créer un compte local
+# Créer, modifier et retirer un compte local
 
-## Rappel
+Un compte local tient en quelques lignes : une dans `/etc/passwd` (nom, UID,
+groupe primaire, dossier personnel, shell), une dans `/etc/shadow` (mot de passe
+et dates), et une mention dans `/etc/group` pour chaque groupe secondaire. Créer,
+modifier ou retirer un compte, c'est changer ces lignes avec `useradd`,
+`usermod` et `userdel`, sans les éditer à la main.
 
-[**Utilisateurs et groupes sur le guide compagnon**](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/utilisateurs-groupes/)
+Le cours travaille avec les comptes `lea` et `tom` et les groupes `labo`,
+`revue` et `docs`. Le challenge porte sur `alice`, `marc` et `paul` : n'y
+touchez pas pendant le cours.
 
-`useradd -u <uid> -m -d <home> -s <shell> -g <primaire> -G <secondaire> <nom>`
-crée un compte avec une identité complète. Un utilisateur a **un seul groupe
-primaire** (`-g`) et un nombre quelconque de **groupes secondaires** (`-G`).
-Ensuite, `usermod -aG <groupe> <user>` ajoute un groupe : le `-a` est vital, sans
-lui tu remplaces tous les groupes secondaires. `id` et `getent passwd`
-inspectent le résultat.
+Page associée : [Gérer les utilisateurs et les groupes](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/utilisateurs-groupes/).
 
-## Le cours
+## 🔧 Avant de commencer
 
-Les exemples ci-dessous créent les comptes `lucien` et `hector` dans les groupes
-`bureau`, `archives` et `impression` : le challenge, lui, vous demandera un autre
-compte, un autre UID et d'autres groupes. Le but est d'apprendre la méthode et de
-savoir la vérifier, pas de recopier une ligne.
-
-Toutes les sorties de cette page ont été produites sur une VM **AlmaLinux 10**.
-Sur Debian et Ubuntu, quelques chemins et quelques défauts diffèrent : ils sont
-signalés au fil du texte.
-
-### D'où viennent les valeurs par défaut de `useradd`
-
-`useradd` ne décide presque rien tout seul. Il lit deux fichiers. Le premier est
-**`/etc/default/useradd`**, que `useradd -D` ne fait que relire :
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé. Sinon, lancez-le depuis votre poste :
 
 ```bash
-sudo useradd -D
+dsoxlab run l2-user-lifecycle
 ```
 
-```plaintext
+Dans les deux cas, le terminal reste sur votre poste.
+
+## 📚 1. Où taper
+
+Les comptes se créent sur la machine du lab, pas sur votre poste. Relevez
+d'abord le nom de votre poste :
+
+```bash
+hostname
+```
+
+Entrez ensuite sur la machine du lab, puis relevez son nom :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
+```
+
+```text
+alma-rhcsa-1.lab
+```
+
+L'invite affiche maintenant `alma-rhcsa-1`. Tout ce qui suit se tape **là**.
+`id` affiche l'UID et les groupes d'un compte. Question : à quels groupes
+appartient le compte avec lequel vous êtes connecté ?
+
+```bash
+id student
+```
+
+**Réponse :**
+
+```text
+uid=1000(student) gid=1000(student) groups=1000(student),10(wheel)
+```
+
+Son groupe primaire est `student`, et il est membre secondaire de `wheel`, le
+groupe qui a le droit d'utiliser `sudo` sur AlmaLinux.
+
+## 📚 2. D'où viennent les valeurs par défaut
+
+Ce que `useradd` ne reçoit pas en option, il le prend dans ses valeurs par
+défaut :
+
+```bash
+useradd -D
+```
+
+```text
+GROUP=100
+GROUPS=
 HOME=/home
+INACTIVE=-1
+EXPIRE=
 SHELL=/bin/bash
 SKEL=/etc/skel
+USRSKEL=/usr/etc/skel
 CREATE_MAIL_SPOOL=yes
-[...]
+LOG_INIT=yes
 ```
 
-Le reste de la politique vit dans **`/etc/login.defs`** :
+Le dossier personnel se crée sous `/home`, avec le contenu de `/etc/skel`, et
+le shell par défaut est `/bin/bash`. Le premier UID attribué vient d'un autre
+fichier :
 
 ```bash
-grep -E '^(UID_MIN|UID_MAX|HOME_MODE|UMASK|USERGROUPS_ENAB|CREATE_HOME)' /etc/login.defs
+grep UID_MIN /etc/login.defs
 ```
 
-```plaintext
-UMASK		022
-HOME_MODE	0700
+```text
 UID_MIN                  1000
-UID_MAX                 60000
-USERGROUPS_ENAB yes
-CREATE_HOME	yes
+SYS_UID_MIN               201
+SUB_UID_MIN		   524288
 ```
 
-Quatre lignes à retenir :
+Sans option, un compte reçoit le premier UID libre à partir de 1000. Quand
+l'UID est imposé, par exemple pour qu'il soit le même sur plusieurs machines,
+on le donne à `useradd`.
 
-- **`UID_MIN 1000`** : c'est la frontière entre comptes système et comptes
-  humains. Un UID choisi à la main doit rester au-dessus, sinon le compte se
-  mélange aux comptes de service.
-- **`HOME_MODE 0700`** : le mode du répertoire personnel créé.
-- **`USERGROUPS_ENAB yes`** : `useradd` crée un **groupe privé homonyme** du
-  compte, sauf si vous imposez un groupe primaire avec `-g`.
-- **`CREATE_HOME yes`** : voir juste en dessous, c'est un piège.
+## 📚 3. Créer un compte avec des attributs imposés
 
-> **Sur AlmaLinux 10, `-m` ne change rien.** Le guide en ligne dit que `useradd`
-> seule ne crée pas le répertoire personnel. Ce n'est pas vrai ici : avec
-> `CREATE_HOME yes` dans `/etc/login.defs`, `sudo useradd lucien` sans aucune
-> option produit déjà `/home/lucien` peuplé par `/etc/skel`. Ne comptez pas sur
-> ce défaut pour autant : il n'est pas le même partout, et l'énoncé qui vous
-> demande un home créé attend de vous le `-m` explicite.
-
-`/etc/skel` est le gabarit recopié dans chaque nouveau home ; `ls -A /etc/skel`
-y montre ici `.bash_logout`, `.bash_profile` et `.bashrc`. Un fichier que vous y
-déposez apparaît dans le home de **tous** les comptes créés ensuite, et dans
-aucun de ceux qui existent déjà.
-
-### Créer un compte avec des attributs imposés
-
-C'est le geste central. Les groupes doivent exister **avant**, `useradd` ne les
-crée pas :
+Créez d'abord les groupes, puis le compte. `-u` fixe l'UID, `-g` le groupe
+primaire, `-G` les groupes secondaires, `-s` le shell, `-m` crée le dossier
+personnel :
 
 ```bash
-sudo groupadd bureau
-sudo groupadd archives
-sudo useradd -u 2400 -m -d /home/hector -s /bin/bash \
-             -g bureau -G archives -c "Hector, poste 42" hector
+sudo groupadd labo
+sudo groupadd revue
+sudo groupadd docs
+sudo useradd -u 2001 -g labo -G revue -s /bin/bash -m lea
+id lea
+getent passwd lea
 ```
 
-- **`-u`** fixe l'UID. Il doit être libre, sinon la commande échoue.
-- **`-m`** crée le home, **`-d`** dit lequel.
-- **`-s`** fixe le shell de connexion.
-- **`-g`** fixe le groupe **primaire**, **`-G`** la liste des groupes
-  **secondaires**.
-- **`-c`** remplit le champ commentaire, purement descriptif.
+```text
+uid=2001(lea) gid=1006(labo) groups=1006(labo),1007(revue)
+```
 
-Deux commandes vérifient, et elles ne disent pas la même chose :
+```text
+lea:x:2001:1006::/home/lea:/bin/bash
+```
+
+Vos numéros de groupe sont différents. Question : dans la ligne de `getent`,
+quels champs donnent l'UID, le groupe primaire, le dossier et le shell ?
+
+**Réponse :** les champs sont séparés par `:`. Le troisième est l'UID (2001),
+le quatrième le numéro du groupe primaire (`labo`), le sixième le dossier, le
+septième le shell. Le `x` du deuxième indique que le mot de passe est dans
+`/etc/shadow`.
+
+Prédisez : que répond `useradd` si l'UID est déjà pris ?
 
 ```bash
-getent passwd hector
-id hector
+sudo useradd -u 2001 tom
+echo $?
 ```
 
-```plaintext
-hector:x:2400:1003:Hector, poste 42:/home/hector:/bin/bash
-uid=2400(hector) gid=1003(bureau) groups=1003(bureau),1004(archives)
+**Réponse :**
+
+```text
+useradd: UID 2001 is not unique
 ```
 
-`getent passwd` donne les sept champs de `/etc/passwd` : nom, `x` qui renvoie
-vers `/etc/shadow`, UID, **GID primaire**, commentaire, home, shell. C'est la
-seule des deux qui montre le **home** et le **shell**. `id` traduit les
-identifiants numériques en noms et ajoute les **groupes secondaires**, que
-`/etc/passwd` ne connaît pas.
+```text
+4
+```
 
-Cette répartition explique une confusion fréquente :
+Le compte `tom` n'est pas créé.
+
+## 📚 4. `-G` ou `-aG` : la nuance qui efface des groupes
+
+`lea` doit aussi rejoindre `docs`. Ajoutez-le avec `-G`, puis relisez ses
+groupes :
 
 ```bash
-getent group bureau archives
+sudo usermod -G docs lea
+id lea
 ```
 
-```plaintext
-bureau:x:1003:
-archives:x:1004:hector
+```text
+uid=2001(lea) gid=1006(labo) groups=1006(labo),1008(docs)
 ```
 
-`bureau` a l'air vide alors que c'est le groupe primaire d'`hector`. C'est
-normal : **une appartenance primaire s'écrit dans `/etc/passwd`** (le 4e champ),
-**une appartenance secondaire dans `/etc/group`**. Chercher un membre dans
-`getent group` seul vous fera rater tous les comptes dont c'est le groupe
-primaire.
+Question : qu'est-il arrivé à `revue` ?
 
-Deux effets de bord du `-g` : aucun groupe homonyme n'a été créé (`getent group
-hector` sort en erreur), et le home appartient au compte et à son groupe
-primaire, en `0700` comme l'annonçait `HOME_MODE` :
+**Réponse :** il a disparu. Avec `usermod`, `-G` **remplace** la liste des
+groupes secondaires par celle qu'on lui donne. Le groupe primaire, lui, ne
+bouge pas.
 
-```plaintext
-$ ls -ld /home/hector
-drwx------. 2 hector bureau 62 Jul 22 14:57 /home/hector
-```
+À vous : remettez `lea` dans `revue` sans la retirer de `docs`. Une option de
+`usermod` fait ajouter au lieu de remplacer : cherchez-la dans `man usermod`.
 
-### `-aG` ou `-G` : l'erreur qui coûte le plus cher
-
-`usermod -aG` **ajoute** un groupe secondaire. Rendons `lucien` membre de
-`bureau` et `archives`, puis ajoutons `impression` **sans le `-a`** :
-
-```plaintext
-$ sudo usermod -aG archives lucien ; sudo usermod -aG bureau lucien ; id lucien
-uid=1002(lucien) gid=1002(lucien) groups=1002(lucien),1003(bureau),1004(archives)
-$ sudo usermod -G impression lucien ; id lucien
-uid=1002(lucien) gid=1002(lucien) groups=1002(lucien),1005(impression)
-```
-
-`bureau` et `archives` ont disparu. La commande n'a affiché **ni avertissement,
-ni erreur, ni code retour non nul** : `-G` remplace la liste entière par celle
-que vous donnez. Le fichier confirme la perte :
+**Réponse :**
 
 ```bash
-grep -E '^(bureau|archives|impression):' /etc/group
+sudo usermod -aG revue lea
+id lea
 ```
 
-```plaintext
-bureau:x:1003:
-archives:x:1004:hector
-impression:x:1005:lucien
+```text
+uid=2001(lea) gid=1006(labo) groups=1006(labo),1007(revue),1008(docs)
 ```
 
-`hector` est resté dans `archives` : seul le compte cité par la commande a été
-réécrit. Sur un vrai serveur, la même faute retire l'utilisateur de `wheel` (ou
-`sudo` sur Debian) et lui coupe son accès administrateur sur-le-champ.
+`-a`, pour *append*, ajoute à la liste. Il ne s'emploie qu'avec `-G`.
 
-Deux réflexes : relever l'état avec `id` **avant** de toucher aux groupes, et
-n'utiliser `-G` seul que lorsque vous voulez délibérément imposer la liste
-complète. Pour retirer une seule appartenance, `gpasswd -d <user> <groupe>` est
-plus sûr que de recomposer la liste à la main.
+## 📚 5. Rendre un compte inutilisable
 
-> Une **session déjà ouverte** garde les groupes qu'elle avait à la connexion.
-> Après un ajout, l'utilisateur doit se reconnecter, et la vérification par `id`
-> se fait dans la **nouvelle** session.
+Quand quelqu'un part, on désactive souvent son compte plutôt que de le
+supprimer : ses fichiers restent, et l'UID n'est pas réattribué par erreur.
+Créez `tom` avec un mot de passe d'exemple. `chpasswd` lit `nom:mot de passe`
+sur son entrée :
 
-### Quatre façons de rendre un compte inutilisable
-
-Ces quatre états se confondent facilement, se cumulent, et ne bloquent pas les
-mêmes choses. Ils se lisent dans deux fichiers seulement.
-
-**1. Aucun mot de passe utilisable.** C'est l'état d'un compte neuf : le champ
-mot de passe de `/etc/shadow` contient `!` **sans hash derrière**. Après
-`echo 'lucien:<secret>' | sudo chpasswd`, il porte un vrai hash :
-
-```plaintext
-$ sudo getent shadow lucien ; sudo passwd -S lucien     # compte neuf
-lucien:!:20656:0:99999:7:::
-lucien L 2026-07-22 0 99999 7 -1
-$ sudo getent shadow lucien ; sudo passwd -S lucien     # apres chpasswd
-lucien:$y$j9T$dAMR20K0L1tMxzejKPxtR/$NfkS8E1[...]:20656:0:99999:7:::
-lucien P 2026-07-22 0 99999 7 -1
+```bash
+sudo useradd -m tom
+echo tom:Exemple-tom-2026 | sudo chpasswd
 ```
 
-Attention, sur le compte neuf `passwd -S` annonce `L` alors que rien n'a été
-verrouillé : il n'y a simplement jamais eu de mot de passe.
+`getent shadow` lit la ligne de `/etc/shadow` ; `cut -c1-6` n'en garde que les
+6 premiers caractères, pour ne pas afficher le mot de passe chiffré :
 
-**2. Mot de passe verrouillé.** `usermod -L` (ou `passwd -l`, strictement
-identique) préfixe le hash existant d'un `!` :
-
-```plaintext
-$ sudo usermod -L lucien ; sudo getent shadow lucien
-lucien:!$y$j9T$dAMR20K0L1tMxzejKPxtR/$NfkS8E1[...]:20656:0:99999:7:::
+```bash
+sudo getent shadow tom | cut -c1-6
 ```
 
-Le hash est **conservé**, d'où le retour en arrière immédiat par `passwd -u`. Et
-c'est ici qu'est le piège : le verrouillage ne concerne **que** le mot de passe.
-Avec une clé dans `~/.ssh/authorized_keys`, la connexion passe toujours. Vérifié
-sur la VM, compte verrouillé, `passwd -S` affichant `L` :
-
-```plaintext
-$ ssh -i cle_lucien lucien@atelier.lab 'id -un'
-lucien
+```text
+tom:$y
 ```
 
-**3. Compte expiré.** C'est le seul état qui ferme réellement la porte. Il
-s'écrit dans le **8e champ** de `/etc/shadow`, en jours depuis le 1er janvier
-1970 :
+Le mot de passe chiffré commence par `$y`. Verrouillez-le, puis relisez :
 
-```plaintext
-$ sudo chage -E 1970-01-02 lucien
-$ sudo chage -l lucien | grep -i 'account expires'
-Account expires						: Jan 02, 1970
-$ sudo getent shadow lucien | awk -F: '{print "champ 8 =", $8}'
-champ 8 = 1
+```bash
+sudo usermod -L tom
+sudo getent shadow tom | cut -c1-6
 ```
 
-Déverrouillons alors le mot de passe pour isoler l'effet, en laissant
-l'expiration en place :
-
-```plaintext
-$ sudo passwd -u lucien ; sudo passwd -S lucien
-lucien P 2026-07-22 0 99999 7 -1
+```text
+tom:!$
 ```
 
-`passwd -S` affiche `P`, tout va bien de son point de vue. Et pourtant :
+`-L` place un `!` devant le mot de passe chiffré : plus aucun mot de passe ne
+correspond. Question : `tom` peut-il encore se connecter avec une clé SSH ?
 
-```plaintext
-$ ssh -i cle_lucien lucien@atelier.lab
+**Réponse :** oui. Une clé SSH ne passe pas par le mot de passe. Il faut aussi
+faire expirer le compte. `chage -E 0` fixe l'expiration au jour 0, soit le
+1ᵉʳ janvier 1970 :
+
+```bash
+sudo chage -E 0 tom
+sudo chage -l tom
+```
+
+Extrait :
+
+```text
+Account expires						: Jan 01, 1970
+```
+
+Un compte expiré refuse toute connexion, clé comprise. Avec une clé SSH, le
+refus ressemble à ceci :
+
+```text
 Your account has expired; please contact your system administrator.
-Connection closed by 10.10.30.14 port 22
 ```
 
-**Un compte déverrouillé peut donc être parfaitement inutilisable.** Retenez-en
-la conséquence pratique : `passwd -S` ne dit rien de l'expiration, seul
-`chage -l` fait foi. On lève l'expiration par `chage -E -1` (le champ 8
-redevient vide), ou par `usermod --expiredate ""`.
+Reste un dernier
+chemin : root ou un administrateur qui ouvre un shell à son nom. À vous :
+donnez à `tom` le shell `/sbin/nologin`, puis essayez d'ouvrir un shell à son
+nom avec `sudo su - tom`.
 
-**4. Shell de connexion refusant la session.** Rien dans `/etc/shadow` cette
-fois, tout est dans le **7e champ de `/etc/passwd`** :
+**Réponse :**
 
-```plaintext
-$ sudo usermod -s /sbin/nologin lucien ; getent passwd lucien
-lucien:x:1002:1002::/home/lucien:/sbin/nologin
+```bash
+sudo usermod -s /sbin/nologin tom
+sudo su - tom
 ```
 
-Le compte n'est ni verrouillé (`P`) ni expiré (`never`), et la connexion tombe
-quand même, y compris pour une simple commande à distance :
-
-```plaintext
-$ ssh -i cle_lucien lucien@atelier.lab 'id -un'
+```text
 This account is currently not available.
 ```
 
-C'est l'état normal d'un compte de service, qui n'a aucune raison d'ouvrir une
-session interactive. Sur AlmaLinux 10, `/sbin` est un lien vers `usr/sbin` : les
-deux chemins `/sbin/nologin` et `/usr/sbin/nologin` désignent le même binaire.
-Sur Debian et Ubuntu, seul `/usr/sbin/nologin` existe.
+Mot de passe verrouillé, compte expiré, shell `nologin` : trois portes
+fermées, et le compte existe toujours.
 
-Le tableau de lecture, tous états confondus :
+## 📚 6. Supprimer un compte, et ce qu'il reste après
 
-| Ce que vous voyez | Où | Ce que ça bloque |
+Laissez un fichier au nom de `tom` hors de son dossier, comme un programme
+l'aurait fait. `sudo -u tom` lance une commande sous son identité :
+
+```bash
+sudo -u tom touch /tmp/fichier-de-tom
+```
+
+Supprimez le compte **sans** option, puis demandez à qui appartient son ancien
+dossier :
+
+```bash
+sudo userdel tom
+stat -c %U /home/tom
+```
+
+```text
+UNKNOWN
+```
+
+Le dossier est resté, et son propriétaire n'a plus de nom : les fichiers
+gardent un UID qui ne correspond plus à aucun compte. Le prochain compte qui
+recevrait cet UID en hériterait. `find -nouser` liste ces fichiers orphelins,
+et `-xdev` reste sur le système de fichiers de `/` :
+
+```bash
+sudo find / -xdev -nouser
+```
+
+```text
+/tmp/fichier-de-tom
+/var/spool/mail/tom
+/home/tom
+/home/tom/.bash_logout
+/home/tom/.bash_profile
+/home/tom/.bashrc
+```
+
+Retirez-les :
+
+```bash
+sudo rm -r /home/tom /var/spool/mail/tom /tmp/fichier-de-tom
+```
+
+Prédisez : que reste-t-il de `lea` après `userdel -r` ?
+
+```bash
+sudo userdel -r lea
+ls -d /home/lea
+```
+
+**Réponse :**
+
+```text
+ls: cannot access '/home/lea': No such file or directory
+```
+
+`-r` retire aussi le dossier personnel et la boîte aux lettres. Les fichiers de
+`lea` ailleurs sur le disque, eux, resteraient : `find -nouser` les
+trouverait.
+
+## 📚 7. Nettoyer et ouvrir le challenge
+
+Retirez les groupes du cours :
+
+```bash
+sudo groupdel labo
+sudo groupdel revue
+sudo groupdel docs
+```
+
+Revenez sur votre poste, puis remettez le lab à neuf :
+
+```bash
+exit
+dsoxlab clean l2-user-lifecycle
+dsoxlab run l2-user-lifecycle
+```
+
+## 🎯 Le challenge
+
+Entrez à nouveau sur `alma-rhcsa-1.lab` avec `dsoxlab ssh alma-rhcsa-1` et
+suivez l'énoncé du challenge (`dsoxlab challenge`, à lancer depuis votre
+poste). Quand vous avez fini, revenez sur votre poste avec `exit`, puis
+cliquez sur **4 Valider** dans l'espace de formation, ou lancez
+`dsoxlab check l2-user-lifecycle`.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
 |---|---|---|
-| `!` seul dans `/etc/shadow` | champ 2 | mot de passe jamais défini ; clé SSH intacte |
-| `!` devant un hash | champ 2 | mot de passe verrouillé ; **clé SSH intacte** |
-| champ 2 **vide** (`passwd -S` = `NP`) | champ 2 | rien du tout : connexion sans mot de passe, à corriger d'urgence |
-| une date passée en champ 8 | `/etc/shadow` | **tout**, y compris la clé SSH |
-| `/sbin/nologin` en champ 7 | `/etc/passwd` | toute session, y compris `ssh <machine> <commande>` |
-
-Une désactivation qui tient vraiment combine l'expiration, le verrouillage et la
-fermeture des sessions déjà ouvertes : `sudo chage -E 0 <user>`, puis
-`sudo passwd -l <user>`, puis `sudo pkill -KILL -u <user>`.
-
-### Supprimer un compte, et ce qu'il reste après
-
-Relevez l'UID **avant** : une fois le compte parti, le nom n'existe plus et vous
-ne pourrez plus chercher par nom.
-
-```bash
-id -u hector          # 2400
-sudo userdel -r hector
-```
-
-`-r` a un périmètre exact et étroit : le **répertoire personnel** et la **boîte
-mail locale**. Vérification après coup :
-
-```plaintext
-$ grep -c '^hector:' /etc/passwd /etc/group ; sudo grep -c '^hector:' /etc/shadow
-/etc/passwd:0
-/etc/group:0
-0
-$ ls -ld /home/hector /var/spool/mail/hector
-ls: cannot access '/home/hector': No such file or directory
-ls: cannot access '/var/spool/mail/hector': No such file or directory
-```
-
-En revanche, tout ce que le compte possédait ailleurs reste, avec un UID qui ne
-correspond plus à personne, affiché en **numéro brut**. Et chercher par nom
-échoue désormais :
-
-```plaintext
-$ ls -l /srv/demo/rapport.txt
--rw-r--r--. 1 2400 bureau 0 Jul 22 14:58 /srv/demo/rapport.txt
-$ sudo find /srv -user hector
-find: invalid user name or UID argument to -user: ‘hector’
-```
-
-Deux méthodes marchent : l'UID relevé avant, ou `-nouser` qui ne demande rien.
-
-```bash
-sudo find / -xdev -uid 2400 -ls
-sudo find / -xdev -nouser -ls
-```
-
-Le groupe `bureau`, lui, a survécu : `userdel` ne supprime que le groupe privé
-homonyme. Un `groupadd` fait à la main se défait à la main, et `groupdel` refuse
-tant qu'il sert de groupe primaire à quelqu'un.
-
-### Dépannage
-
-| Symptôme | Cause probable |
-|---|---|
-| `useradd: UID 2400 is not unique` | l'UID demandé est déjà pris ; `getent passwd <uid>` dit par qui |
-| `groupdel: cannot remove the primary group of user '<nom>'` | changez d'abord ce groupe primaire (`usermod -g`) |
-| Le home n'existe pas après `useradd` | `CREATE_HOME` est à `no` et vous avez oublié `-m` |
-| `getent group <g>` n'affiche pas un membre que vous venez d'ajouter | c'est son groupe **primaire** : il est dans `/etc/passwd`, pas dans `/etc/group` |
-| Le nouveau groupe n'a pas d'effet | la session date d'avant l'ajout ; déconnexion, reconnexion, puis `id` |
-| L'utilisateur a perdu tous ses groupes secondaires | `usermod -G` a été tapé sans `-a` ; rien n'avertit, seul `id` le montre |
-| Un compte verrouillé se connecte encore | le verrouillage n'agit que sur le mot de passe ; il faut expirer le compte |
-| `passwd -S` dit `P` mais la connexion est refusée | compte expiré, ou shell `nologin` ; regardez `chage -l` et `getent passwd` |
-| `ls -l` affiche un nombre au lieu d'un nom | fichier orphelin ; `sudo find / -xdev -nouser -ls` |
+| `useradd: UID … is not unique` | l'UID est déjà attribué | `getent passwd <uid>` pour savoir à qui |
+| un groupe secondaire a disparu après `usermod` | `-G` sans `-a` remplace la liste | remettez les groupes perdus avec `usermod -aG` |
+| `This account is currently not available.` | le shell du compte est `nologin` | c'est voulu pour un compte désactivé |
+| `stat` donne `UNKNOWN` comme propriétaire | le compte a été supprimé, ses fichiers sont restés | `find / -xdev -nouser`, puis décider : réattribuer ou supprimer |

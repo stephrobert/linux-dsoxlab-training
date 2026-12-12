@@ -1,6 +1,6 @@
 id: l2-user-lifecycle
 title: "Create a local account with exact UID, shell and groups"
-description: "Onboard a user with a specific UID, home, login shell, a primary group and a supplementary group — the RHCSA account-creation drill."
+description: "Create an account with an exact UID, shell and groups, add a user to a group without losing the others, and disable a departing account while keeping its files."
 section: l2
 lab_type: lab
 level: l2
@@ -12,7 +12,7 @@ skills:
   - uid
   - shell
 difficulty: intermediate
-estimated_time: 20m
+estimated_time: 35m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers

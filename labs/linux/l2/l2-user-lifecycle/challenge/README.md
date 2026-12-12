@@ -1,38 +1,36 @@
-# Onboard a new user, exactly
+# An arrival, a move, a departure
 
 ## The situation
 
-A new developer joins. You must create their account with precise attributes —
-the kind of task graded to the letter on RHCSA: a fixed UID, a real login shell,
-a home directory, the right **primary** group and the right **supplementary**
-group.
+On `alma-rhcsa-1.lab`, the team changes this week:
 
-The point: pinning an account's identity when you create it is not the same as
-adjusting it afterwards. And the classic mistake hangs on one nuance: adding a
-supplementary group without wiping the ones the user already had.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/secure/users-groups/
+- **alice** arrives, as a developer;
+- **marc**, already a member of the `projets` and `audit` groups, also joins
+  the developers;
+- **paul** leaves the team. His files must stay available to his manager.
 
 ## What is asked
 
-### Mission
+1. The `alice` account exists, with **UID 1500**, the home directory
+   `/home/alice` (created, and hers) and the shell `/bin/bash`.
+2. The **primary** group of `alice` is `staff`.
+3. `alice` is a member of the `developers` group.
+4. `marc` is a member of `developers`, and **still** of `projets` and `audit`.
+5. `paul` can no longer log in, neither with a password, nor with an SSH key,
+   nor through a shell opened from another account. His account stays.
+6. `/home/paul` and `/home/paul/rapport-annuel.txt` stay in place, owned by
+   `paul`.
 
-Create the `alice` account with exact attributes (create the groups if needed).
+The `staff` and `developers` groups do not exist yet.
 
-### Goal (expected state)
+## Constraints
 
-1. `alice` exists, **UID 1500**, home `/home/alice`, shell `/bin/bash`.
-2. **Primary** group: `staff`.
-3. **Secondary** group: `developers`.
+- Grading reads the state of the machine (`getent`, `id`, `/etc/shadow`), not
+  the commands typed.
 
-### Constraints
+## Grading
 
-- `useradd` (and `groupadd`); `usermod -aG` to add a secondary group
-  without overwriting the others (the `-a` is vital).
-- Validation reads the **actual state** (`getent`, `id`), not the typed command.
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-user-lifecycle

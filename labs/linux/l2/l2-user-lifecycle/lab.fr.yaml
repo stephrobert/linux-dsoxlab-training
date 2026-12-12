@@ -1,3 +1,3 @@
 id: l2-user-lifecycle
 title: "Créer un compte local avec UID, shell et groupes exacts"
-description: "Intégrer un utilisateur avec un UID précis, un home, un shell de connexion, un groupe primaire et un groupe secondaire — l'exercice de création de compte RHCSA."
+description: "Créer un compte avec un UID, un shell et des groupes exacts, ajouter un utilisateur à un groupe sans lui retirer les autres, et désactiver un compte au départ sans perdre ses fichiers."

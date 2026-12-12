@@ -1,20 +1,26 @@
 ---
-# Reset idempotent : supprime alice et les groupes du lab. Joué par dsoxlab clean.
+# Retire les comptes et groupes du lab et du cours, dossiers compris. Joué par
+# dsoxlab clean.
 - name: Cleanup user-lifecycle lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Remove alice and her home
+    - name: Remove the lab and course accounts, homes included
       ansible.builtin.user:
-        name: alice
+        name: "{{ item }}"
         state: absent
         remove: true
+      loop: [alice, marc, paul, lea, tom]
 
-    - name: Remove the lab groups
+    - name: Remove the lab and course groups
       ansible.builtin.group:
         name: "{{ item }}"
         state: absent
-      loop:
-        - developers
-        - staff
+      loop: [developers, staff, projets, audit, labo, revue, docs, alice, marc, paul, lea, tom]
+
+    - name: Remove what a deleted course account left behind
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [/home/tom, /home/lea, /var/spool/mail/tom, /var/spool/mail/lea, /tmp/fichier-de-tom]
