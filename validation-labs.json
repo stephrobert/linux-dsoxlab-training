@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-11 22:12:24",
+  "genere_le": "2026-12-12 11:53:27",
   "act": "act version 0.2.84",
-  "dsoxlab": "dsoxlab 0.13.0",
+  "dsoxlab": "dsoxlab 0.13.2",
   "labs": {
     "capstone-mise-en-production": {
       "id": "capstone-mise-en-production",
@@ -417,11 +417,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "3/3",
-      "duree_s": 21.8,
+      "tests": "5/5",
+      "duree_s": 49.1,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l2-autofs-ondemand": {
       "id": "l2-autofs-ondemand",
@@ -441,11 +441,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "2/2",
-      "duree_s": 21.6,
+      "tests": "5/5",
+      "duree_s": 42.0,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l2-disk-space-troubleshoot": {
       "id": "l2-disk-space-troubleshoot",
@@ -525,11 +525,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "3/3",
-      "duree_s": 24.8,
+      "tests": "4/4",
+      "duree_s": 64.6,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l2-partition-gpt": {
       "id": "l2-partition-gpt",
@@ -573,11 +573,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "5/5",
-      "duree_s": 16.9,
+      "tests": "4/4",
+      "duree_s": 53.3,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-12"
     },
     "l2-storage-performance": {
       "id": "l2-storage-performance",
