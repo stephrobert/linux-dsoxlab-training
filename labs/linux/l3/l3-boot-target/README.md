@@ -1,36 +1,79 @@
-# Lab — default boot target
+# The default boot target
 
-## Reminder
+systemd starts the system in a **target**, a set of units to activate. Two
+settings live side by side: the target of the **next boot**, written on disk,
+and the **current** target, the one running now. This course has you read
+both, change the first one, switch the second one, then prove the setting with
+a reboot.
 
-[**Boot and reboot on the companion guide**](https://www.stephane-robert.info/en/docs/linux/operate/reboot-shutdown/)
+Related page: [Boot and reboot](https://www.stephane-robert.info/en/docs/linux/operate/reboot-shutdown/).
 
-systemd boots the system into a **target**, that is a set of units to activate.
-`systemctl get-default` displays the target used at boot,
-`systemctl set-default <target>` changes it persistently (it is a symbolic
-link), and `systemctl isolate <target>` switches the current state without
-writing anything to disk.
+## 🔧 Before you start
 
-## The course
+This course changes the boot target of the lab machine, then reboots it. It
+starts from a machine in `multi-user.target`. If the lab is already started,
+in the learning workspace for instance, bring it back to that state from your
+workstation:
 
-The commands below were run on a working AlmaLinux 10, and the pasted output is
-its own. The supporting example goes the opposite way from the challenge: it
-**installs** a graphical default target on a server that does not need one, in
-order to see the whole mechanism and prove it with a reboot. It is up to you to
-transpose.
+```bash
+dsoxlab clean l3-boot-target
+```
 
-### A target is not a runlevel
+The terminal stays on your workstation.
 
-**Runlevels** come from SysVinit: numeric levels (`0` halt, `1` single user,
-`3` multi-user with network, `5` graphical interface, `6` reboot). systemd no
-longer uses them, but keeps a compatibility layer, and these two truths live
-together on the same machine.
+## 📚 1. Where to type
 
-The proof is in the unit directory: the `runlevelN.target` are not units, they
-are **links** to the real targets.
+First note the name of your workstation:
+
+```bash
+hostname
+```
+
+Then enter the lab machine, and note its name:
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
+```
+
+```text
+alma-rhcsa-1.lab
+```
+
+The prompt now shows `alma-rhcsa-1`. Everything that follows is typed
+**there**, never on your workstation: a `sudo systemctl reboot` typed in the
+wrong place reboots your own machine.
+
+Read the target of the next boot, then ask whether the graphical target is
+running:
+
+```bash
+systemctl get-default
+systemctl is-active graphical.target
+```
+
+```text
+multi-user.target
+inactive
+```
+
+Is the machine running in its default target?
+
+**Answer:** yes, here both settings agree. They can differ: a new default
+target only applies at the next boot, and a live switch does not touch the
+default target. Exercises 4 and 5 show it.
+
+## 📚 2. Runlevels are only links
+
+**Runlevels** come from SysVinit: levels numbered from `0` to `6`. systemd no
+longer uses them, but it keeps a compatibility layer. List the
+`runlevel*.target` files:
 
 ```bash
 ls -l /usr/lib/systemd/system/runlevel*.target
 ```
+
+The end of each line says where the link points:
 
 ```text
 runlevel0.target -> poweroff.target
@@ -42,42 +85,73 @@ runlevel5.target -> graphical.target
 runlevel6.target -> reboot.target
 ```
 
-Three SysV levels (`2`, `3`, `4`) land on the same target: the mapping is not
-one-to-one, it is **historical**. A runlevel was a number, a target is a unit
-name with its dependencies.
+How many different targets hide behind these seven links?
 
-The `runlevel` command still answers, and it displays two fields: the
-**previous** level then the **current** level, `N` meaning "no previous one
-since boot".
+**Answer:** five. Levels `2`, `3` and `4` all land on `multi-user.target`: the
+mapping is historical, not one to one.
 
-```bash
-runlevel        # → N 3
-who -r          # →          run-level 3  2026-07-22 16:18
-```
-
-Do not reason on that figure: it is an approximate translation of the systemd
-state, not the source of truth.
-
-### The default target is a symbolic link
-
-This is the point that changes your understanding: the default target is not a
-line in a configuration file, it is a link.
+The `runlevel` command still answers. It prints two values, the **previous**
+level, then the **current** one:
 
 ```bash
-systemctl get-default
-ls -l /etc/systemd/system/default.target
+runlevel
 ```
 
 ```text
-multi-user.target
-lrwxrwxrwx. 1 root root 41 May 26 15:21 /etc/systemd/system/default.target -> /usr/lib/systemd/system/multi-user.target
+N 3
 ```
 
-`get-default` does nothing more than read this link: `readlink -f` gives the
-same answer. And `set-default` does nothing more than rewrite it, it says so
-itself:
+`N` means "no previous level since boot". Do not reason on this number: it is
+a rough translation of systemd's state, not the source of truth.
+
+## 📚 3. The default target is a link
+
+`systemctl get-default` reads a link: `/etc/systemd/system/default.target`.
+Before you print it, predict which file it points to.
 
 ```bash
+ls -l /etc/systemd/system/default.target
+```
+
+The end of the line:
+
+```text
+/etc/systemd/system/default.target -> /usr/lib/systemd/system/multi-user.target
+```
+
+Find the same answer with `readlink`, which prints the target of a link. Look
+in `readlink --help` for the option that follows links down to the final file,
+then run it on `default.target`.
+
+**Answer:** the `-f` option. `readlink -f /etc/systemd/system/default.target`
+prints `/usr/lib/systemd/system/multi-user.target`. `get-default` does nothing
+more than read this link.
+
+## 📚 4. Change the default target
+
+You want the machine to boot in graphical mode. Type this command, with a
+deliberate typo in the name:
+
+```bash
+sudo systemctl set-default graphic.target
+```
+
+```text
+Failed to set default target: Unit graphic.target does not exist
+```
+
+Nothing was changed. Find the exact name in the list of known targets, which
+is long: look for the line that starts with `graphical`.
+
+```bash
+systemctl list-unit-files --type=target
+```
+
+**Answer:** `graphical.target`. Set it, then run exactly the same command
+again:
+
+```bash
+sudo systemctl set-default graphical.target
 sudo systemctl set-default graphical.target
 ```
 
@@ -86,231 +160,199 @@ Removed '/etc/systemd/system/default.target'.
 Created symlink '/etc/systemd/system/default.target' → '/usr/lib/systemd/system/graphical.target'.
 ```
 
-The link lives in `/etc/systemd/system/`, so it survives an update of the units
-shipped by the packages in `/usr/lib/systemd/system/`. That is also why it is
-persistent: it is written on disk, not in memory.
+The first time, `systemctl` replaces the link and says so. The second time, it
+prints nothing: the link already points to the right place. Check with
+`systemctl get-default`, which now answers `graphical.target`.
 
-The target aimed at must exist, otherwise the command refuses and touches
-nothing:
+The link lives in `/etc`, not in `/usr/lib`: it survives package updates, which
+only rewrite `/usr/lib`.
 
-```bash
-sudo systemctl set-default toto.target
-# → Failed to set default target: Unit toto.target does not exist
-# echo $?  →  1
-systemctl get-default          # → graphical.target, unchanged
-```
+## 📚 5. Switch now
 
-### Switching now, or at the next boot
+> **Careful on a remote machine.** A live switch stops the units that are not
+> part of the target you aim at. Switching to a poorer target than the current
+> one can cut the network, and so your own SSH session, with no way back. On a
+> machine whose console you do not have, only switch to a target that contains
+> everything you depend on.
 
-These are two different gestures, and this is the most frequent confusion:
-
-| Command | Immediate effect | Effect at the next boot |
-|---|---|---|
-| `systemctl isolate <target>` | yes | none |
-| `systemctl set-default <target>` | none | yes |
-
-`isolate` starts the units of the requested target and **stops all those that
-are not part of it**. From a machine in text mode, moving to the graphical
-target stops nothing (it contains all the rest), and the default link is not
-touched:
+`set-default` changes nothing to the current target: `graphical.target` is
+still inactive. `isolate` switches now, without writing anything on disk:
 
 ```bash
-systemctl is-active graphical.target    # → inactive
 sudo systemctl isolate graphical.target
-systemctl is-active graphical.target    # → active
-systemctl get-default                   # → multi-user.target, unchanged!
-runlevel                                # → 3 5  (we came from 3, we are in 5)
+systemctl is-active graphical.target
+runlevel
 ```
 
-The machine then runs in a target **different** from its default target. This
-is a perfectly normal and perfectly volatile state: a reboot loses it.
+```text
+active
+3 5
+```
 
-Not every target can be isolated. It takes `AllowIsolate=yes` in the unit,
-otherwise systemd refuses:
+What do the two values of `runlevel` mean?
+
+**Answer:** the previous level is `3`, the current one `5`: a switch happened
+since boot. After a reboot, the first value would be `N` again.
+
+Not every target accepts being switched to. Try:
 
 ```bash
 sudo systemctl isolate basic.target
-# → Failed to start basic.target: Operation refused, unit may not be isolated.
-```
-
-> **Be careful on a remote machine.** `isolate` stops the units absent from the
-> target aimed at. Switching to a target poorer than the current one can cut
-> the network, hence your own SSH session, with no way back. On a machine whose
-> console you do not have, only isolate towards a target that contains at least
-> everything you depend on.
-
-### Proving the persistence with a reboot
-
-Placing the link proves nothing: only a real boot proves that it is read. After
-the `set-default graphical.target` above, reboot then observe:
-
-```bash
-sudo systemctl reboot
-# ... reconnect ...
-systemctl get-default        # → graphical.target
-runlevel                     # → N 5   (no previous one: this really is a boot)
-who -r                       # →          run-level 5  2026-07-22 17:10
-systemctl is-active graphical.target multi-user.target
-# → active
-# → active
-```
-
-Both targets are active because the graphical target **contains** the
-multi-user target (see the next subsection). The `N` from `runlevel` confirms
-that we come out of a boot and not of an `isolate`.
-
-Two reflexes around a reboot, taken from the guide:
-
-```bash
-systemctl list-units --failed    # before: a service already failed will stay so
-systemctl is-system-running      # after: must answer "running"
-```
-
-On the test machine, these two commands give `0 loaded units listed.` and
-`running`: booting into the graphical target broke nothing, even though no
-graphical interface is installed.
-
-### A target is a set of units, and that can be read
-
-The active targets can be listed:
-
-```bash
-systemctl list-units --type=target
 ```
 
 ```text
-UNIT                     LOAD   ACTIVE SUB    DESCRIPTION
-basic.target             loaded active active Basic System
-[...]
-multi-user.target        loaded active active Multi-User System
-network-online.target    loaded active active Network is Online
-[...]
-27 loaded units listed.
+Failed to start basic.target: Operation refused, unit may not be isolated.
+See system logs and 'systemctl status basic.target' for details.
 ```
 
-There are many of them because they nest: `sysinit.target`, then
-`basic.target`, then the final target. `list-dependencies` unrolls that tree:
+A property of the unit allows or refuses the switch. Its name starts like the
+subcommand. Read it with `systemctl show -p <property> basic.target`.
+
+**Answer:** `AllowIsolate`. `systemctl show -p AllowIsolate basic.target`
+answers `AllowIsolate=no`.
+
+## 📚 6. Why the graphical target runs without a screen
+
+The lab machine has neither a screen nor a graphical interface, and yet
+`graphical.target` is active. Read its dependencies:
 
 ```bash
-systemctl list-dependencies multi-user.target
-```
-
-```text
-multi-user.target
-● ├─auditd.service
-● ├─chronyd.service
-● ├─firewalld.service
-● ├─NetworkManager.service
-● ├─sshd.service
-[...]
-● ├─basic.target
-● │ ├─paths.target
-[...]
-```
-
-On this machine the complete tree is 119 lines long. The filled circle marks an
-active unit, the empty circle an inactive one.
-
-Two different relations populate that tree, and the distinction is the classic
-trick question:
-
-- **`Requires=`**: **strong** dependency. If the required unit fails, the
-  target fails with it.
-- **`Wants=`**: **soft** dependency. The unit is started if it exists; its
-  absence or its failure does not prevent the target from completing.
-
-Let us read these relations on the graphical target:
-
-```bash
-systemctl show -p Requires -p Wants -p AllowIsolate graphical.target
+systemctl show -p Requires -p Wants graphical.target
+systemctl status display-manager.service
 ```
 
 ```text
 Requires=multi-user.target
 Wants=systemd-update-utmp-runlevel.service display-manager.service
-AllowIsolate=yes
+Unit display-manager.service could not be found.
 ```
 
-Everything is there. The graphical target **requires** the multi-user target
-(hence the two active at the same time above) and additionally **wants** a
-display manager. That is its only real contribution.
+Two different relations:
 
-Now on this server image, that manager does not exist:
+- **`Requires=`**: a **strong** dependency. If the required unit fails, the
+  target fails with it.
+- **`Wants=`**: a **weak** dependency. The unit starts if it exists; its absence
+  or its failure does not stop the target from being reached.
 
-```bash
-systemctl status display-manager.service
-# → Unit display-manager.service could not be found.
-```
+Why is the graphical target reached without a display manager?
 
-Since it is in `Wants=` and not in `Requires=`, the graphical target starts all
-the same, displaying nothing: the machine did reboot into `run-level 5` with
-zero failed unit. That is why a graphical default target on a server is not a
-noisy failure, but a silently useless setting.
+**Answer:** `display-manager.service` is a `Wants=`. Its absence stops nothing.
+A graphical default target on a server is therefore not a loud failure: it is
+a silently useless setting, that only `get-default` reveals.
 
-### Rescue and emergency: understanding them without triggering them
+## 📚 7. Prove it with a reboot
 
-Two troubleshooting targets exist, and you need to know what separates them:
-
-| Target | What it requires | State obtained |
-|---|---|---|
-| `rescue.target` | `Requires=rescue.service sysinit.target` | initialisation done, local filesystems mounted, a root shell, neither application services nor network |
-| `emergency.target` | `Requires=emergency.service` | nothing but a root shell, the root filesystem mounted read-only |
-
-The difference is one line in their units: `rescue.target` asks for
-`sysinit.target`, `emergency.target` asks for nothing. It is the last resort
-mode, the one that serves when even the rescue mode no longer starts (a mistake
-in `/etc/fstab`, for instance). To repair anything there, you first have to
-remount the root filesystem writable:
+Setting the link proves nothing: only a real boot proves it is read. Before you
+reboot, note the failed units. A service that already failed will still be
+failed after the reboot, and you will no longer know what caused it.
 
 ```bash
-mount -o remount,rw /
-```
-
-These two targets cannot reasonably be reached remotely, and the reason is
-written in their services:
-
-```bash
-systemctl cat rescue.service | grep -E 'ExecStart=|StandardInput'
+systemctl list-units --failed
 ```
 
 ```text
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+```
+
+The reboot cuts your SSH session: you are back on your workstation. First
+predict what `runlevel` will answer after the reboot, then run it:
+
+```bash
+sudo systemctl reboot
+```
+
+```text
+The system will reboot now!
+
+Connection to 10.10.30.11 closed by remote host.
+Connection to 10.10.30.11 closed.
+```
+
+Wait about fifteen seconds, then, from your workstation, enter the machine
+again. If the connection is refused, wait a little longer:
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+runlevel
+systemctl is-system-running
+```
+
+```text
+N 5
+running
+```
+
+**Answer:** `N 5`. No previous level: this is a boot, not a switch, and the
+machine booted straight into the graphical target, the one of exercise 4.
+`running` says that no unit failed.
+
+## 📚 8. Rescue and emergency, without triggering them
+
+Two troubleshooting targets exist:
+
+| Target | What it requires | State reached |
+|---|---|---|
+| `rescue.target` | `rescue.service` and `sysinit.target` | initialisation done, local filesystems mounted, a root shell, no application services and no network |
+| `emergency.target` | `emergency.service` | a root shell, the root filesystem mounted read-only, nothing else |
+
+Read the unit of the rescue shell. In the `[Service]` section, one line decides
+where keystrokes come from:
+
+```bash
+systemctl cat rescue.service
+```
+
+```text
+[Service]
+Environment=HOME=/root
+WorkingDirectory=-/root
+ExecStartPre=-plymouth --wait quit
 ExecStart=-/usr/lib/systemd/systemd-sulogin-shell rescue
+Type=idle
 StandardInput=tty-force
 ```
 
-`StandardInput=tty-force`: the rescue shell is **attached to a terminal**.
-Neither the network nor `sshd` is part of these two targets, so a
-`systemctl isolate rescue.target` launched over SSH cuts the very session that
-launched it and hands control back to a console nobody is sitting at.
+Which line ties the rescue shell to a terminal, and why would a switch to
+`rescue.target` started over SSH lock you out?
 
-Hence the access through the boot loader: at the GRUB menu, key `e`, you add at
-the end of the `linux` line one of these parameters, then `Ctrl+X` to boot once
-with:
+**Answer:** `StandardInput=tty-force`: the shell waits for a physical console.
+And the target has neither network nor `sshd`: the switch would cut your
+session, and the shell would wait for you on a console where nobody sits.
 
-```text
-systemd.unit=rescue.target
-systemd.unit=emergency.target
+You reach these targets through the boot loader: at the GRUB menu, press `e`,
+add `systemd.unit=rescue.target` at the end of the `linux` line, then
+`Ctrl+X`. This parameter only applies to that boot: it does not touch the
+`default.target` link. Never set `rescue.target`, `emergency.target` or
+`poweroff.target` as the **default** target of a remote machine: you would not
+see it again.
+
+## 📚 9. Clean up and open the challenge
+
+Go back to your workstation, then reset the lab:
+
+```bash
+exit
+dsoxlab clean l3-boot-target
+dsoxlab run l3-boot-target
 ```
 
-This parameter does not modify the `default.target` link: it is only valid for
-that boot. Conversely, a `systemd.unit=` forgotten in the permanent GRUB
-configuration makes `get-default` lie at every boot.
+The machine starts again in the state the challenge describes.
 
-> **These two targets were deliberately not executed** while this course was
-> being written, neither by `isolate` nor at boot: the test machine is only
-> reachable over SSH, and either one would have made it unreachable. What
-> precedes comes from reading the units (`systemctl cat`, `systemctl show`),
-> not from a real switch. Same rule for you: never set `rescue.target`,
-> `emergency.target` or `poweroff.target` as the **default** target on a remote
-> machine, you would not see it again.
+## 🎯 The challenge
 
-### Troubleshooting
+Enter `alma-rhcsa-1.lab` again with `dsoxlab ssh alma-rhcsa-1` and follow the
+challenge statement (`dsoxlab challenge`, to run from your workstation). When
+you are done, go back to your workstation with `exit`, then click **4 Validate**
+in the learning workspace, or run `dsoxlab check l3-boot-target`.
 
-| Symptom | Likely cause | Action |
+## Troubleshooting
+
+| Symptom | Cause | What to do |
 |---|---|---|
-| `set-default` accepted but the boot does not change | `runlevel` was read instead of the link | `systemctl get-default` and `ls -l /etc/systemd/system/default.target` are authoritative |
-| `Unit X.target does not exist` | name misspelled, `.target` suffix forgotten | `systemctl list-unit-files --type=target` for the exact name |
-| `Operation refused, unit may not be isolated` | the target has no `AllowIsolate=yes` | only isolate towards a target meant for it |
-| The SSH session drops after an `isolate` | the target aimed at contains neither network nor `sshd` | only the console lets you come back: to be avoided remotely |
-| The target changes at boot without anyone doing anything | a `systemd.unit=` is lying around in the kernel parameters | `cat /proc/cmdline`, then the GRUB configuration |
-| `journalctl -b -1` answers "no persistent journal was found" | the journal is not persistent on this image | no trace of the previous boot: fall back on `systemctl list-units --failed` of the current boot |
+| `Unit … does not exist` | misspelled name, or missing `.target` suffix | `systemctl list-unit-files --type=target` gives the exact name |
+| `Operation refused, unit may not be isolated` | the target does not allow the switch | read `AllowIsolate` with `systemctl show -p` |
+| `dsoxlab ssh` refused right after a reboot | the machine has not finished booting | wait a few seconds, then try again |
+| The session drops after a switch | the target has neither network nor `sshd` | only the console brings you back: avoid it remotely |
+| The target changes at boot without you doing anything | a `systemd.unit=` lingers in the kernel parameters | `cat /proc/cmdline`, then the GRUB configuration |
