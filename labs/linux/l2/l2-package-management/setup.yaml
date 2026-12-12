@@ -1,24 +1,52 @@
 ---
-# État initial : 'zip' est installé (à retirer), 'tree' est absent (à installer).
+# État initial : 'zip' est installé (à retirer), 'tree' est absent (à
+# installer), 'rsync' est à sa dernière version (à ramener en 3.5.0-3.el10_2
+# et à verrouiller). Le greffon versionlock est retiré, et tout verrou effacé.
+# Les traces du cours (verrou sur bind-utils) sont effacées, et bind-utils est
+# remis à sa dernière version.
 # Joué par dsoxlab run (ansible-runner).
 - name: Setup package-management lab
   hosts: lab_target
   become: true
   gather_facts: false
+  vars:
+    rsync_validee: rsync-3.5.0-3.el10_2
   tasks:
+    - name: Clear every version lock of a previous run
+      ansible.builtin.shell: |
+        if [ -f /etc/dnf/plugins/versionlock.list ]; then
+          : > /etc/dnf/plugins/versionlock.list
+        fi
+      changed_when: true
+
+    - name: Remove the versionlock plugin (the learner installs it)
+      ansible.builtin.dnf:
+        name: python3-dnf-plugin-versionlock
+        state: absent
+
     - name: Ensure zip is present (the learner must remove it)
-      ansible.builtin.package:
+      ansible.builtin.dnf:
         name: zip
         state: present
 
     - name: Ensure tree is absent (the learner must install it)
-      ansible.builtin.package:
+      ansible.builtin.dnf:
         name: tree
         state: absent
+
+    - name: Bring rsync and bind-utils to their latest version
+      ansible.builtin.dnf:
+        name: [rsync, bind-utils]
+        state: latest
+
+    - name: Check that the validated rsync version is still in the repositories
+      ansible.builtin.command: dnf -q repoquery {{ rsync_validee }}
+      register: dispo
+      changed_when: false
+      failed_when: dispo.stdout | trim | length == 0
 
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Amène la machine à l'état logiciel cible : INSTALLE le paquet 'tree'
-          et RETIRE le paquet 'zip'. Vérifie avec rpm -q tree / rpm -q zip
-          ou dnf list installed.
+          zip est installé, tree manque, rsync est à sa dernière version. Voir
+          l'énoncé du challenge.

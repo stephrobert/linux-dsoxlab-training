@@ -1,6 +1,6 @@
 id: l2-package-management
 title: "Install, remove and query packages with dnf"
-description: "Bring the machine to a target software state: install a needed package, remove an unwanted one, and confirm with dnf/rpm queries."
+description: "Bring the machine to a validated software state: install a needed package, remove an unwanted one, go back to a validated version and lock it there."
 section: l2
 lab_type: lab
 level: l2
@@ -11,7 +11,7 @@ skills:
   - rpm
   - packages
 difficulty: intermediate
-estimated_time: 20m
+estimated_time: 35m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers

@@ -1,37 +1,32 @@
-# Bring the machine to a target software state
+# Bring the machine to the validated software state
 
 ## The situation
 
-Managing software is daily work: install what a service needs, remove what
-shouldn't be there, and be able to prove the result. Right now `zip` is installed
-but unwanted, and `tree` is missing but needed.
+On `alma-rhcsa-1.lab`, the team validated a precise software state for the
+server:
 
-The point: the package manager changes the machine's software state and resolves
-dependencies along the way; the RPM database keeps the record. The tests read
-that database, so the machine's real state is what counts, not the command you
-typed.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/maintain/packages/dnf/
+- `tree` is needed, and it is missing;
+- `zip` must not be there, and it is installed;
+- `rsync` was validated at version **3.5.0-3.el10_2**. The server received a
+  more recent version that nobody validated. It must go back to the validated
+  version, and stay there until the team decides otherwise, even if someone
+  runs an upgrade.
 
 ## What is asked
 
-### Mission
+1. The `tree` package is installed, and the `tree` command works.
+2. The `zip` package is no longer installed.
+3. `rsync` is at version `3.5.0-3.el10_2`.
+4. An upgrade of `rsync` finds nothing to do.
 
-Bring the machine to the target software state.
+## Constraints
 
-### Goal (expected state)
+- Grading reads the RPM database and runs an upgrade of `rsync` answering
+  no: it does not read the commands typed.
 
-1. The **`tree`** package is **installed**.
-2. The **`zip`** package is **removed**.
-3. The `tree` command is available.
+## Grading
 
-### Constraints
-
-- `dnf install` / `dnf remove` ; check with `rpm -q`. Validation reads the
-  **RPM database** (real state), not the command typed.
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-package-management
