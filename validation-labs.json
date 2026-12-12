@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-01 11:55:20",
+  "genere_le": "2026-12-11 22:12:24",
   "act": "act version 0.2.84",
-  "dsoxlab": "dsoxlab 0.11.3",
+  "dsoxlab": "dsoxlab 0.13.0",
   "labs": {
     "capstone-mise-en-production": {
       "id": "capstone-mise-en-production",
@@ -177,11 +177,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "3/3",
-      "duree_s": 2.6,
+      "tests": "5/5",
+      "duree_s": 3.3,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l1-choose-distro": {
       "id": "l1-choose-distro",
@@ -202,10 +202,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 3.2,
+      "duree_s": 3.5,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-11-24"
+      "date": "2026-12-11"
     },
     "l1-env-profiles": {
       "id": "l1-env-profiles",
@@ -213,11 +213,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "4/4",
-      "duree_s": 2.5,
+      "tests": "6/6",
+      "duree_s": 3.4,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l1-find-files": {
       "id": "l1-find-files",
@@ -226,10 +226,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 2.5,
+      "duree_s": 4.4,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l1-first-terminal": {
       "id": "l1-first-terminal",
@@ -238,10 +238,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "6/6",
-      "duree_s": 3.2,
+      "duree_s": 3.4,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-11-24"
+      "date": "2026-12-11"
     },
     "l1-get-help": {
       "id": "l1-get-help",
@@ -262,10 +262,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 2.9,
+      "duree_s": 3.3,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l1-grep-regex": {
       "id": "l1-grep-regex",
@@ -274,10 +274,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 2.9,
+      "duree_s": 3.4,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-11-11"
+      "date": "2026-12-11"
     },
     "l1-links-hard-sym": {
       "id": "l1-links-hard-sym",
@@ -286,10 +286,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 3.0,
+      "duree_s": 3.3,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l1-linux-filesystem": {
       "id": "l1-linux-filesystem",
@@ -334,10 +334,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 3.5,
+      "duree_s": 4.5,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l1-prepare-vm": {
       "id": "l1-prepare-vm",
@@ -370,10 +370,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 2.8,
+      "duree_s": 3.3,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l1-ssl-certificates": {
       "id": "l1-ssl-certificates",
@@ -382,10 +382,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 2.9,
+      "duree_s": 3.6,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l1-tar-archives": {
       "id": "l1-tar-archives",
@@ -394,10 +394,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 2.9,
+      "duree_s": 3.3,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-01"
+      "date": "2026-12-11"
     },
     "l1-text-processing": {
       "id": "l1-text-processing",
@@ -406,10 +406,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 3.0,
+      "duree_s": 3.3,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-11-11"
+      "date": "2026-12-11"
     },
     "l2-acl-posix": {
       "id": "l2-acl-posix",
@@ -430,10 +430,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 24.8,
+      "duree_s": 39.8,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-collaborative-setgid": {
       "id": "l2-collaborative-setgid",
@@ -453,11 +453,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "3/3",
-      "duree_s": 19.3,
+      "tests": "5/5",
+      "duree_s": 29.7,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-filesystem-create-xfs": {
       "id": "l2-filesystem-create-xfs",
@@ -465,11 +465,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "4/4",
-      "duree_s": 20.5,
+      "tests": "5/5",
+      "duree_s": 23.1,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-fstab-persist-uuid": {
       "id": "l2-fstab-persist-uuid",
@@ -477,11 +477,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "6/6",
-      "duree_s": 21.8,
+      "tests": "8/8",
+      "duree_s": 31.1,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-luks-encryption": {
       "id": "l2-luks-encryption",
@@ -501,11 +501,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "4/4",
-      "duree_s": 18.3,
+      "tests": "6/6",
+      "duree_s": 32.4,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-nfs-mount-persist": {
       "id": "l2-nfs-mount-persist",
@@ -513,11 +513,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "4/4",
-      "duree_s": 29.2,
+      "tests": "7/7",
+      "duree_s": 41.6,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-package-management": {
       "id": "l2-package-management",
@@ -538,10 +538,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 20.1,
+      "duree_s": 23.6,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-password-policy": {
       "id": "l2-password-policy",
@@ -561,11 +561,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "3/3",
-      "duree_s": 24.7,
+      "tests": "6/6",
+      "duree_s": 112.2,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-repo-configure": {
       "id": "l2-repo-configure",
@@ -585,11 +585,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "3/3",
-      "duree_s": 19.1,
+      "tests": "5/5",
+      "duree_s": 31.0,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-sudo-delegation": {
       "id": "l2-sudo-delegation",
@@ -610,10 +610,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 23.4,
+      "duree_s": 33.4,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-11"
     },
     "l2-user-lifecycle": {
       "id": "l2-user-lifecycle",
