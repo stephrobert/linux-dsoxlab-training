@@ -2,37 +2,37 @@
 
 ## The situation
 
-A small program (`/usr/local/bin/labapp.sh`) needs to run as a proper **systemd
-service**: started now, restarted on failure, and brought up automatically at
-boot. Right now it has no unit at all.
+On `alma-rhcsa-1.lab`, a developer has just copied their program
+`/usr/local/bin/labapp.sh` over from their workstation. Today someone starts
+it by hand in a terminal, and it stops as soon as it crashes or the machine
+reboots. It has to become a real systemd service.
 
-The point: a unit file describes *how* to run something. What is left is getting
-systemd to take that description into account, then telling "runs now" apart from
-"comes back at the next boot": those are two distinct moves.
+Related lesson:
+https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/services/
 
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/operate/systemd/services/
+## What you have to do
 
-## What is asked
+On `alma-rhcsa-1.lab`, a `labapp.service` service that:
 
-### Mission
+1. is running, and its main process runs `/usr/local/bin/labapp.sh`;
+2. is enabled at machine boot;
+3. gets back up on its own when its main process dies. The check kills it to
+   make sure;
+4. has run since a **reboot** of the machine done after the lab was prepared.
 
-Turn `/usr/local/bin/labapp.sh` into a managed systemd service.
+## Constraints
 
-### Goal (expected state)
+- Do not change the content of `/usr/local/bin/labapp.sh`.
+- The reboot cuts your SSH session. Wait about thirty seconds, then reconnect
+  from your workstation with `dsoxlab ssh alma-rhcsa-1`.
+- The check reads the state of the machine, not the commands you typed.
 
-1. A unit `/etc/systemd/system/labapp.service` with `ExecStart=/usr/local/bin/labapp.sh`.
-2. Service **active** (`is-active`).
-3. Service **enabled** at boot (`is-enabled`).
-4. It actually ran (`/run/labapp.status` = `running`).
+## Check
 
-### Constraints
-
-- `daemon-reload` after writing the unit, then `systemctl enable --now labapp`.
-  Validation reads the service's **actual state** (not the command).
-
-### Validation
+From your workstation:
 
 ```bash
 dsoxlab check l3-service-create-unit
 ```
+
+Stuck? `dsoxlab hint l3-service-create-unit` gives a hint, which costs points.

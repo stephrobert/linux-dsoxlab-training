@@ -1,6 +1,6 @@
 id: l3-service-create-unit
 title: "Create and enable a systemd service unit"
-description: "Wrap a program in a systemd .service unit, start it and enable it at boot — proven by the service being active, enabled and doing its job."
+description: "Turn a program into a systemd service that runs now, gets back up after a crash and comes back on its own after a reboot."
 section: l3
 lab_type: lab
 level: l3
@@ -12,7 +12,7 @@ skills:
   - systemctl
   - enable
 difficulty: intermediate
-estimated_time: 30m
+estimated_time: 40m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -23,12 +23,11 @@ runtime:
   targets:
     - name: rhel
       host: alma-rhcsa-1.lab
-      label_en: "AlmaLinux 10 (unit file, daemon-reload, enable --now)"
-      label_fr: "AlmaLinux 10 (unit file, daemon-reload, enable --now)"
+      label_en: "AlmaLinux 10"
+      label_fr: "AlmaLinux 10"
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/services/
 validation:
   functional: true

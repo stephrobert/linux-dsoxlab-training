@@ -1,158 +1,145 @@
-# Lab — paramètre noyau persistant au démarrage
+# Ajouter un paramètre noyau persistant
 
-## Rappel
+Le noyau reçoit au démarrage une ligne de paramètres : où trouver la racine,
+sur quelle console écrire, que faire en cas de panne. Cette ligne ne s'écrit
+pas à un seul endroit. Le cours vous fait trouver ce qui la produit, la
+modifier de trois façons différentes, et constater laquelle compte vraiment.
 
-[**GRUB sur le guide compagnon**](https://www.stephane-robert.info/docs/securiser/durcissement/grub/)
+Le cours travaille avec `audit=1`, qui active l'audit du noyau dès le
+démarrage, et `rd.timeout=30`, le délai en secondes pendant lequel le démarrage
+attend ses disques. Le challenge porte sur `panic=10` : n'y touchez pas
+pendant le cours.
 
-`grubby --update-kernel=ALL --args="param"` ajoute un argument noyau aux noyaux
-installés ; `--remove-args` le retire ; `--info=DEFAULT` montre les arguments du
-noyau par défaut. Le modèle des **futurs** noyaux, lui, est `GRUB_CMDLINE_LINUX`
-dans `/etc/default/grub`.
+Page associée : [Paramètres du noyau au démarrage](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/parametres-noyau-demarrage/).
 
-L'état à obtenir est le même dans tous les cas : le paramètre présent aux **deux**
-endroits. Le nombre de gestes, lui, dépend de la machine : sur l'AlmaLinux 10
-mesurée dans ce cours, `--update-kernel=ALL` écrit les deux ; en ciblant un noyau
-précis ou `DEFAULT`, il n'écrit que l'entrée visée. D'où la seule règle qui tienne
-partout : on **relit** les deux emplacements, on ne les suppose pas.
+> **Une erreur peut rendre la machine impossible à démarrer.** Une ligne de
+> paramètres sans `root=` ou sans `ro` laisse le noyau sans racine. Le cours
+> vous fait relire la ligne avant chaque redémarrage : ne sautez jamais cette
+> étape.
 
-## Le cours
+## 🔧 Avant de commencer
 
-Les exemples ci-dessous posent les paramètres `audit=1` et `rd.timeout=30` : le
-challenge, lui, vous demandera un autre paramètre. Le but est d'apprendre la
-mécanique et surtout de savoir la **vérifier avant de redémarrer**, pas de
-recopier une ligne. Toutes les sorties de cette page ont été relevées sur une
-**AlmaLinux 10.2** (noyau `6.12.0-211.34.1.el10_2.x86_64`) démarrée en **UEFI**.
-
-> Un paramètre fautif rend la machine non démarrable, et sur une VM sans console
-> il n'y a pas de rattrapage. Avant toute chose : sauvegardez `/etc/default/grub`
-> et relevez `cat /proc/cmdline`, qui est votre référence de retour. N'ajoutez
-> jamais un paramètre que vous ne comprenez pas, et ne **retirez** jamais un
-> paramètre déjà présent (`console=`, `root=` et `ro` servent à la plateforme).
-
-### Trois fichiers, et aucun n'est celui qu'on croit
-
-La ligne de commande réellement reçue par le noyau se lit dans `/proc/cmdline` :
+Le cours part d'une machine dont la ligne de commande n'a été touchée par
+personne. Si le lab est déjà lancé, dans l'espace de formation par exemple,
+remettez-le dans cet état depuis votre poste :
 
 ```bash
-cat /proc/cmdline
+dsoxlab clean l3-grub-kernel-args
+```
+
+Le terminal reste sur votre poste.
+
+## 📚 1. Où taper, et de quoi revenir
+
+Relevez d'abord le nom de votre poste :
+
+```bash
+hostname
+```
+
+Entrez ensuite sur la machine du lab, puis relevez son nom :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
 ```
 
 ```text
-BOOT_IMAGE=(hd0,gpt3)/vmlinuz-6.12.0-211.34.1.el10_2.x86_64 root=UUID=1f5fce98-2902-4ac3-b784-b4f10857f44e ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0
+alma-rhcsa-1.lab
 ```
 
-Ce fichier est une vue du noyau en cours d'exécution : on ne l'édite pas, on
-change **ce qui le produit**. Trois fichiers y concourent, avec des statuts très
-différents.
+L'invite affiche maintenant `alma-rhcsa-1`. Tout ce qui suit se tape **là** :
+une commande `sudo grubby` tapée sur votre poste modifierait son propre
+démarrage.
+
+Gardez de quoi revenir. Copiez la ligne de démarrage actuelle dans un fichier
+de votre dossier, et sauvegardez le fichier que vous allez modifier :
 
 ```bash
-cat /etc/default/grub
+cat /proc/cmdline > ~/cmdline-depart.txt
+sudo cp /etc/default/grub /root/grub.bak
+```
+
+`/proc/cmdline` est la ligne que le noyau a reçue à ce démarrage. On la lit,
+on ne l'édite jamais. Lisez maintenant ce que le prochain démarrage utilisera :
+
+```bash
+sudo grubby --info=DEFAULT
 ```
 
 ```text
-GRUB_TIMEOUT=0
-GRUB_DEFAULT=saved
-[...]
-GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0"
-GRUB_ENABLE_BLSCFG=true
+index=0
+kernel="/boot/vmlinuz-6.12.0-264.24.1.el10_3.x86_64"
+args="ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0"
+root="UUID=128f6b47-dbb9-4656-bf00-21d3d9cfb2c4"
+initrd="/boot/initramfs-6.12.0-264.24.1.el10_3.x86_64.img $tuned_initrd"
+title="AlmaLinux (6.12.0-264.24.1.el10_3.x86_64) 10.3 (Mauve Lion)"
+id="1a5f28aa79404928bb278ba8e6c59184-6.12.0-264.24.1.el10_3.x86_64"
 ```
 
-`/etc/default/grub` n'est **pas** lu au démarrage : c'est un fichier d'**entrée**
-pour `grub2-mkconfig`. Et la dernière ligne, `GRUB_ENABLE_BLSCFG=true`, commande
-tout le reste : les entrées de démarrage ne vivent pas dans `grub.cfg` mais dans
-des fichiers **BLS** (*BootLoaderSpec*), un par noyau installé.
+Votre noyau et votre `UUID` auront d'autres valeurs. `panic=10` figure-t-il
+dans `args` ?
+
+**Réponse :** non. Le challenge vous demandera de le poser ; le cours n'y
+touche pas.
+
+## 📚 2. Ce qui produit /proc/cmdline
+
+Chaque noyau installé a son **entrée de démarrage**, un petit fichier rangé
+dans `/boot/loader/entries`. Le dossier n'est lisible qu'en root :
 
 ```bash
-ls /boot/loader/entries/
-sudo cat /boot/loader/entries/*-6.12.0-211.34.1.el10_2.x86_64.conf
+sudo ls /boot/loader/entries/
 ```
 
 ```text
-title AlmaLinux (6.12.0-211.34.1.el10_2.x86_64) 10.2 (Lavender Lion)
-version 6.12.0-211.34.1.el10_2.x86_64
-linux /vmlinuz-6.12.0-211.34.1.el10_2.x86_64
-initrd /initramfs-6.12.0-211.34.1.el10_2.x86_64.img $tuned_initrd
-options root=UUID=1f5fce98-[...] ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0 $tuned_params
-[...]
+1a5f28aa79404928bb278ba8e6c59184-6.12.0-264.24.1.el10_3.x86_64.conf
 ```
 
-C'est la ligne **`options`** qui devient `/proc/cmdline`. Le `$tuned_params` final
-est une variable que GRUB développe au démarrage : elle est normale, ne la
-supprimez pas.
+Combien de noyaux sont installés ? Affichez ce fichier avec `sudo cat`, en
+recopiant son nom depuis votre sortie, puis cherchez la ligne qui ressemble à
+`/proc/cmdline`.
 
-Quant au `grub.cfg`, il ne contient plus aucune entrée de noyau :
-
-```bash
-sudo grep -nE 'insmod blscfg|^blscfg|set kernelopts' /boot/grub2/grub.cfg
-```
+**Réponse :** un seul noyau, une seule entrée. La ligne `options` devient
+`/proc/cmdline` :
 
 ```text
-132:  set kernelopts="root=UUID=1f5fce98-[...] no_timer_check biosdevname=0 net.ifnames=0 "
-135:insmod blscfg
-136:blscfg
+options root=UUID=128f6b47-dbb9-4656-bf00-21d3d9cfb2c4 ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0
 ```
 
-La commande `blscfg` va lire `/boot/loader/entries/`. Le `set kernelopts` de la
-ligne 132 n'est qu'un **repli**, utilisé si la variable n'est définie ni dans
-`grubenv` ni dans l'entrée BLS. Ici chaque entrée porte sa propre ligne
-`options` : ce repli ne sert jamais, et cela explique la surprise à venir.
+La ligne `initrd` porte `$tuned_initrd`, une variable que le service `tuned`
+remplit : ne la supprimez pas.
 
-### Le fichier généré : trouvez-le, ne le supposez pas
-
-Le chemin du `grub.cfg` actif dépend du mode d'amorçage, et c'est une erreur
-classique que de viser le mauvais. On commence donc par déterminer ce mode :
+Le menu de démarrage, lui, se trouve dans un fichier `grub.cfg`. Prédisez :
+combien la commande suivante en trouvera-t-elle ?
 
 ```bash
-ls -d /sys/firmware/efi     # existe : UEFI ; absent : BIOS hérité
 sudo find /boot -name grub.cfg
 ```
 
 ```text
-/sys/firmware/efi
 /boot/efi/EFI/almalinux/grub.cfg
 /boot/grub2/grub.cfg
 ```
 
-Deux fichiers, donc, et il faut savoir lequel régénérer. Celui de la partition
-EFI ne fait que quatre lignes :
+Deux. La machine démarre en UEFI : `ls -d /sys/firmware/efi` répond
+`/sys/firmware/efi`. Le fichier de `/boot/efi` ne fait que charger le vrai,
+`/boot/grub2/grub.cfg`. Retenez la règle : localisez `grub.cfg` avec `find`
+avant de le régénérer, ne devinez pas son chemin.
 
-```text
-search --no-floppy --root-dev-only --fs-uuid --set=dev cea79fb2-[...]
-set prefix=($dev)/grub2
-export $prefix
-configfile $prefix/grub.cfg
-```
+## 📚 3. Modifier /etc/default/grub seul
 
-C'est une **amorce** : elle cherche la partition portant cet UUID (ici `/dev/vda3`,
-montée sur `/boot`, ce que `blkid` et `findmnt /boot` confirment), puis charge
-`/boot/grub2/grub.cfg`. La configuration réelle est donc celle de `/boot/grub2/`,
-même en UEFI, ce que confirment les liens symboliques de la distribution :
+`/etc/default/grub` contient `GRUB_CMDLINE_LINUX`, la liste des paramètres à
+mettre dans le menu. Ouvrez-le dans `vi` :
 
 ```bash
-ls -l /etc/grub2.cfg /etc/grub2-efi.cfg
+sudo vi /etc/default/grub
 ```
 
-```text
-/etc/grub2.cfg -> ../boot/grub2/grub.cfg
-/etc/grub2-efi.cfg -> ../boot/grub2/grub.cfg
-```
-
-Le guide compagnon rapporte qu'en AlmaLinux 9.8 le `grub.cfg` actif était encore
-dans `/boot/efi/EFI/almalinux/` et que `/boot/grub2/grub.cfg` n'existait pas. Sur
-l'AlmaLinux 10.2 mesurée ici, l'unification est faite, et sa leçon reste entière :
-**localisez votre `grub.cfg` avec `find` au lieu de supposer son chemin**. Dans
-tous les cas on ne l'édite jamais à la main, il est réécrit à chaque mise à jour
-de noyau.
-
-### Éditer `/etc/default/grub` ne suffit pas : la démonstration
-
-Ajoutons `audit=1` au modèle, sans rien régénérer. Le `sed` reprend le contenu
-existant entre guillemets et lui ajoute le paramètre à la fin, ce qui garantit de
-n'en supprimer aucun :
+Sur la ligne `GRUB_CMDLINE_LINUX`, ajoutez ` audit=1` juste avant le guillemet
+fermant, puis enregistrez. Relisez :
 
 ```bash
-sudo cp /etc/default/grub /root/grub.bak
-sudo sed -i 's/^GRUB_CMDLINE_LINUX="\(.*\)"/GRUB_CMDLINE_LINUX="\1 audit=1"/' /etc/default/grub
 grep GRUB_CMDLINE_LINUX /etc/default/grub
 ```
 
@@ -160,12 +147,39 @@ grep GRUB_CMDLINE_LINUX /etc/default/grub
 GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0 audit=1"
 ```
 
-Rien d'autre n'a bougé sur le disque : les sommes de contrôle de `grub.cfg` et des
-deux entrées BLS sont inchangées. Après un `sudo reboot`, `/proc/cmdline` est
-strictement identique à celui du haut de cette page, **sans `audit=1`** : le
-fichier que nous venons d'éditer n'est lu par personne au démarrage.
+**Avant de redémarrer, vérifiez toujours** que l'entrée de démarrage porte
+`root=` et `ro`. Lisez `args` et `root` dans `sudo grubby --info=ALL`.
 
-Régénérons maintenant la configuration :
+Prédisez : `audit=1` sera-t-il dans `/proc/cmdline` après le redémarrage ? Puis
+redémarrez. La session se ferme, et vous revenez sur votre poste :
+
+```bash
+sudo systemctl reboot
+```
+
+```text
+Connection to 10.10.30.11 closed by remote host.
+```
+
+Attendez une trentaine de secondes, puis entrez à nouveau sur la machine et
+lisez la ligne reçue :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+cat /proc/cmdline
+```
+
+```text
+BOOT_IMAGE=(hd0,gpt3)/vmlinuz-6.12.0-264.24.1.el10_3.x86_64 root=UUID=128f6b47-dbb9-4656-bf00-21d3d9cfb2c4 ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0
+```
+
+**Réponse :** non. Personne ne lit `/etc/default/grub` au démarrage : c'est un
+fichier d'entrée, pour un outil qu'il faut lancer.
+
+## 📚 4. Régénérer le menu ne suffit pas
+
+L'outil qui lit `/etc/default/grub` est `grub2-mkconfig`. Lancez-le sur le
+vrai `grub.cfg`, celui de l'exercice 2 :
 
 ```bash
 sudo grub2-mkconfig -o /boot/grub2/grub.cfg
@@ -177,179 +191,150 @@ Adding boot menu entry for UEFI Firmware Settings ...
 done
 ```
 
-Voici la deuxième surprise, propre aux systèmes BLS : seul le **repli** de
-`grub.cfg` a reçu le paramètre.
-
-```text
-132:  set kernelopts="root=UUID=1f5fce98-[...] net.ifnames=0 audit=1 "
-```
-
-Les lignes `options` des entrées BLS, elles, ont gardé la même somme de contrôle,
-et `grubby --info=DEFAULT` ne montre toujours pas `audit=1`. Un second
-redémarrage l'a confirmé : `/proc/cmdline` est encore identique à l'original. Sur
-une machine en mode BLS, `grub2-mkconfig` **ne réécrit pas les entrées de
-démarrage déjà installées**.
-
-Ce que la régénération a bien fait, en revanche, c'est mettre à jour le modèle des
-**futurs** noyaux :
+Prédisez : `audit=1` est-il maintenant dans l'entrée de démarrage ? Vérifiez
+sans redémarrer, avec `sudo grubby --info=DEFAULT`, puis lisez un troisième
+fichier :
 
 ```bash
-sudo cat /etc/kernel/cmdline
+cat /etc/kernel/cmdline
 ```
 
 ```text
-root=UUID=1f5fce98-[...] ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0 audit=1
+root=UUID=128f6b47-dbb9-4656-bf00-21d3d9cfb2c4 ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0
 ```
 
-C'est ce fichier que lit `/usr/lib/kernel/install.d/20-grub.install` pour
-fabriquer l'entrée BLS d'un noyau fraîchement installé. Le script le dit
-lui-même, et resynchronise au passage si `/etc/default/grub` est plus récent :
+**Réponse :** non, ni dans l'entrée, ni dans `/etc/kernel/cmdline`. Sur ce
+système, chaque entrée garde sa propre ligne `options`, et c'est elle que
+GRUB lit : régénérer le menu ne la réécrit pas. `/etc/kernel/cmdline` est le
+modèle que reçoivent les noyaux installés plus tard. Pas besoin de redémarrer
+pour le voir : la ligne `options` est exactement ce que le prochain démarrage
+utilisera.
 
-```text
-if [[ /etc/kernel/cmdline -ot /etc/default/grub ]]; then
-    grub2-mkconfig -o /etc/grub2.cfg      # user modified /etc/default/grub manually; sync
-fi
-read -r -d '' -a BOOT_OPTIONS < /etc/kernel/cmdline
-```
+## 📚 5. grubby sur tous les noyaux
 
-### `grubby` : l'outil qui touche les entrées existantes
-
-`grubby` (paquet `grubby`, installé d'origine) lit et écrit directement les
-entrées de démarrage.
+`grubby` modifie les entrées de démarrage. La cible `ALL` vise tous les
+noyaux installés :
 
 ```bash
-sudo grubby --default-kernel        # quel noyau démarre par défaut
-sudo grubby --info=DEFAULT          # ses arguments
-sudo grubby --info=ALL              # toutes les entrées, avec leur index
+sudo grubby --update-kernel=ALL --args=audit=1
 ```
 
-```text
-index=1
-kernel="/boot/vmlinuz-6.12.0-211.34.1.el10_2.x86_64"
-args="ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0 $tuned_params"
-root="UUID=1f5fce98-[...]"
-[...]
-```
+`audit=1` est déjà dans `GRUB_CMDLINE_LINUX` depuis l'exercice 3. Sera-t-il en
+double ? Relisez la ligne avec `grep`, puis `/etc/kernel/cmdline` avec `cat`.
 
-Ajoutons le paramètre aux noyaux installés :
+**Réponse :** pas de doublon. Et `/etc/kernel/cmdline` porte maintenant
+`audit=1` : avec la cible `ALL`, `grubby` écrit les trois emplacements,
+l'entrée, `GRUB_CMDLINE_LINUX` et `/etc/kernel/cmdline`.
+
+Avant de redémarrer, faites vous-même la vérification de l'exercice 3. Puis
+redémarrez, attendez, entrez à nouveau sur la machine et lisez
+`/proc/cmdline` : `audit=1` est en fin de ligne. Lisez enfin ce que le noyau a
+dit de sa ligne de commande à ce démarrage :
 
 ```bash
-sudo grubby --update-kernel=ALL --args="audit=1"
-sudo grep -h ^options /boot/loader/entries/*.conf
+sudo journalctl -k -b -o cat --grep="Unknown kernel"
 ```
 
 ```text
-options root=UUID=1f5fce98-[...] net.ifnames=0 $tuned_params audit=1
-options root=UUID=1f5fce98-[...] net.ifnames=0 audit=1
+Unknown kernel command line parameters "BOOT_IMAGE=(hd0,gpt3)/vmlinuz-6.12.0-264.24.1.el10_3.x86_64 biosdevname=0", will be passed to user space.
 ```
 
-L'effet est immédiat dans les fichiers d'entrée, sans aucune régénération. Après
-redémarrage, le paramètre est enfin là :
+`audit=1` figure-t-il dans cette ligne ?
+
+**Réponse :** non. Le noyau l'a reconnu et consommé. Un paramètre mal
+orthographié, lui, se retrouverait dans cette liste : c'est le premier endroit
+où regarder quand un réglage semble ignoré.
+
+## 📚 6. Un seul noyau
+
+Ajoutez `rd.timeout=30` au seul noyau par défaut. La cible `DEFAULT` remplace
+`ALL` : composez la commande.
+
+Prédisez : `GRUB_CMDLINE_LINUX` va-t-il changer ? Vérifiez avec `grep`, puis
+lisez `sudo grubby --info=DEFAULT`.
+
+**Réponse :** `sudo grubby --update-kernel=DEFAULT --args=rd.timeout=30`.
+`GRUB_CMDLINE_LINUX` ne change pas, et `args` se termine par
+`audit=1 rd.timeout=30`. Seule l'entrée visée change, et ni le modèle de
+`/etc/default/grub`, ni celui des futurs noyaux. D'où la règle : après un
+`grubby`, relisez toujours les trois emplacements.
+
+Une cible qui ne correspond à aucun noyau est refusée, et rien n'est modifié :
 
 ```text
-BOOT_IMAGE=(hd0,gpt3)/vmlinuz-6.12.0-211.34.1.el10_2.x86_64 root=UUID=[...] ro console=tty0 console=ttyS0,115200n8 no_timer_check biosdevname=0 net.ifnames=0 audit=1
+The param /boot/vmlinuz-0.0.0-absent is incorrect
 ```
 
-Deux comportements de `grubby` méritent d'être connus, parce qu'ils ont été
-mesurés ici et que le guide ne les décrit pas. Le premier : avec
-`--update-kernel=ALL`, `grubby` met aussi à jour `GRUB_CMDLINE_LINUX` dans
-`/etc/default/grub` **et** `/etc/kernel/cmdline`. Une seule commande couvre donc
-les noyaux installés et les futurs. Le second : ce n'est vrai **que** pour `ALL`.
-En ciblant un noyau précis, ou avec le mot-clé `DEFAULT`, seule l'entrée visée
-change et le modèle reste intact.
+## 📚 7. Retirer partout
+
+Retirez `rd.timeout=30` du noyau par défaut, puis `audit=1` de tous les
+noyaux. L'option qui retire porte le nom inverse de `--args` : trouvez-la dans
+`grubby --help`, et gardez le même ciblage que pour l'ajout. Relisez ensuite
+les deux modèles :
 
 ```bash
-sudo grubby --update-kernel=/boot/vmlinuz-6.12.0-211.7.3.el10_2.x86_64 --args="rd.timeout=30"
-grep GRUB_CMDLINE_LINUX /etc/default/grub    # inchangé
-```
-
-Le retrait suit la même logique, et `--remove-args` sur `ALL` nettoie lui aussi
-les trois emplacements :
-
-```bash
-sudo grubby --update-kernel=/boot/vmlinuz-6.12.0-211.7.3.el10_2.x86_64 --remove-args="rd.timeout=30"
-sudo grubby --update-kernel=ALL --remove-args="audit=1"
-```
-
-N'en concluez pas qu'il suffit de retenir « `ALL` fait tout » : relisez les deux
-endroits après coup, c'est le geste qui vous sauvera sur une machine dont la
-version de `grubby` se comporte autrement.
-
-### Vérifier avant de redémarrer, puis après
-
-C'est ce qui sépare une manipulation sûre d'un pari. **Avant** le redémarrage,
-relisez la ligne qui sera réellement utilisée et assurez-vous qu'elle porte
-toujours `root=`, `ro` et les paramètres d'origine :
-
-```bash
-sudo grep -h ^options /boot/loader/entries/*.conf
-sudo grubby --info=DEFAULT
-```
-
-Une ligne `options` sans `root=` est une machine perdue. Sur un système sans BLS
-(`GRUB_ENABLE_BLSCFG=false`, ou une Debian), la même vérification porte sur les
-lignes `linux` du `grub.cfg` généré :
-
-```bash
-sudo grep -E '^[[:space:]]+linux' /boot/grub2/grub.cfg
-```
-
-**Après** le redémarrage, `/proc/cmdline` fait foi. Le journal du noyau donne la
-même information, avec un bonus :
-
-```bash
-sudo journalctl -k -b | grep -i 'command line'
+grep -c audit=1 /etc/default/grub /etc/kernel/cmdline
 ```
 
 ```text
-kernel: Kernel command line: BOOT_IMAGE=[...] net.ifnames=0 audit=1
-kernel: Unknown kernel command line parameters "BOOT_IMAGE=(hd0,gpt3)/vmlinuz-6.12.0-211.34.1.el10_2.x86_64 biosdevname=0", will be passed to user space.
+/etc/default/grub:0
+/etc/kernel/cmdline:0
 ```
 
-La seconde ligne liste ce que le noyau n'a pas consommé : c'est là qu'apparaît un
-paramètre mal orthographié. Ne la lisez pas trop vite, elle contient déjà des
-entrées légitimes (ici `BOOT_IMAGE` et `biosdevname=0`, destinés à l'espace
-utilisateur) ; mais un paramètre que vous venez d'ajouter et qui s'y retrouve est
-un paramètre ignoré.
+**Réponse :** `--remove-args`, avec `DEFAULT` pour `rd.timeout=30` et `ALL`
+pour `audit=1`. Les deux comptes valent 0, et `sudo grubby --info=ALL` montre
+une ligne `args` revenue à celle de l'exercice 1.
 
-### La modification volatile au menu GRUB
+## 📚 8. Revenir au départ et ouvrir le challenge
 
-Au menu GRUB, la touche **`e`** ouvre l'entrée sélectionnée en édition. On se
-place sur la ligne commençant par `linux`, on ajoute ou on retire un paramètre,
-puis **`Ctrl+X`** (ou `F10`) démarre avec cette ligne modifiée. Rien n'est écrit
-sur le disque : au redémarrage suivant, l'entrée d'origine revient telle quelle.
-
-C'est la compétence de récupération du sujet, et c'est aussi la raison d'être du
-mot de passe GRUB décrit dans le guide compagnon : qui atteint ce menu peut
-ajouter `init=/bin/bash` et obtenir un shell root sans authentification.
-
-**Cette manipulation n'a pas été exécutée pour ce cours** : elle exige une console
-graphique ou série, dont la machine d'atelier ne dispose pas, et le
-`GRUB_TIMEOUT=0` de cette image ne laisse de toute façon aucun délai pour afficher
-le menu. La différence à retenir est celle du support : l'édition au menu vit en
-mémoire le temps d'un démarrage, `grubby` et `/etc/default/grub` écrivent sur le
-disque et survivent aux redémarrages.
-
-### Dépannage
-
-| Symptôme | Cause probable |
-|---|---|
-| `/proc/cmdline` inchangé après édition de `/etc/default/grub` | pas de régénération, ou système en mode BLS où `grub2-mkconfig` ne touche pas les entrées existantes : passer par `grubby` |
-| `grubby --info=DEFAULT` ne montre pas le paramètre | modification faite dans `/etc/default/grub` seulement |
-| Paramètre présent aujourd'hui, perdu après une mise à jour du noyau | le modèle n'a pas suivi : vérifier `/etc/default/grub` et `/etc/kernel/cmdline` |
-| Le paramètre apparaît dans `Unknown kernel command line parameters` | faute de frappe, ou paramètre destiné à l'espace utilisateur |
-| Modifications perdues après une mise à jour de paquet | `grub.cfg` édité à la main, alors qu'il est régénéré : passer par `/etc/default/grub` |
-| `grub.cfg` introuvable au chemin attendu | chemin variable selon BIOS ou UEFI : `find /boot -name grub.cfg` |
-| Machine qui ne redémarre plus | ligne `options` sans `root=`, ou paramètre touchant au disque, au réseau ou à l'init : plus de réparation possible sans console, d'où la vérification systématique **avant** le redémarrage |
-
-Pour tout défaire et revenir à l'état initial :
+Remettez le fichier sauvegardé à l'exercice 1, faites la vérification
+d'avant redémarrage, puis redémarrez :
 
 ```bash
-sudo grubby --update-kernel=ALL --remove-args="audit=1"
 sudo cp /root/grub.bak /etc/default/grub
-sudo grub2-mkconfig -o /boot/grub2/grub.cfg
-sudo reboot
+sudo grubby --info=ALL
+sudo systemctl reboot
 ```
 
-Au retour, `cat /proc/cmdline` doit redonner exactement la valeur relevée au
-début. C'est le seul contrôle qui compte.
+Entrez à nouveau sur la machine, puis comparez la ligne de départ et la ligne
+reçue à ce démarrage :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+cat ~/cmdline-depart.txt
+cat /proc/cmdline
+```
+
+Les deux lignes sont-elles identiques ?
+
+**Réponse :** oui. Si elles différaient, `sudo grubby --info=ALL` montrerait
+l'entrée restée modifiée.
+
+Retirez les deux sauvegardes, revenez sur votre poste, puis remettez le lab à
+neuf :
+
+```bash
+rm ~/cmdline-depart.txt
+sudo rm /root/grub.bak
+exit
+dsoxlab clean l3-grub-kernel-args
+dsoxlab run l3-grub-kernel-args
+```
+
+## 🎯 Le challenge
+
+Entrez à nouveau sur `alma-rhcsa-1.lab` avec `dsoxlab ssh alma-rhcsa-1` et
+suivez l'énoncé du challenge (`dsoxlab challenge`, à lancer depuis votre
+poste). Quand vous avez fini, revenez sur votre poste avec `exit`, puis
+cliquez sur **4 Valider** dans l'espace de formation, ou lancez
+`dsoxlab check l3-grub-kernel-args`.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
+|---|---|---|
+| Le paramètre n'est pas dans `/proc/cmdline` après redémarrage | seul `/etc/default/grub` a été modifié | `sudo grubby --info=ALL` : l'entrée porte-t-elle le paramètre ? |
+| `The param … is incorrect` | la cible de `--update-kernel` ne correspond à aucun noyau | visez `ALL` ou `DEFAULT`, ou lisez le chemin dans `sudo grubby --info=ALL` |
+| `grep: /boot/loader/entries/*.conf: No such file or directory` | le joker est développé par votre shell, qui ne peut pas lire le dossier | `sudo grubby --info=ALL` lit les entrées pour vous |
+| Le réglage semble ignoré par le noyau | paramètre mal orthographié | `sudo journalctl -k -b -o cat --grep="Unknown kernel"` le liste |
+| La machine ne revient pas après deux minutes | une entrée a perdu `root=` ou `ro` | seule la console de la VM permet de la réparer : relisez toujours avant de redémarrer |

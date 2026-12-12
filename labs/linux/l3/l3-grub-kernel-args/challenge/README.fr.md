@@ -1,40 +1,46 @@
-# Un paramètre noyau qui tient
+# Terminer une intervention sur la ligne de commande du noyau
 
 ## La situation
 
-Tu veux que le noyau redémarre automatiquement dix secondes après un panic
-(`panic=10`) — et ça doit tenir aux reboots **et** aux mises à jour du noyau.
-Éditer le `/proc/cmdline` vivant est impossible ; le paramètre a sa place dans le
-**bootloader**.
+Sur `alma-rhcsa-1.lab`, quelqu'un devait faire redémarrer la machine dix
+secondes après un *kernel panic*, avec le paramètre noyau `panic=10`. Il s'est
+arrêté en route : une faute de frappe dans un fichier, rien ailleurs. Il a
+aussi laissé `audit=0`, qui coupe l'audit du noyau, et qui n'a rien à faire
+sur ce serveur.
 
-L'idée : un paramètre noyau doit atteindre deux populations distinctes, les
-noyaux déjà installés et ceux qui le seront demain. Rien ne garantit qu'un même
-geste couvre les deux, et sur une distribution à entrées de démarrage BLS c'est
-précisément là que le piège se referme.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/securiser/durcissement/grub/
+Leçon associée :
+https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/parametres-noyau-demarrage/
 
 ## Ce qui est demandé
 
-### Mission
+Sur `alma-rhcsa-1.lab`, la ligne de commande du noyau vit à trois endroits.
+Dans chacun :
 
-Ajoute le paramètre noyau `panic=10` de façon persistante.
+1. Chaque entrée de démarrage porte `panic=10`, exactement, et garde `root=`
+   et `ro`.
+2. `GRUB_CMDLINE_LINUX`, dans `/etc/default/grub`, porte `panic=10`, et aucune
+   autre valeur de `panic`.
+3. `/etc/kernel/cmdline`, le modèle des noyaux installés plus tard, porte
+   `panic=10`.
+4. `audit=0` n'apparaît plus dans aucun des trois.
 
-### Objectif (état attendu)
+## Contraintes
 
-1. Les arguments du noyau par défaut incluent `panic=10`
-   (`grubby --info=DEFAULT`).
-2. `/etc/default/grub` contient `panic=10` (pour les futurs noyaux).
+- Une entrée de démarrage sans `root=` ou sans `ro` rend la machine
+  impossible à démarrer : relisez les trois emplacements avant de quitter la
+  session.
+- Aucun redémarrage n'est demandé. Si vous redémarrez quand même, attendez une
+  trentaine de secondes, puis reconnectez-vous depuis votre poste avec
+  `dsoxlab ssh alma-rhcsa-1`.
+- La validation lit les trois emplacements, pas les commandes tapées.
 
-### Contraintes
+## Validation
 
-- Les noyaux courants (`grubby`) ET le modèle (`/etc/default/grub`) doivent
-  l'avoir — sinon c'est perdu à la prochaine mise à jour du noyau.
-- On lit `grubby --info=DEFAULT` et `/etc/default/grub`.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l3-grub-kernel-args
 ```
+
+Bloqué ? `dsoxlab hint l3-grub-kernel-args` donne un indice, qui coûte des
+points.

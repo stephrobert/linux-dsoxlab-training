@@ -1,122 +1,264 @@
-# Lab — create a systemd service
+# Create a systemd service
 
-## Reminder
+A program started by hand in a terminal stops when it crashes, when the
+terminal is closed or when the machine reboots. A systemd **unit** (a
+`.service` file) tells systemd how to start that program, what to do if it
+dies, and when to start it during boot. This course has you write a unit for a
+small program, start it, enable it at boot, bring it down, have it get back up,
+then prove it with a reboot.
 
-[**systemd services on the companion guide**](https://www.stephane-robert.info/en/docs/linux/operate/systemd/services/)
+Related page: [systemd services](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/services/).
 
-A `.service` unit in `/etc/systemd/system/` has `[Unit]`, `[Service]`
-(`Type=`, `ExecStart=`, `Restart=`) and `[Install]` (`WantedBy=`) sections.
-After writing or editing it, run `systemctl daemon-reload`. `enable` links it
-into a target (boot persistence); `start` runs it now; `enable --now` does both.
+## 🔧 Before you start
 
-## The course
-
-The examples below set up a service named `horodateur`, built around the
-`/usr/local/bin/horodateur.sh` script: the challenge will ask you for another
-program, another unit name and other checks. The point is to learn the method
-and to know how to debug it, not to copy a line. Every output comes from
-AlmaLinux 10, **systemd 257**.
-
-### Writing the unit and loading it
-
-You need two things: a program, and a file that tells systemd how to run it. The
-program first, with the **execute bit** (its absence is the number one cause of
-failure):
+This course creates a `horodateur` service on the lab machine, then reboots
+it. If the lab is already running, in the training workspace for example,
+reset it from your workstation:
 
 ```bash
-sudo tee /usr/local/bin/horodateur.sh >/dev/null <<'EOF'
-#!/bin/bash
-echo "horodateur demarre (PID $$)"
-while true; do date +%T > /run/horodateur.tick; sleep 5; done
-EOF
-sudo chmod 0755 /usr/local/bin/horodateur.sh
+dsoxlab clean l3-service-create-unit
 ```
 
-The unit next, in `/etc/systemd/system/`, the directory reserved for the
-administrator. Three blocks, three questions: `[Unit]` describes the service,
-`[Service]` says **how to start the process**, `[Install]` **which target to
-attach it to** at boot.
+The terminal stays on your workstation.
+
+## 📚 1. Where to type
+
+First note the name of your workstation:
 
 ```bash
-sudo tee /etc/systemd/system/horodateur.service >/dev/null <<'EOF'
+hostname
+```
+
+Then log in to the lab machine and note its name:
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
+```
+
+```text
+alma-rhcsa-1.lab
+```
+
+The prompt now shows `alma-rhcsa-1`. Everything that follows is typed
+**there**, never on your workstation: a `sudo systemctl reboot` typed in the
+wrong place reboots your own machine.
+
+Ask systemd whether it knows a `horodateur` service:
+
+```bash
+systemctl status horodateur
+```
+
+```text
+Unit horodateur.service could not be found.
+```
+
+The name you typed has no suffix. Which one did systemd add?
+
+**Answer:** `.service`. Without a suffix, `systemctl` assumes a service. The
+other unit types (`.timer`, `.target`, `.mount`) are named in full.
+
+## 📚 2. The program first
+
+A unit only starts a program. If the program does not start by hand, it will
+not start under systemd either. Create the script with `vi`:
+
+```bash
+sudo vi /usr/local/bin/horodateur.sh
+```
+
+Type this content, then save and quit with `:wq`:
+
+```bash
+#!/bin/bash
+echo "horodateur demarre, PID $$"
+while true; do
+  echo "tic $(date +%T)"
+  sleep 5
+done
+```
+
+Run it by its full path:
+
+```bash
+/usr/local/bin/horodateur.sh
+```
+
+```text
+-bash: /usr/local/bin/horodateur.sh: Permission denied
+```
+
+The file exists and you are allowed to read it. What is it missing? Check with
+`ls -l`.
+
+```text
+-rw-r--r--. 1 root root 101 Dec 12 17:34 /usr/local/bin/horodateur.sh
+```
+
+**Answer:** the execute bit. There is no `x` in `rw-r--r--`. A file created by
+an editor is never executable. The same happens to a script copied from
+another workstation. Set mode `0755` with `chmod`, check with `ls -l`, then run
+the script again:
+
+```text
+-rwxr-xr-x. 1 root root 101 Dec 12 17:34 /usr/local/bin/horodateur.sh
+```
+
+```text
+horodateur demarre, PID 1972
+tic 17:34:30
+tic 17:34:35
+```
+
+The program stays in the foreground and writes a line every five seconds.
+Stop it with `Ctrl+C`.
+
+## 📚 3. Write the unit
+
+Administrator units live in `/etc/systemd/system/`. Those in
+`/usr/lib/systemd/system/` belong to packages and are rewritten at every
+update: leave them alone. Create the unit:
+
+```bash
+sudo vi /etc/systemd/system/horodateur.service
+```
+
+```ini
 [Unit]
 Description=Horodateur de demonstration
 
 [Service]
-Type=simple
+Type=exec
 ExecStart=/usr/local/bin/horodateur.sh
 
 [Install]
 WantedBy=multi-user.target
-EOF
-sudo systemctl daemon-reload
-sudo systemctl enable --now horodateur.service
+```
+
+Three sections, three questions. `[Unit]` says what the service is.
+`[Service]` says which process to start and how systemd knows it has started:
+with `Type=exec`, the service counts as started once the program has actually
+been executed. `[Install]` says which target to attach it to when it is
+enabled at boot.
+
+Before running the next command, predict what it will say on the `Active:`
+line.
+
+```bash
+systemctl status horodateur
+```
+
+```text
+○ horodateur.service - Horodateur de demonstration
+     Loaded: loaded (/etc/systemd/system/horodateur.service; disabled; preset: disabled)
+     Active: inactive (dead)
+```
+
+**Answer:** `inactive (dead)`. Writing the file starts nothing. The `Loaded:`
+line says two things: which file systemd loaded, and `disabled`, meaning not
+enabled at boot.
+
+## 📚 4. Start it, then enable it at boot
+
+Start the service with `sudo systemctl start horodateur`, then ask systemd two
+questions:
+
+```bash
+systemctl is-active horodateur
+systemctl is-enabled horodateur
+```
+
+```text
+active
+disabled
+```
+
+The service is running. Will it come back at the next boot?
+
+**Answer:** no. `start` acts on now, `enable` on the next boot. They are two
+separate actions. Enable it:
+
+```bash
+sudo systemctl enable horodateur
 ```
 
 ```text
 Created symlink '/etc/systemd/system/multi-user.target.wants/horodateur.service' → '/etc/systemd/system/horodateur.service'.
 ```
 
-That symbolic link **is** the boot activation: `enable` does nothing but create
-it in the `.wants` of the target named by `WantedBy=`. `status` confirms the
-real state:
+That link **is** the enablement. `enable` reads `WantedBy=multi-user.target` in
+the `[Install]` section, then creates a link in that target's `.wants`
+directory. At boot, systemd starts everything in that directory. Check the link
+with `ls -l`, then run `systemctl is-enabled horodateur` again: the answer is
+now `enabled`.
+
+`sudo systemctl enable --now horodateur` does both at once.
+
+Read the full state:
 
 ```text
 ● horodateur.service - Horodateur de demonstration
      Loaded: loaded (/etc/systemd/system/horodateur.service; enabled; preset: disabled)
-     Active: active (running) since Wed 2026-07-22 15:30:40 UTC; 2s ago
-   Main PID: 1780 (horodateur.sh)
+     Active: active (running) since Sat 2026-12-12 17:34:38 UTC; 2s ago
+   Main PID: 2073 (horodateur.sh)
      CGroup: /system.slice/horodateur.service
-             ├─1780 /bin/bash /usr/local/bin/horodateur.sh
-             └─1782 sleep 5
+             ├─2073 /bin/bash /usr/local/bin/horodateur.sh
+             └─2075 sleep 5
+
+Dec 12 17:34:38 alma-rhcsa-1.lab horodateur.sh[2073]: horodateur demarre, PID 2073
+Dec 12 17:34:38 alma-rhcsa-1.lab horodateur.sh[2073]: tic 17:34:38
 ```
 
-Three lines carry everything: **Loaded** gives the file actually loaded and the
-boot activation, **Active** the current state, **CGroup** the attached
-processes. `enabled` and `active` are independent: one talks about the next
-boot, the other about right now.
+Where did the `tic` lines the script used to write in the terminal go?
 
-### Making it fail, then making it come back
+**Answer:** to the journal. A service has no terminal: systemd sends its output
+to the journal, which `status` shows at the bottom and
+`journalctl -u horodateur` shows in full.
 
-A service that is declared but never made to fail has proven nothing. Kill the
-main process and look:
+## 📚 5. Bring the service down
+
+A service that has never been brought down has proved nothing. Note the number
+of its main process:
 
 ```bash
-sudo kill -9 $(systemctl show -p MainPID --value horodateur)
-sleep 2 && systemctl is-active horodateur
+systemctl show -p MainPID --value horodateur
 ```
+
+```text
+2073
+```
+
+Kill that process with `sudo kill -9` followed by the number you noted. Wait
+two seconds, then ask for the state with `systemctl is-active horodateur`.
+
+Before looking: did the service come back?
 
 ```text
 failed
 ```
 
+**Answer:** no. By default, systemd leaves a dead service on the ground.
+`systemctl status horodateur` and `sudo journalctl -u horodateur -n 4` say why:
+
 ```text
-× horodateur.service - Horodateur de demonstration
-     Active: failed (Result: signal) since Wed 2026-07-22 15:30:49 UTC; 2s ago
-    Process: 1780 ExecStart=/usr/local/bin/horodateur.sh (code=killed, signal=KILL)
+Dec 12 17:34:41 alma-rhcsa-1.lab systemd[1]: horodateur.service: Main process exited, code=killed, status=9/KILL
+Dec 12 17:34:41 alma-rhcsa-1.lab systemd[1]: horodateur.service: Failed with result 'signal'.
 ```
 
-The service went down and stays there: the `Restart=no` default restarts
-nothing. `journalctl -u horodateur.service` says the same, with timestamps. So
-add the restart policy to the `[Service]` section:
+## 📚 6. Get it back up, and reload systemd
+
+The `Restart=` directive decides what happens when the process dies. Open the
+unit with `sudo vi`, then add these two lines to the `[Service]` section:
 
 ```ini
 Restart=on-failure
 RestartSec=2s
 ```
 
-And there, without doing anything else, `systemctl` warns you on **every**
-command:
-
-```text
-Warning: The unit file, source configuration file or drop-ins of horodateur.service changed on disk. Run 'systemctl daemon-reload' to reload units.
-```
-
-This is not a cosmetic detail. As long as the reload has not happened, systemd
-works on the version it holds in memory, and it proves it:
+Then ask systemd which policy it applies:
 
 ```bash
-sudo systemctl restart horodateur          # warning, then restart
 systemctl show -p Restart --value horodateur
 ```
 
@@ -124,223 +266,196 @@ systemctl show -p Restart --value horodateur
 no
 ```
 
-The file says `on-failure`, systemd applies `no`. That is how you lose an hour
-editing a file "with no effect". After `sudo systemctl daemon-reload`, the same
-command finally answers `on-failure`. Second murder attempt, with the PID read
-before and after:
+The file says `on-failure`, and systemd says `no`. Why?
 
-```bash
-sudo systemctl daemon-reload && sudo systemctl restart horodateur
-systemctl show -p MainPID --value horodateur     # 1940
-sudo kill -9 1940
-sleep 4 && systemctl is-active horodateur && systemctl show -p MainPID --value horodateur
-```
+**Answer:** systemd works on a copy of the unit kept in memory. It does not
+reread the file on its own. Reload it with `sudo systemctl daemon-reload`, then
+ask the same question: the answer becomes `on-failure`. Forgetting this reload
+means editing a file "with no effect".
+
+Restart the service with `sudo systemctl restart horodateur`, note its
+`MainPID`, then kill it as in exercise 5. Wait four seconds, then note the state
+and the `MainPID` again:
 
 ```text
 active
-1950
+2536
 ```
 
-The PID has changed: systemd restarted the program. The journal tells the
-sequence, and `Scheduled restart job` is the line you must learn to recognise:
+The number changed: systemd started a new process. The journal tells the
+story, and the line to recognise is `Scheduled restart job`:
 
 ```text
-Jul 22 15:31:02 atelier systemd[1]: horodateur.service: Main process exited, code=killed, status=9/KILL
-Jul 22 15:31:02 atelier systemd[1]: horodateur.service: Failed with result 'signal'.
-Jul 22 15:31:04 atelier systemd[1]: horodateur.service: Scheduled restart job, restart counter is at 1.
-Jul 22 15:31:04 atelier systemd[1]: Started horodateur.service - Horodateur de demonstration.
+Dec 12 17:34:48 alma-rhcsa-1.lab systemd[1]: horodateur.service: Scheduled restart job, restart counter is at 1.
+Dec 12 17:34:48 alma-rhcsa-1.lab systemd[1]: Started horodateur.service - Horodateur de demonstration.
 ```
 
-`Restart=on-failure` restarts after a non-zero exit code, a signal or a timeout;
-`Restart=always` also restarts after a clean exit, which hides broken
-configurations.
+`systemctl show -p NRestarts --value horodateur` counts these restarts. It says
+`1` here.
 
-### `Type=`: what systemd believes about startup
+`on-failure` restarts after a non-zero exit code, a signal or a timeout.
+`always` also restarts after a normal exit, which hides a program that stops on
+its own for a good reason.
 
-`Type=` does not change how the program is launched, it changes how systemd
-**decides that the service has started**. A bad choice produces wrong
-diagnostics.
+## 📚 7. Change a setting without touching the file
 
-| Type | What systemd considers | What for |
-|------|------------------------|----------|
-| `simple` | Started as soon as the fork happens, without waiting for the `exec()` | Historical default |
-| `exec` | Started when the `exec()` succeeded | The right default for a foreground binary |
-| `forking` | Started when the parent process returned | Traditional daemons, with `PIDFile=` |
-| `oneshot` | Started when the command has finished | One-off tasks |
-| `notify` | Started when the program calls `sd_notify()` | Applications designed for systemd |
-
-The most common trap: a program that **goes into the background by itself**.
-With `Type=simple`, systemd follows the process it started, that process exits
-right away, and systemd concludes that the service is over. A two-line script
-(`/usr/bin/sleep 600 &` then an `echo`) demonstrates it:
-
-```text
-○ demo-detache.service - Programme qui passe en arriere-plan
-     Active: inactive (dead)
-
-Jul 22 15:31:25 atelier detache.sh[2083]: fils lance en arriere-plan, PID 2085
-Jul 22 15:31:25 atelier systemd[1]: demo-detache.service: Deactivated successfully.
-```
-
-Worse than "inactive": the child was killed along with the rest of the cgroup,
-`pgrep -a "sleep 600"` returns **nothing**. The same file with `Type=forking`
-(followed by a `daemon-reload`) gives the expected result, systemd adopting the
-survivor as the main process:
-
-```text
-     Active: active (running) since Wed 2026-07-22 15:31:33 UTC; 2s ago
-    Process: 2208 ExecStart=/usr/local/bin/detache.sh (code=exited, status=0/SUCCESS)
-   Main PID: 2209 (sleep)
-```
-
-Second trap, symmetrical: `RemainAfterExit=yes` only makes sense with
-`oneshot`. A `Type=oneshot` unit that prepares a directory falls back to
-`inactive (dead)` as soon as its work is done, which is correct but unreadable
-in a `list-units`. The directive makes it keep the `active (exited)` state:
-
-```text
-# Type=oneshot alone:               Active: inactive (dead)
-# Type=oneshot + RemainAfterExit=yes:
-     Active: active (exited) since Wed 2026-07-22 15:31:42 UTC; 22ms ago
-    Process: 2349 ExecStart=/usr/bin/install -d -m 0755 /var/tmp/atelier-demo (code=exited, status=0/SUCCESS)
-```
-
-Adding it to a `Type=simple` would make no sense: the process is supposed to
-stay alive, there is no "after the exit".
-
-### Where the unit lives: `/etc`, `/usr/lib`, and drop-ins
-
-Two directories hold units, and they do not have the same status:
-`/usr/lib/systemd/system/` belongs to the **packages** and gets overwritten on
-the first `dnf update`; `/etc/systemd/system/` belongs to the
-**administrator** and wins. Two files with the same name, one in each
-directory, and `systemctl show -p Description --value demo-prio` settles it:
-
-```text
-# file only in /usr/lib/ :   Version fournie par le paquet
-# after adding it in /etc/ : Version posee par administrateur
-```
-
-Hence the rule: **never edit a file in `/usr/lib`**. Two tools do the work for
-you. `systemctl edit --full <unit>` copies the whole unit into
-`/etc/systemd/system/` and opens it in an editor. `systemctl edit <unit>`
-without `--full` creates a **drop-in**, a fragment that contains only the
-directives to change:
+To change a single setting, you do not rewrite the unit: you add a
+**drop-in**, a small file that only holds the lines to change. It is the only
+clean way to change a unit shipped by a package. `systemctl edit` creates it
+for you:
 
 ```bash
-sudo systemctl edit --drop-in=redemarrage.conf horodateur.service
+sudo systemctl edit horodateur
 ```
 
-```text
-Successfully installed edited file '/etc/systemd/system/horodateur.service.d/redemarrage.conf'.
+The editor opens on an almost empty file. Between the two comment lines shown
+at the top, type:
+
+```ini
+[Service]
+RestartSec=10s
 ```
 
-The fragment is worth two lines (`[Service]` and `RestartSec=10s`), the rest of
-the unit still comes from the original file and will follow its updates.
-`systemctl cat` shows the stack file by file, and `status` reports the drop-in:
-
-```text
-    Drop-In: /etc/systemd/system/horodateur.service.d
-             └─redemarrage.conf
-```
-
-`systemctl show -p RestartUSec --value horodateur.service` answers `10s`: the
-drop-in did override the `RestartSec=2s` of the main file.
-
-### Causing errors to learn how to read them
-
-Three classic mistakes, and what the machine really does with them. **A relative
-`ExecStart`** is refused at load time, before any start. The unit takes the
-`Loaded: bad-setting` state and `systemctl start` returns 1:
-
-```text
-/etc/systemd/system/demo-fautes.service:6: Neither a valid executable name nor an absolute path: ./horodateur.sh
-demo-fautes.service: Unit configuration has fatal error, unit will not be started.
-```
-
-A nuance worth knowing: a **plain name with no slash** is accepted.
-`ExecStart=horodateur.sh` starts without complaining, because systemd looks for
-it in a fixed list of directories (`man systemd.service`: "Searched directories
-include `/usr/local/bin/`, `/usr/bin/`"). What is forbidden is a **relative**
-path, not a bare name. Write the absolute path anyway: it is unambiguous.
-
-**An unknown directive** prevents nothing. On a typo (`Restrt=on-failure`),
-systemd **ignores** the key, the service starts, and the restart policy you
-think you set does not exist. The warning goes into the system journal on every
-`daemon-reload`, where nobody reads it:
-
-```text
-Jul 22 15:31:48 atelier systemd[1]: /etc/systemd/system/demo-fautes.service:7: Unknown key 'Restrt' in section [Service], ignoring.
-```
-
-**Without an `[Install]` section**, `systemctl enable` creates **no link** and
-still returns the exit code **0**: a script testing `$?` will believe the
-activation succeeded. Only the printed explanation gives the problem away.
-
-```text
-The unit files have no installation config (WantedBy=, RequiredBy=, UpheldBy=,
-Also=, or Alias= settings in the [Install] section, [...])
-```
-
-`systemctl is-enabled` then answers `static`, and that is the only check that
-counts: never the exit code of `enable`.
-
-These mistakes are caught **before** the first start with
-`systemd-analyze verify <file>`, which reads the unit the way systemd would and
-goes further than syntax (it checks that the executable of `ExecStart=`
-exists):
-
-```text
-demo-fautes.service: Command /usr/local/bin/absent.sh is not executable: No such file or directory
-rc=1
-```
-
-On a healthy unit, it prints nothing and returns 0. Mind the severity levels: an
-invalid path and a missing executable give `rc=1`, an unknown key is merely
-reported, with `rc=0`.
-
-This last case illustrates the `Type=simple` trap: with an `ExecStart` pointing
-at a missing file, `systemctl start` returns **0** while the service dies right
-away (`start rc=0`, then `is-active` answers `failed`).
-
-```text
-Jul 22 15:32:42 atelier systemd[1]: demo-fautes.service: Main process exited, code=exited, status=203/EXEC
-```
-
-**203/EXEC** is the most frequent failure code: binary not found, not
-executable, or a typo in the path. Never trust the exit code of `start` with
-`Type=simple`: check the state afterwards with
-`sleep 3 && systemctl is-active <unit>`.
-
-### Tearing down cleanly, and troubleshooting
-
-Deleting the file is not enough: the activation link and the `failed` state
-survive.
+Save and quit. `systemctl edit` runs the `daemon-reload` itself. Show the unit
+as systemd sees it:
 
 ```bash
-sudo systemctl disable --now horodateur.service
-sudo rm -f  /etc/systemd/system/horodateur.service
-sudo rm -rf /etc/systemd/system/horodateur.service.d
-sudo systemctl daemon-reload && sudo systemctl reset-failed
-systemctl list-units --failed
+systemctl cat horodateur
 ```
 
-`disable` removes the link
-(`Removed '/etc/systemd/system/multi-user.target.wants/horodateur.service'.`),
-`daemon-reload` makes systemd forget the unit, `reset-failed` clears the failure
-counters. The proof is one line long: `0 loaded units listed.`
+```text
+# /etc/systemd/system/horodateur.service
+[Unit]
+Description=Horodateur de demonstration
 
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| Editing the file has no effect | systemd keeps its version in memory | `systemctl daemon-reload`, then `restart` |
-| `start` succeeds but the service is dead | `Type=simple` does not check the `exec()` | `sleep 3 && systemctl is-active <unit>`, or `Type=exec` |
-| `failed` with `203/EXEC` | Binary missing or not executable | `ls -l` on the `ExecStart=` path, then `chmod +x` |
-| `inactive (dead)` right after `start` | The program goes into the background | `Type=forking`, or run the program in the foreground |
-| `enable` creates no link | No `[Install]` section | Add `WantedBy=multi-user.target`, `daemon-reload`, enable again |
-| `Loaded: bad-setting` | Fatal directive, often a relative `ExecStart` | `systemd-analyze verify <file>` |
-| A directive seems ignored | Typo in the key | `journalctl -b \| grep "Unknown key"` |
-| The service runs but disappears on reboot | Never enabled | `systemctl enable <unit>` then check `is-enabled` |
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/horodateur.sh
+Restart=on-failure
+RestartSec=2s
 
-The other exit codes (`217/USER`, `200/CHDIR`), hardening with
-`systemd-analyze security` and targets are covered in the companion guide linked
-at the top of the page.
+[Install]
+WantedBy=multi-user.target
+
+# /etc/systemd/system/horodateur.service.d/override.conf
+[Service]
+RestartSec=10s
+```
+
+The main file says `2s`, the drop-in says `10s`. Which one wins? Check with
+`systemctl show -p RestartUSec --value horodateur`.
+
+**Answer:** the drop-in. The command says `10s`. systemd reads the main file,
+then the drop-ins on top of it. `systemctl status horodateur` shows it on a
+`Drop-In:` line.
+
+## 📚 8. Read a startup failure
+
+Remove the execute bit from the script with `sudo chmod 0644`, then restart the
+service:
+
+```bash
+sudo systemctl restart horodateur
+```
+
+```text
+Job for horodateur.service failed because the control process exited with error code.
+See "systemctl status horodateur.service" and "journalctl -xeu horodateur.service" for details.
+```
+
+Read the `Process:` line of `systemctl status horodateur`:
+
+```text
+     Active: activating (auto-restart) (Result: exit-code) since Sat 2026-12-12 17:34:54 UTC; 584ms ago
+    Process: 2815 ExecStart=/usr/local/bin/horodateur.sh (code=exited, status=203/EXEC)
+```
+
+Code `203/EXEC` means systemd could not execute the program: the file is
+missing, has no execute bit, or the path has a typo. It is the most common
+failure. `activating (auto-restart)` shows that `Restart=on-failure` keeps
+trying, every ten seconds now, with no more success.
+
+`systemd-analyze verify` reads a unit the way systemd does, and finds this
+kind of mistake before the first start:
+
+```bash
+sudo systemd-analyze verify /etc/systemd/system/horodateur.service
+```
+
+```text
+horodateur.service: Command /usr/local/bin/horodateur.sh is not executable: Permission denied
+```
+
+Make the script executable again, run the check again, then restart the
+service. What does `systemd-analyze verify` say on a healthy unit?
+
+**Answer:** nothing, with exit code `0`. The service is `active` again.
+
+## 📚 9. Prove it with a reboot
+
+`enabled` is a promise. Only a reboot keeps it or not:
+
+```bash
+sudo systemctl reboot
+```
+
+The SSH session drops. Wait about fifteen seconds, then reconnect from your
+workstation with `dsoxlab ssh alma-rhcsa-1`.
+
+Who started the service this time, you or the boot? Read
+`systemctl status horodateur` and `uptime`:
+
+```text
+     Active: active (running) since Sat 2026-12-12 17:35:09 UTC; 8s ago
+   Main PID: 729 (horodateur.sh)
+```
+
+```text
+ 17:35:18 up 0 min,  1 user,  load average: 0.29, 0.06, 0.02
+```
+
+**Answer:** the boot. The machine has been up for less than a minute, and the
+service has been active for eight seconds, without anyone starting it. Its low
+process number confirms it: it was started early during boot.
+
+Now remove the service. Deleting the file is not enough: the enablement link
+survives. In this order:
+
+```bash
+sudo systemctl disable --now horodateur
+sudo rm -r /etc/systemd/system/horodateur.service.d
+sudo rm /etc/systemd/system/horodateur.service /usr/local/bin/horodateur.sh
+sudo systemctl daemon-reload
+```
+
+```text
+Removed '/etc/systemd/system/multi-user.target.wants/horodateur.service'.
+```
+
+`systemctl status horodateur` says `Unit horodateur.service could not be found.`
+again.
+
+Go back to your workstation, then prepare the challenge:
+
+```bash
+exit
+dsoxlab run l3-service-create-unit
+```
+
+## 🎯 The challenge
+
+Log in to `alma-rhcsa-1.lab` again with `dsoxlab ssh alma-rhcsa-1` and follow
+the challenge statement (`dsoxlab challenge`, run from your workstation). When
+you are done, go back to your workstation with `exit`, then click **4 Check**
+in the training workspace, or run `dsoxlab check l3-service-create-unit`.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| A change to the unit has no effect | systemd keeps its old copy | `sudo systemctl daemon-reload`, then `restart` |
+| `failed` with `status=203/EXEC` | program missing or without execute bit | `ls -l` on the `ExecStart=` path |
+| `enable` creates no link, `is-enabled` says `static` | no `[Install]` section | add `WantedBy=multi-user.target`, reload, enable again |
+| The service stays down after a crash | no `Restart=` | add `Restart=on-failure` in `[Service]` |
+| The service runs but is gone after a reboot | never enabled | `systemctl enable`, then `is-enabled` |
+| `dsoxlab ssh` refused right after a reboot | the machine has not finished booting | wait a few seconds, then try again |

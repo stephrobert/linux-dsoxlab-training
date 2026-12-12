@@ -1,16 +1,23 @@
 ---
-# Reset idempotent : arrête/désactive/retire l'unit et le programme.
+# Remise à zéro idempotente : retire l'unité, ses drop-ins, le programme et
+# la note de démarrage, ainsi que les unités d'exemple du cours.
 # Joué par dsoxlab clean.
 - name: Cleanup service-create-unit lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Disable, stop and remove the unit + program
+    - name: Disable, stop and remove the units, the programs and the note
       ansible.builtin.shell:
         cmd: |
-          systemctl disable --now labapp.service 2>/dev/null || true
-          rm -f /etc/systemd/system/labapp.service
+          for u in labapp horodateur; do
+            systemctl disable --now "$u.service" 2>/dev/null || true
+            rm -f "/etc/systemd/system/$u.service"
+            rm -rf "/etc/systemd/system/$u.service.d"
+          done
           systemctl daemon-reload
-          rm -f /usr/local/bin/labapp.sh /run/labapp.status
+          systemctl reset-failed 2>/dev/null || true
+          rm -f /usr/local/bin/labapp.sh /usr/local/bin/horodateur.sh
+          rm -f /run/labapp.status /run/horodateur.tick
+          rm -f /var/lib/dsoxlab-l3-service-create-unit.boot_id
       changed_when: false

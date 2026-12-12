@@ -1,6 +1,8 @@
 ---
-# État initial : la cible par défaut est graphical.target (inadaptée à un
-# serveur). L'apprenant la remet sur multi-user.target. Joué par dsoxlab run.
+# État initial : la machine démarre ET tourne en graphical.target, une cible
+# inadaptée à un serveur. Le setup note l'identifiant du démarrage en cours :
+# le test vérifie qu'un redémarrage a bien eu lieu après lui. Joué par
+# dsoxlab run.
 - name: Setup boot-target lab
   hosts: lab_target
   become: true
@@ -10,9 +12,26 @@
       ansible.builtin.command: systemctl set-default graphical.target
       changed_when: true
 
+    - name: Run in the graphical target now
+      ansible.builtin.command: systemctl isolate graphical.target
+      changed_when: true
+
+    - name: Read the identifier of the current boot
+      ansible.builtin.slurp:
+        src: /proc/sys/kernel/random/boot_id
+      register: demarrage
+
+    - name: Remember it, to prove a reboot later
+      ansible.builtin.copy:
+        dest: /var/lib/dsoxlab-l3-boot-target.boot_id
+        content: "{{ demarrage.content | b64decode }}"
+        owner: root
+        group: root
+        mode: "0644"
+
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          La cible de démarrage par défaut est graphical.target. Un serveur doit
-          démarrer en multi-user.target (sans interface graphique). Change le
-          défaut et vérifie avec systemctl get-default.
+          alma-rhcsa-1.lab démarre et tourne en graphical.target. Un serveur doit
+          démarrer et tourner en multi-user.target, et la preuve se fait par un
+          redémarrage. Lisez l'énoncé du challenge.

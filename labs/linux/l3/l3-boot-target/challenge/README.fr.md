@@ -2,35 +2,37 @@
 
 ## La situation
 
-Quelqu'un a laissé cette machine avec une cible de démarrage **graphique** par
-défaut — inutile sur un serveur, et un gaspillage de ressources. Reviens à un
-démarrage texte multi-utilisateur.
+Sur `alma-rhcsa-1.lab`, quelqu'un a laissé la cible de démarrage **graphique**
+par défaut, et la machine tourne en ce moment dans cette cible. Un serveur sans
+écran n'a rien à y faire : il doit démarrer et tourner en mode
+multi-utilisateur, avec le réseau et les services, sans interface graphique.
 
-L'idée : les **cibles** (targets) systemd sont des états de démarrage ;
-`multi-user.target` est l'état serveur standard (réseau + services, sans GUI),
-`graphical.target` ajoute un gestionnaire d'affichage. Le système en désigne une
-comme cible par défaut, et c'est cette désignation, et elle seule, qui survit au
-reboot.
-
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/demarrage-reboot/
 
 ## Ce qui est demandé
 
-### Mission
+Sur `alma-rhcsa-1.lab` :
 
-La cible de démarrage par défaut est `graphical.target`. Remets-la en serveur.
+1. Le prochain démarrage se fait en `multi-user.target`.
+2. La machine ne tourne plus dans la cible graphique.
+3. La preuve est faite par un **redémarrage** : la machine a redémarré depuis la
+   préparation du lab.
+4. Après ce redémarrage, elle a démarré directement en `multi-user.target`, et
+   aucune unité n'est en échec.
 
-### Objectif (état attendu)
+## Contraintes
 
-1. `systemctl get-default` → **`multi-user.target`**.
+- Le redémarrage coupe votre session SSH. Attendez une quinzaine de secondes,
+  puis reconnectez-vous depuis votre poste avec `dsoxlab ssh alma-rhcsa-1`.
+- La validation lit l'état de la machine, pas les commandes tapées.
 
-### Contraintes
+## Validation
 
-- `systemctl set-default`. La validation lit la **cible réelle**, pas la commande.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l3-boot-target
 ```
+
+Bloqué ? `dsoxlab hint l3-boot-target` donne un indice, qui coûte des points.

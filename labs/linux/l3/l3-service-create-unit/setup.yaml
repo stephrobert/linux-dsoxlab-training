@@ -1,34 +1,45 @@
 ---
-# État initial : un programme /usr/local/bin/labapp.sh existe, mais AUCUNE unit
-# systemd pour lui. L'apprenant écrit et active le service. Joué par dsoxlab run.
+# État initial : le programme /usr/local/bin/labapp.sh vient d'être déposé,
+# sans bit d'exécution et sans aucune unité systemd. L'identifiant de
+# démarrage est noté pour que la validation sache si la machine a redémarré
+# depuis. Joué par dsoxlab run.
 - name: Setup service-create-unit lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Provide the program to be supervised
-      ansible.builtin.copy:
-        dest: /usr/local/bin/labapp.sh
-        mode: "0755"
-        content: |
-          #!/bin/bash
-          # Petit service de démo : marque qu'il tourne puis reste actif.
-          echo running > /run/labapp.status
-          exec sleep infinity
-
-    - name: Ensure no leftover unit
+    - name: Remove any leftover unit
       ansible.builtin.shell:
         cmd: |
           systemctl disable --now labapp.service 2>/dev/null || true
           rm -f /etc/systemd/system/labapp.service
+          rm -rf /etc/systemd/system/labapp.service.d
           systemctl daemon-reload
+          systemctl reset-failed labapp.service 2>/dev/null || true
           rm -f /run/labapp.status
       changed_when: false
 
-    - name: Brief the learner
-      ansible.builtin.debug:
-        msg: >-
-          Le programme /usr/local/bin/labapp.sh n'a pas de service systemd. Crée
-          une unit /etc/systemd/system/labapp.service (Type=simple,
-          ExecStart=/usr/local/bin/labapp.sh), recharge systemd (daemon-reload),
-          puis démarre ET active le service au boot (systemctl enable --now).
+    - name: Drop the program, as copied from a developer workstation
+      ansible.builtin.copy:
+        dest: /usr/local/bin/labapp.sh
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          #!/bin/bash
+          # labapp : note qu'il a démarré, puis reste au premier plan.
+          echo "running since $(date +%T), PID $$" > /run/labapp.status
+          while true; do
+            sleep 5
+          done
+
+    - name: Read the current boot identifier
+      ansible.builtin.slurp:
+        src: /proc/sys/kernel/random/boot_id
+      register: boot_id
+
+    - name: Note it for the validation
+      ansible.builtin.copy:
+        dest: /var/lib/dsoxlab-l3-service-create-unit.boot_id
+        content: "{{ boot_id.content | b64decode }}"
+        mode: "0644"

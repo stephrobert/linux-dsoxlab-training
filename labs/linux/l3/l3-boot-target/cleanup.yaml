@@ -1,11 +1,22 @@
 ---
-# Reset idempotent : remet la cible par défaut sur graphical (état de départ).
-# Joué par dsoxlab clean.
+# Reset idempotent : remet l'état de l'image, multi-user.target par défaut et
+# en cours, et retire l'identifiant de démarrage noté par le setup. C'est aussi
+# le point de départ du cours, qui s'ouvre sur dsoxlab clean. Joué par dsoxlab
+# clean.
 - name: Cleanup boot-target lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Restore graphical target as default
-      ansible.builtin.command: systemctl set-default graphical.target
+    - name: Restore multi-user.target as the default target
+      ansible.builtin.command: systemctl set-default multi-user.target
       changed_when: false
+
+    - name: Run in multi-user.target now
+      ansible.builtin.command: systemctl isolate multi-user.target
+      changed_when: false
+
+    - name: Forget the boot identifier noted by the setup
+      ansible.builtin.file:
+        path: /var/lib/dsoxlab-l3-boot-target.boot_id
+        state: absent

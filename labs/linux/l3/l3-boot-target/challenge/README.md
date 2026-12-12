@@ -1,34 +1,38 @@
-# A server should boot headless
+# A server boots without a graphical interface
 
 ## The situation
 
-Someone left this machine defaulting to a **graphical** boot target — pointless
-on a server, and a waste of resources. Bring it back to a text multi-user boot.
+On `alma-rhcsa-1.lab`, someone left the **graphical** boot target as the
+default, and the machine is running in that target right now. A server without
+a screen has no business there: it must boot and run in multi-user mode, with
+networking and services, without a graphical interface.
 
-The point: systemd **targets** are boot states; `multi-user.target` is the
-standard server state (networking + services, no GUI), `graphical.target` adds a
-display manager. The system marks one of them as the default target, and that
-designation, and only that, is what survives a reboot.
-
-Method in the companion guide:
+Related lesson:
 https://www.stephane-robert.info/en/docs/linux/operate/reboot-shutdown/
 
 ## What is asked
 
-### Mission
+On `alma-rhcsa-1.lab`:
 
-The default boot target is `graphical.target`. Set it back to server.
+1. The next boot happens in `multi-user.target`.
+2. The machine no longer runs in the graphical target.
+3. The proof is a **reboot**: the machine has rebooted since the lab was
+   prepared.
+4. After that reboot, it booted straight into `multi-user.target`, and no unit
+   has failed.
 
-### Goal (expected state)
+## Constraints
 
-1. `systemctl get-default` → **`multi-user.target`**.
+- The reboot cuts your SSH session. Wait about fifteen seconds, then connect
+  again from your workstation with `dsoxlab ssh alma-rhcsa-1`.
+- The validation reads the state of the machine, not the commands you typed.
 
-### Constraints
+## Validation
 
-- `systemctl set-default`. Validation reads the **actual target**, not the command.
-
-### Validation
+From your workstation:
 
 ```bash
 dsoxlab check l3-boot-target
 ```
+
+Stuck? `dsoxlab hint l3-boot-target` gives a hint, which costs points.

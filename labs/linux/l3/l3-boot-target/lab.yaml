@@ -1,6 +1,6 @@
 id: l3-boot-target
 title: "Set the default systemd boot target"
-description: "A server has no business booting into a graphical target. Set the default to multi-user.target and confirm it."
+description: "A server has no business in the graphical target. Make it boot and run in multi-user.target, and prove it with a reboot."
 section: l3
 lab_type: lab
 level: l3
@@ -11,7 +11,7 @@ skills:
   - systemctl
   - targets
 difficulty: beginner
-estimated_time: 15m
+estimated_time: 30m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -27,7 +27,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/demarrage-reboot/
 validation:
   functional: true

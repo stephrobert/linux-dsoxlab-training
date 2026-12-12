@@ -1,6 +1,6 @@
 id: l3-grub-kernel-args
 title: "Add a persistent kernel boot parameter"
-description: "Add a kernel command-line parameter to the current kernel with grubby and to /etc/default/grub for future kernels, so it survives reboots and updates — proven by grubby and the grub config."
+description: "Finish a half-done change of the kernel command line: the same parameter on every boot entry and in both templates, a stray one removed everywhere."
 section: l3
 lab_type: lab
 level: l3
@@ -12,7 +12,7 @@ skills:
   - kernel-parameters
   - bootloader
 difficulty: intermediate
-estimated_time: 20m
+estimated_time: 40m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -28,7 +28,7 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-doc_url: https://www.stephane-robert.info/docs/securiser/durcissement/grub/
+doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/parametres-noyau-demarrage/
 validation:
   functional: true
   security: false

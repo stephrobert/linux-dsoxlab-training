@@ -2,38 +2,39 @@
 
 ## La situation
 
-Un petit programme (`/usr/local/bin/labapp.sh`) doit tourner comme un vrai
-**service systemd** : démarré maintenant, redémarré en cas d'échec, et relancé
-automatiquement au boot. Là, il n'a aucune unit.
+Sur `alma-rhcsa-1.lab`, un développeur vient de copier son programme
+`/usr/local/bin/labapp.sh` depuis son poste. Aujourd'hui, quelqu'un le lance à
+la main dans un terminal, et il s'arrête dès qu'il plante ou que la machine
+redémarre. Il doit devenir un vrai service systemd.
 
-L'idée : un fichier unit décrit *comment* lancer quelque chose. Reste à savoir
-comment faire prendre en compte cette description par systemd, puis à distinguer
-« tourne maintenant » de « revient au prochain boot » : ce sont deux gestes
-distincts.
-
-Méthode dans le guide compagnon :
+Leçon associée :
 https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/services/
 
 ## Ce qui est demandé
 
-### Mission
+Sur `alma-rhcsa-1.lab`, un service `labapp.service` :
 
-Transforme `/usr/local/bin/labapp.sh` en service systemd géré.
+1. tourne, et son processus principal exécute `/usr/local/bin/labapp.sh` ;
+2. est activé au démarrage de la machine ;
+3. se relève seul quand son processus principal meurt. La vérification le tue
+   pour s'en assurer ;
+4. a tourné depuis un **redémarrage** de la machine fait après la préparation
+   du lab.
 
-### Objectif (état attendu)
+## Contraintes
 
-1. Une unit `/etc/systemd/system/labapp.service` avec `ExecStart=/usr/local/bin/labapp.sh`.
-2. Service **actif** (`is-active`).
-3. Service **activé** au boot (`is-enabled`).
-4. Il a réellement tourné (`/run/labapp.status` = `running`).
+- Ne modifiez pas le contenu de `/usr/local/bin/labapp.sh`.
+- Le redémarrage coupe votre session SSH. Attendez une trentaine de secondes,
+  puis reconnectez-vous depuis votre poste avec `dsoxlab ssh alma-rhcsa-1`.
+- La validation lit l'état de la machine, pas les commandes tapées.
 
-### Contraintes
+## Validation
 
-- `daemon-reload` après écriture de l'unit, puis `systemctl enable --now labapp`.
-  La validation lit l'**état réel** du service (pas la commande).
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l3-service-create-unit
 ```
+
+Bloqué ? `dsoxlab hint l3-service-create-unit` donne un indice, qui coûte des
+points.
