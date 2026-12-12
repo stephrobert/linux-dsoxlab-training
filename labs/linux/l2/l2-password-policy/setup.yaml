@@ -11,6 +11,18 @@
         name: libpwquality
         state: present
 
+    - name: Remove the course accounts
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: absent
+        remove: true
+      loop: [zoe, yann]
+
+    - name: Remove the course fragment of pwquality.conf.d
+      ansible.builtin.file:
+        path: /etc/security/pwquality.conf.d/99-demo.conf
+        state: absent
+
     - name: Create user bob (default aging)
       ansible.builtin.user:
         name: bob
@@ -39,7 +51,4 @@
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Durcis la politique de mots de passe : pour bob, âge max 60 j, min 7 j,
-          avertissement 7 j (chage). Passe le défaut système PASS_MAX_DAYS à 60
-          dans /etc/login.defs. Exige une longueur mini de 12 dans
-          /etc/security/pwquality.conf (minlen).
+          La politique de mots de passe est à durcir : voir l'énoncé du challenge.

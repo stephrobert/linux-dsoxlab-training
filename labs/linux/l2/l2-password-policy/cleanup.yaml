@@ -12,6 +12,18 @@
         state: absent
         remove: true
 
+    - name: Remove the course accounts
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: absent
+        remove: true
+      loop: [zoe, yann]
+
+    - name: Remove the course fragment of pwquality.conf.d
+      ansible.builtin.file:
+        path: /etc/security/pwquality.conf.d/99-demo.conf
+        state: absent
+
     - name: Restore loose PASS_MAX_DAYS
       ansible.builtin.lineinfile:
         path: /etc/login.defs
