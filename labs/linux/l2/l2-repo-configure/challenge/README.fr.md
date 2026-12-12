@@ -1,41 +1,30 @@
-# Apprendre un nouveau dépôt à dnf
+# Installer depuis le dépôt interne, signature vérifiée
 
 ## La situation
 
-Les logiciels viennent de quelque part. Quand un paquet n'est pas dans les dépôts
-par défaut, il faut apprendre à `dnf` où le chercher, en lui déclarant un dépôt
-supplémentaire. Fais-le bien : un identifiant clair, une vraie `baseurl`, le
-dépôt activé, et **vérifié GPG** pour que les paquets soient authentifiés.
+Sur `alma-rhcsa-1.lab`, l'équipe outillage publie ses paquets dans un dépôt
+interne : `/srv/depot-interne`. Les paquets y sont signés par la clé de
+l'équipe, dont la clé publique est publiée dans le même dossier,
+`RPM-GPG-KEY-interne`. `dnf` ne connaît pas encore ce dépôt.
 
-L'idée : un dépôt se décrit dans un fichier de configuration au format INI, une
-`[section]` par dépôt. La vérification des signatures est le défaut de sécurité :
-on ne la désactive pas pour se simplifier la vie. Reste à trouver où déposer ce
-fichier, et comment demander à dnf de confirmer qu'il a bien pris le dépôt en
-compte.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/maintenir/paquets/dnf/
+Le serveur a besoin du paquet `outil-interne`. La politique de sécurité est
+claire : aucun paquet ne s'installe sans que sa signature soit vérifiée.
 
 ## Ce qui est demandé
 
-### Mission
+1. `dnf` connaît un dépôt nommé `interne`, activé, et y voit des paquets.
+2. `outil-interne` est installé, depuis le dépôt `interne`.
+3. La clé publique du dépôt interne est reconnue par la base RPM.
+4. Le dépôt `interne` exige la vérification des signatures.
 
-Déclare un dépôt `labrepo` sous `/etc/yum.repos.d/`.
+## Contraintes
 
-### Objectif (état attendu)
+- La validation interroge `dnf` et la base RPM : elle ne lit pas les commandes
+  tapées.
 
-1. `/etc/yum.repos.d/labrepo.repo` définit une section `[labrepo]`.
-2. Une `baseurl` http(s) valide.
-3. `enabled=1`.
-4. `gpgcheck=1` (avec `gpgkey`).
-5. `dnf repolist --all` liste `labrepo`.
+## Validation
 
-### Contraintes
-
-- Fichier INI, une `[section]` par dépôt ; ne retire pas `gpgcheck`. La
-  validation **parse le fichier** et interroge `dnf repolist`.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l2-repo-configure

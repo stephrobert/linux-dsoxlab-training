@@ -227,9 +227,9 @@ The prompt comes back at once.
 | Tab | completes a name; twice, lists the choices |
 | Up arrow | brings back the previous command |
 | Ctrl+C | stops the running command, or clears the line |
-| Ctrl+D on an empty line | closes the terminal, like `exit` |
+| Ctrl+D on an empty line | signals the end of input: the shell has nothing left to read and closes, as with `exit` |
 
-Do not try Ctrl+D now: it would close your terminal.
+Do not try Ctrl+D now: the shell would close, and your terminal with it.
 
 ## 📚 6. Create a file with nano
 

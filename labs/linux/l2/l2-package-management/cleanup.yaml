@@ -1,17 +1,29 @@
 ---
-# Reset idempotent : remet l'état de départ (tree absent, zip présent).
-# Joué par dsoxlab clean.
+# Reset idempotent : retire les verrous, remet zip, retire tree, remet rsync et
+# bind-utils à leur dernière version. Joué par dsoxlab clean.
 - name: Cleanup package-management lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
+    - name: Clear every version lock
+      ansible.builtin.shell: |
+        if [ -f /etc/dnf/plugins/versionlock.list ]; then
+          : > /etc/dnf/plugins/versionlock.list
+        fi
+      changed_when: true
+
     - name: Remove tree
-      ansible.builtin.package:
+      ansible.builtin.dnf:
         name: tree
         state: absent
 
     - name: Restore zip
-      ansible.builtin.package:
+      ansible.builtin.dnf:
         name: zip
         state: present
+
+    - name: Bring rsync and bind-utils back to their latest version
+      ansible.builtin.dnf:
+        name: [rsync, bind-utils]
+        state: latest

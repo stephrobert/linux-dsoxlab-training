@@ -1,350 +1,281 @@
-# Lab — configurer un dépôt dnf
+# Déclarer un dépôt dnf avec un fichier .repo
 
-## Rappel
+`dnf` cherche les paquets dans des **dépôts**. Chaque dépôt se déclare dans un
+fichier `.repo` de `/etc/yum.repos.d/`, au format INI : une section entre
+crochets par dépôt, puis ses réglages. Un dépôt peut être un site web, ou un
+simple dossier du disque qui contient des RPM et leur index, `repodata/`.
 
-[**dnf sur le guide compagnon**](https://www.stephane-robert.info/docs/admin-serveurs/linux/maintenir/paquets/dnf/)
+Avant d'installer, `dnf` vérifie la **signature** de chaque paquet avec les
+clés publiques que la base RPM connaît. C'est ce qui garantit qu'un paquet
+vient bien de celui qui le publie, et qu'il n'a pas été modifié en route.
 
-Un dépôt se définit par un fichier `.repo` (INI) dans `/etc/yum.repos.d/` :
-`[id]`, `name`, `baseurl` (ou `mirrorlist`), `enabled`, `gpgcheck` et `gpgkey`.
-Garde `gpgcheck=1` pour que les paquets soient vérifiés par signature.
-`dnf repolist` montre les dépôts activés, `dnf repolist --all` tous ceux
-configurés.
+Le cours travaille avec le dépôt `/srv/depot-demo` et son paquet `outil-demo`.
+Le challenge porte sur `/srv/depot-interne` : n'y touchez pas pendant le cours.
+La préparation du lab a construit les deux dépôts, et signé leurs paquets avec
+une clé propre au lab.
 
-## Le cours
+Page associée : [Gérer les paquets avec dnf](https://www.stephane-robert.info/docs/admin-serveurs/linux/maintenir/paquets/dnf/).
 
-Les exemples ci-dessous fabriquent puis déclarent un dépôt **local** nommé
-`demo-local`, servi depuis `/opt/depot-demo` : le challenge vous demandera un
-autre dépôt, sous un autre nom et avec une autre source. Le but est d'apprendre
-la méthode, pas de recopier une ligne. Toutes les sorties montrées ont été
-produites sur une AlmaLinux 10.2 (`dnf` 4.20.0).
+## 🔧 Avant de commencer
 
-### Ce que dnf connaît déjà, et où c'est écrit
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé. Sinon, lancez-le depuis votre poste :
 
-Avant d'ajouter quoi que ce soit, regardez l'existant. `dnf repolist` ne montre
-que les dépôts **activés** ; `dnf repolist all` (ou `--all`, les deux formes
-fonctionnent) ajoute les désactivés et une colonne `status` :
+```bash
+dsoxlab run l2-repo-configure
+```
+
+Dans les deux cas, le terminal reste sur votre poste.
+
+## 📚 1. Où taper
+
+Relevez d'abord le nom de votre poste :
+
+```bash
+hostname
+```
+
+Entrez ensuite sur la machine du lab, puis relevez son nom :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
+```
+
+```text
+alma-rhcsa-1.lab
+```
+
+L'invite affiche maintenant `alma-rhcsa-1`. Tout ce qui suit se tape **là**.
+
+## 📚 2. Ce que dnf connaît déjà
+
+`dnf repolist` liste les dépôts activés :
 
 ```bash
 dnf repolist
-dnf repolist all
 ```
 
 ```text
-repo id                repo name                            status
-appstream              AlmaLinux 10 - AppStream             enabled
-baseos                 AlmaLinux 10 - BaseOS                enabled
-crb                    AlmaLinux 10 - CRB                   enabled
-extras                 AlmaLinux 10 - Extras                enabled
-highavailability       AlmaLinux 10 - HighAvailability      disabled
-[...]
+repo id                          repo name
+appstream                        AlmaLinux 10 - AppStream
+baseos                           AlmaLinux 10 - BaseOS
+crb                              AlmaLinux 10 - CRB
+extras                           AlmaLinux 10 - Extras
 ```
 
-Un paquet « introuvable » vient neuf fois sur dix d'un dépôt `disabled`, pas
-d'un paquet inexistant. Ces dépôts sont décrits dans des fichiers INI de
-`/etc/yum.repos.d/` (`almalinux-baseos.repo`, `almalinux-appstream.repo`…). Un
-fichier peut contenir **plusieurs sections**, une par dépôt : c'est le nom
-entre crochets qui sert d'identifiant à dnf, pas le nom du fichier.
-
-```ini
-[appstream]
-name=AlmaLinux $releasever - AppStream
-mirrorlist=https://mirrors.almalinux.org/mirrorlist/$releasever/appstream
-enabled=1
-gpgcheck=1
-metadata_expire=86400
-[...]
-```
-
-Deux variables sont substituées par dnf : `$releasever` (la version majeure de
-la distribution) et `$basearch` (l'architecture). Une source se déclare soit
-par `baseurl` (une URL directe : `https://`, `http://` ou `file://`), soit par
-`mirrorlist` (une URL qui renvoie une liste de miroirs à interroger). Les
-dépôts livrés par AlmaLinux utilisent la seconde forme.
-
-### Fabriquer un dépôt local
-
-Un dépôt n'est rien d'autre qu'un répertoire de RPM accompagné d'un
-sous-répertoire `repodata/` décrivant son contenu. `createrepo_c` produit ce
-`repodata/`. Récupérez d'abord un RPM sans l'installer, avec le plugin
-`download` :
+Chacun vient d'un fichier de `/etc/yum.repos.d/`. `dnf config-manager --dump`
+affiche la configuration **effective** d'un dépôt, réglages par défaut compris.
+Question : le dépôt `baseos` vérifie-t-il les signatures, et avec quelle clé ?
 
 ```bash
-sudo dnf install -y createrepo_c
-sudo mkdir -p /opt/depot-demo
-cd /opt/depot-demo && sudo dnf download bc
-sudo createrepo_c /opt/depot-demo
+dnf config-manager --dump baseos
 ```
 
-```text
-Directory walk started
-Directory walk done - 1 packages
-Pool started (with 5 workers)
-Pool finished
-```
+**Réponse :**
 
-Le répertoire contient maintenant le RPM et un sous-répertoire `repodata/` :
-
-```bash
-ls /opt/depot-demo /opt/depot-demo/repodata
-```
-
-```text
-/opt/depot-demo:
-bc-1.07.1-23.el10.x86_64.rpm  repodata
-
-/opt/depot-demo/repodata:
-5099fc6b...-filelists.xml.zst  e63494b7...-other.xml.zst
-cd8a8c61...-primary.xml.zst    repomd.xml
-```
-
-`repomd.xml` est l'index que dnf lit en premier : il pointe vers les trois
-autres fichiers, dont `primary` qui liste les paquets.
-
-> **Pourquoi un dépôt local ?** Vous en contrôlez le contenu et la
-> démonstration ne dépend pas du réseau. Un dépôt distant se déclare
-> exactement de la même façon, avec une `baseurl` `http(s)://` au lieu de
-> `file://` : le guide en donne un exemple.
-
-### Déclarer le dépôt et vérifier que dnf le compte
-
-Créez un fichier dans `/etc/yum.repos.d/`. L'extension `.repo` est obligatoire
-(vérifié : renommé en `.conf`, le dépôt disparaît de `repolist`), le reste du
-nom est libre :
-
-```ini title="/etc/yum.repos.d/demo-local.repo"
-[demo-local]
-name=Depot local de demonstration
-baseurl=file:///opt/depot-demo
-enabled=1
-gpgcheck=1
-```
-
-Attention à la syntaxe de `file://` : trois barres obliques au total, car
-`file://` est le schéma et `/opt/depot-demo` le chemin absolu. `dnf repolist`
-liste alors le nouveau dépôt, mais lister ne prouve pas que dnf sache s'en
-servir : `-v` affiche le **nombre de paquets** réellement vus, la vraie preuve.
-
-```bash
-dnf repolist
-dnf repolist -v --repo demo-local
-```
-
-```text
-Repo-id            : demo-local
-Repo-pkgs          : 1
-Repo-baseurl       : file:///opt/depot-demo
-Repo-filename      : /etc/yum.repos.d/demo-local.repo
-```
-
-`Repo-pkgs : 1` : dnf a lu les métadonnées et y trouve un paquet. La nuance a
-été vérifiée sur la machine : un dépôt dont la `baseurl` pointe un répertoire
-sans `repodata/` **apparaît quand même** dans `dnf repolist`, et c'est
-seulement quand dnf tente de lire les métadonnées qu'il échoue.
-
-### Le cache de métadonnées, et pourquoi il ment
-
-dnf ne relit pas les métadonnées à chaque commande, il les met en cache.
-Ajoutez un second paquet au dépôt et régénérez son index :
-
-```bash
-cd /opt/depot-demo && sudo dnf download dos2unix
-sudo createrepo_c --update /opt/depot-demo
-dnf repolist -v --repo demo-local | grep Repo-pkgs
-```
-
-```text
-Repo-pkgs          : 1
-```
-
-Toujours 1, alors que le répertoire en contient 2. Il faut invalider le cache
-puis le reconstruire :
-
-```bash
-dnf clean metadata
-dnf repolist -v --repo demo-local | grep Repo-pkgs
-```
-
-```text
-Cache was expired
-29 files removed
-Repo-pkgs          : 2
-```
-
-> **Le cache de `root` et celui de votre compte sont deux caches différents.**
-> Vérifié sur la machine : après `sudo dnf clean metadata`, `sudo dnf repolist`
-> annonçait 2 paquets pendant que le `dnf repolist` du compte non privilégié en
-> annonçait toujours 1. Le cache de root est dans `/var/cache/dnf`, celui d'un
-> utilisateur ordinaire dans `/var/tmp/dnf-<utilisateur>-<aléatoire>`. Nettoyez
-> le cache **du compte avec lequel vous constatez le problème**.
-
-`dnf makecache` reconstruit le cache sans attendre la commande suivante ;
-`dnf clean all` va plus loin et supprime aussi les RPM téléchargés.
-
-### La signature GPG, le vrai sujet
-
-`gpgcheck=1` impose que chaque RPM soit signé par une clé **présente dans la
-base RPM**. Sans cette clé, l'installation s'arrête. Voici le message exact,
-obtenu en retirant temporairement la clé AlmaLinux de la base :
-
-```bash
-sudo dnf install -y --repo demo-local bc
-```
-
-```text
-Downloading Packages:
-Public key for bc-1.07.1-23.el10.x86_64.rpm is not installed
-Error: GPG check FAILED
-```
-
-Le paquet a bien été téléchargé : c'est au moment de la vérification que dnf
-refuse. `rpm -K` interroge la même chose sur un fichier RPM, sans rien
-installer, et c'est l'outil de diagnostic à connaître :
-
-```bash
-rpm -K /opt/depot-demo/bc-1.07.1-23.el10.x86_64.rpm
-```
-
-```text
-bc-1.07.1-23.el10.x86_64.rpm: digests SIGNATURES NOT OK
-```
-
-Deux façons d'importer la clé. La première, manuelle, avec `rpm --import` :
-
-```bash
-sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-10
-rpm -qa gpg-pubkey --qf '%{NAME}-%{VERSION}-%{RELEASE} : %{SUMMARY}\n'
-```
-
-```text
-gpg-pubkey-e37ed158-65785fa9 : Fedora (epel10) <epel@fedora...> key
-gpg-pubkey-c2a1e572-668fe8ef : AlmaLinux OS 10 <packager@alma...> key
-```
-
-Les clés importées sont stockées dans la base RPM sous forme de faux paquets
-nommés `gpg-pubkey-*` : c'est ainsi qu'on inventorie les clés de confiance
-d'une machine. Après import, `rpm -K` répond `digests signatures OK` et
-l'installation passe.
-
-La seconde façon est de laisser dnf faire le travail, en ajoutant `gpgkey=` au
-fichier `.repo`. Cette directive vaut une URL : `https://…` pour la clé
-publiée par un éditeur tiers, `file://…` pour une clé déjà sur le disque. Les
-clés livrées avec le système sont dans `/etc/pki/rpm-gpg/` :
-
-```ini
-gpgkey=<URL ou file:// de la clé publique du dépôt>
-```
-
-dnf va alors la chercher, l'affiche et l'importe :
-
-```text
-Importing GPG key 0xC2A1E572:
- Userid     : "AlmaLinux OS 10 <packager@almalinux.org>"
- Fingerprint: EE6D B7B9 8F5B F5ED D9DA 0DE5 DEE5 C11C C2A1 E572
- From       : /etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-10
-Key imported successfully
-```
-
-Sans `-y`, dnf affiche l'empreinte puis **demande confirmation** (`Is this ok
-[y/N]`) : c'est le moment de la comparer à celle publiée par l'éditeur.
-Répondre non donne `Didn't install any keys` puis `Error: GPG check FAILED`.
-Dans un script, hors terminal, dnf refuse carrément : `Refusing to
-automatically import keys when running unattended. Use "-y" to override.`
-
-Reste la mauvaise solution, celle qui marche. Avec `gpgcheck=0`, l'installation
-du même paquet réussit alors que la clé est toujours absente :
-
-```text
-Installed:
-  bc-1.07.1-23.el10.x86_64
-Complete!
-```
-
-Rien n'a été vérifié : comme le dit le guide, un dépôt sans `gpgcheck` accepte
-n'importe quel RPM modifié en transit. `gpgcheck=0` ne répare rien, il supprime
-le contrôle qui vous aurait signalé le problème. Le vrai correctif est
-d'importer la bonne clé.
-
-### Activer, désactiver, arbitrer entre dépôts
-
-Éditer le fichier à la main fonctionne, mais `dnf config-manager` fait le même
-travail sans risque de faute de frappe. Il **réécrit** le fichier `.repo` :
-
-```bash
-sudo dnf config-manager --set-disabled demo-local
-dnf repolist all | grep demo-local
-sudo dnf config-manager --set-enabled demo-local
-```
-
-```text
-demo-local             Depot local de demonstration         disabled
-```
-
-`--setopt` règle n'importe quelle autre directive. Avec `--save`, la valeur est
-écrite dans le fichier ; sans `--save`, elle ne vaut que pour cette commande.
-Les deux répondent à des besoins différents : durable contre ponctuel.
-
-```bash
-sudo dnf config-manager --setopt=demo-local.priority=10 --save
-dnf config-manager --dump demo-local | grep -E '^(priority|enabled) '
-```
+Extrait :
 
 ```text
 enabled = 1
-priority = 10
+gpgcheck = 1
+gpgkey = file:///etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux-10
+mirrorlist = https://mirrors.almalinux.org/mirrorlist/10/baseos
 ```
 
-`priority` arbitre entre deux dépôts qui fournissent **le même paquet** : le
-nombre le plus **petit** gagne, la valeur par défaut est 99. Le paquet `bc`
-existe à la fois dans `baseos` et dans le dépôt de démonstration, ce qui permet
-de le vérifier des deux côtés :
+Oui : `gpgcheck = 1`, avec la clé AlmaLinux posée dans `/etc/pki/rpm-gpg/`.
+`mirrorlist` donne une adresse qui renvoie une liste de miroirs ; un dépôt peut
+aussi donner son adresse directe, avec `baseurl`.
+
+## 📚 3. Le dépôt du cours
+
+Regardez ce que contient le dossier du dépôt :
 
 ```bash
-sudo dnf info bc | grep -E '^(Name|Repository)'      # priority=10
-sudo dnf config-manager --setopt=demo-local.priority=100 --save
-sudo dnf info bc | grep -E '^(Name|Repository)'      # priority=100
+ls /srv/depot-demo
 ```
 
 ```text
-Name         : bc
-Repository   : demo-local
-[...]
-Name         : bc
-Repository   : baseos
+outil-demo-1.0-1.noarch.rpm
+repodata
+RPM-GPG-KEY-demo
 ```
 
-Pour un besoin ponctuel, `--disablerepo` et `--enablerepo` ignorent ou activent
-un dépôt le temps d'une commande, sans rien modifier sur le disque :
+Un RPM, l'index `repodata/` que `dnf` lit, et la clé publique de celui qui a
+signé le paquet. `rpm -K` vérifie la signature d'un fichier RPM, sans rien
+installer. Prédisez sa réponse :
 
 ```bash
-sudo dnf info bc --disablerepo=demo-local | grep Repository
+rpm -K /srv/depot-demo/outil-demo-1.0-1.noarch.rpm
+```
+
+**Réponse :**
+
+```text
+/srv/depot-demo/outil-demo-1.0-1.noarch.rpm: digests SIGNATURES NOT OK
+```
+
+Le paquet est signé, mais la base RPM ne connaît pas encore la clé qui l'a
+signé : la signature ne peut pas être vérifiée.
+
+## 📚 4. Déclarer le dépôt
+
+Avec `sudo vi`, créez `/etc/yum.repos.d/demo.repo`. L'extension `.repo` est
+obligatoire. Écrivez :
+
+```ini
+[demo]
+name=Depot du cours
+baseurl=file:///srv/depot-demo
+enabled=1
+gpgcheck=1
+```
+
+`[demo]` est l'identifiant du dépôt. `baseurl` pointe sur le dossier :
+`file://` suivi du chemin absolu, soit trois barres obliques au total.
+
+Lister un dépôt ne prouve pas que `dnf` sait le lire. `-v` affiche le nombre de
+paquets qu'il y trouve :
+
+```bash
+dnf repolist -v --repo demo
+```
+
+Extrait :
+
+```text
+Repo-id            : demo
+Repo-name          : Depot du cours
+Repo-pkgs          : 1
+Repo-baseurl       : file:///srv/depot-demo
+Repo-filename      : /etc/yum.repos.d/demo.repo
+```
+
+`Repo-pkgs : 1` : `dnf` a lu l'index, et y trouve un paquet.
+
+## 📚 5. Installer, et le refus
+
+Prédisez : l'installation va-t-elle passer ?
+
+```bash
+sudo dnf install -y outil-demo
+```
+
+**Réponse :**
+
+Extrait :
+
+```text
+Installing:
+ outil-demo            noarch            1.0-1            demo            6.7 k
 ```
 
 ```text
-Repository   : baseos
+Public key for outil-demo-1.0-1.noarch.rpm is not installed
+Error: GPG check FAILED
 ```
 
-### Dépannage
+Non. `gpgcheck=1` exige une signature vérifiée, et la clé manque. `dnf` a
+téléchargé le paquet, puis refusé de l'installer.
 
-| Symptôme | Cause probable |
-|---|---|
-| `Warning: failed loading '/etc/.../x.repo', skipping.` puis le dépôt a disparu de `repolist` | erreur de syntaxe INI (ligne avant la première `[section]`, crochet manquant). dnf ignore **tout le fichier** et rend quand même le code 0 |
-| Le dépôt s'affiche dans `repolist` mais toute commande échoue sur `Curl error (37)` / `Cannot download repomd.xml` | `baseurl` fausse, source injoignable, ou répertoire sans `repodata/` (lancez `createrepo_c`). Le message nomme le chemin exact tenté : lisez-le |
-| `Public key for <paquet>.rpm is not installed` / `Error: GPG check FAILED` | clé absente de la base RPM : `rpm --import`, ou ajoutez `gpgkey=` au `.repo` |
-| Un paquet ajouté au dépôt reste invisible | métadonnées en cache : `createrepo_c --update` puis `dnf clean metadata` (avec **le même compte** que celui qui constate le problème) |
-| `No such command: config-manager` | plugin absent : `sudo dnf install dnf-plugins-core` (déjà présent sur AlmaLinux 10) |
+## 📚 6. Donner la clé au dépôt
 
-Pour tout défaire et repartir de zéro :
+La directive `gpgkey` dit où trouver la clé publique du dépôt. `dnf` la lit, et
+l'importe dans la base RPM au moment d'installer. À vous : ajoutez à
+`demo.repo` la ligne `gpgkey`, qui désigne la clé publiée dans le dossier du
+dépôt, puis relancez l'installation.
+
+**Réponse :**
+
+```ini
+gpgkey=file:///srv/depot-demo/RPM-GPG-KEY-demo
+```
 
 ```bash
-sudo dnf remove -y bc
-sudo rm -f /etc/yum.repos.d/demo-local.repo
-sudo rm -rf /opt/depot-demo
-sudo dnf clean all
+sudo dnf install -y outil-demo
 ```
 
-Retirer le fichier `.repo` suffit à faire disparaître le dépôt, mais **pas** à
-retirer les paquets déjà installés depuis lui, ni la clé GPG importée. Une clé
-se retire comme un paquet, par le nom relevé plus haut :
-`sudo rpm -e gpg-pubkey-c2a1e572-668fe8ef`. Ne le faites que pour une clé que
-vous avez vous-même ajoutée : retirer celle de la distribution fait échouer
-toute installation ultérieure.
+Extrait :
+
+```text
+Importing GPG key 0x996CBA0E:
+ Userid     : "Depot interne du lab <depot@lab.invalid>"
+ Fingerprint: 08BC 0A7C 35DF F500 0B12 969B FA89 95F0 996C BA0E
+ From       : /srv/depot-demo/RPM-GPG-KEY-demo
+Key imported successfully
+```
+
+```text
+Installed:
+  outil-demo-1.0-1.noarch
+Complete!
+```
+
+La clé est régénérée à chaque préparation du lab : votre identifiant et votre
+empreinte sont différents. Sans `-y`, `dnf` affiche l'empreinte et demande
+confirmation. C'est le moment de la comparer à celle que publie l'éditeur du
+dépôt.
+
+Les clés importées apparaissent dans la base RPM comme des paquets nommés
+`gpg-pubkey`. Relisez-les, puis vérifiez de nouveau le fichier RPM :
+
+```bash
+rpm -qa gpg-pubkey
+rpm -K /srv/depot-demo/outil-demo-1.0-1.noarch.rpm
+```
+
+```text
+gpg-pubkey-c2a1e572-668fe8ef
+gpg-pubkey-996cba0e-6b1d221d
+```
+
+```text
+/srv/depot-demo/outil-demo-1.0-1.noarch.rpm: digests signatures OK
+```
+
+La clé AlmaLinux et celle du lab. La signature est maintenant vérifiée.
+
+## 📚 7. La mauvaise solution, celle qui marche
+
+Question : avec `gpgcheck=0` au lieu d'ajouter `gpgkey`, l'installation
+aurait-elle réussi ?
+
+**Réponse :** oui. Mesuré sur un dépôt du même lab : avec `gpgcheck=0`,
+`dnf` installe le paquet sans importer la clé, donc sans rien vérifier.
+`gpgcheck=0` ne répare rien : il supprime le contrôle qui aurait signalé un
+paquet modifié. La vraie correction est de donner la bonne clé.
+
+## 📚 8. Nettoyer et ouvrir le challenge
+
+Retirez le paquet et la déclaration du dépôt du cours :
+
+```bash
+sudo dnf remove -y outil-demo
+sudo rm /etc/yum.repos.d/demo.repo
+```
+
+Revenez sur votre poste, puis remettez le lab à neuf. La préparation retire
+aussi la clé du lab de la base RPM :
+
+```bash
+exit
+dsoxlab clean l2-repo-configure
+dsoxlab run l2-repo-configure
+```
+
+## 🎯 Le challenge
+
+Entrez à nouveau sur `alma-rhcsa-1.lab` avec `dsoxlab ssh alma-rhcsa-1` et
+suivez l'énoncé du challenge (`dsoxlab challenge`, à lancer depuis votre
+poste). Quand vous avez fini, revenez sur votre poste avec `exit`, puis
+cliquez sur **4 Valider** dans l'espace de formation, ou lancez
+`dsoxlab check l2-repo-configure`.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
+|---|---|---|
+| le dépôt n'apparaît pas dans `dnf repolist` | fichier sans l'extension `.repo`, ou `enabled=0` | renommez le fichier, ou activez le dépôt |
+| `Repo-pkgs : 0`, ou une erreur de métadonnées | `baseurl` ne mène pas à un dossier avec `repodata/` | vérifiez le chemin, avec ses trois barres obliques |
+| `Public key … is not installed` puis `GPG check FAILED` | la clé du dépôt manque | ajoutez `gpgkey` au fichier `.repo` |
+| `digests SIGNATURES NOT OK` avec `rpm -K` | la clé qui a signé le paquet n'est pas dans la base RPM | importez-la, par `gpgkey` ou `rpm --import` |

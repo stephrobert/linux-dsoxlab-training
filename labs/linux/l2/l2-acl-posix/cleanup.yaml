@@ -1,22 +1,26 @@
 ---
-# Reset idempotent : retire /srv/projet, carol et auditors. Joué par dsoxlab clean.
+# Reset idempotent : retire les dossiers, comptes et groupes du lab et du cours.
+# Joué par dsoxlab clean.
 - name: Cleanup acl-posix lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Remove the project directory
+    - name: Remove the project and course directories
       ansible.builtin.file:
-        path: /srv/projet
+        path: "{{ item }}"
         state: absent
+      loop: [/srv/projet, /srv/atelier]
 
-    - name: Remove carol
+    - name: Remove the lab and course accounts
       ansible.builtin.user:
-        name: carol
+        name: "{{ item }}"
         state: absent
         remove: true
+      loop: [carol, dora, eve, hugo, ines]
 
-    - name: Remove auditors group
+    - name: Remove the lab and course groups
       ansible.builtin.group:
-        name: auditors
+        name: "{{ item }}"
         state: absent
+      loop: [auditors, lecteurs]

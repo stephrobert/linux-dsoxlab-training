@@ -1,11 +1,19 @@
-"""Tests pytest+testinfra — l2-acl-posix.
+"""Tests pytest+testinfra : l2-acl-posix.
 
 La fixture autouse `_apply_lab_state` (conftest.py racine) joue le
 `solution.yaml` chiffré du formateur avant les tests (mode CI). En
 `dsoxlab check`, elle est désactivée (LAB_NO_REPLAY=1).
 
-On prouve l'ÉTAT des ACL réelles lues par getfacl : entrée utilisateur sur le
-fichier, entrée groupe sur le répertoire, et ACL par défaut héritée.
+On prouve l'ACCÈS, en faisant agir les comptes eux-mêmes (`sudo -u`) :
+- carol écrit dans report.txt : il lui faut aussi traverser /srv/projet ;
+- dora, membre d'auditors, liste /srv/projet ;
+- dora lit un fichier créé maintenant dans /srv/projet (ACL par défaut) ;
+- dora lit aussi report.txt, qui existait avant : une ACL par défaut ne
+  s'applique pas aux fichiers déjà là ;
+- garde-fou : le propriétaire ne change pas, et eve, hors du groupe, ne lit
+  rien.
+
+Mesuré sur AlmaLinux 10 (acl 2.4.0). Les messages ne donnent pas la commande.
 """
 from __future__ import annotations
 
@@ -14,8 +22,9 @@ import pytest
 from conftest import lab_host, message
 
 TARGET_HOST = "alma-rhcsa-1.lab"
-DIR = "/srv/projet"
-FILE = "/srv/projet/report.txt"
+DOSSIER = "/srv/projet"
+RAPPORT = "/srv/projet/report.txt"
+SONDE = "/srv/projet/.sonde-correcteur"
 
 
 @pytest.fixture(scope="module")
@@ -23,44 +32,59 @@ def host():
     return lab_host(TARGET_HOST)
 
 
-def _facl(host, path: str) -> list[str]:
-    # -p : ne pas retirer le / initial ; sortie stable ligne par ligne.
-    out = host.check_output("getfacl -p %s 2>/dev/null", path)
-    return [ln.strip() for ln in out.splitlines() if ln.strip()]
-
-
-def test_user_acl_on_file(host):
-    """carol doit avoir rw via ACL sur report.txt."""
-    entries = _facl(host, FILE)
-    assert "user:carol:rw-" in entries, message(
-        en="The user ACL carol:rw- on report.txt is missing. "
-        f"setfacl -m u:carol:rw {FILE}\ngetfacl: {entries}",
-        fr="Il manque l'ACL utilisateur carol:rw- sur report.txt. "
-        f"setfacl -m u:carol:rw {FILE}\ngetfacl : {entries}",
+def test_carol_ecrit_dans_le_rapport(host):
+    res = host.run("sudo -u carol test -w %s", RAPPORT)
+    assert res.rc == 0, message(
+        en=f"`carol` cannot write {RAPPORT}.",
+        fr=f"`carol` ne peut pas écrire dans {RAPPORT}.",
     )
 
 
-def test_group_acl_on_dir(host):
-    """auditors doit avoir r-x via ACL sur le répertoire."""
-    entries = _facl(host, DIR)
-    assert "group:auditors:r-x" in entries, message(
-        en="The group ACL auditors:r-x on the directory is missing. "
-        f"setfacl -m g:auditors:rx {DIR}\ngetfacl: {entries}",
-        fr="Il manque l'ACL groupe auditors:r-x sur le répertoire. "
-        f"setfacl -m g:auditors:rx {DIR}\ngetfacl : {entries}",
+def test_les_auditeurs_listent_le_dossier(host):
+    res = host.run("sudo -u dora ls %s", DOSSIER)
+    assert res.rc == 0, message(
+        en=f"`dora`, member of `auditors`, cannot list {DOSSIER}:\n{res.stderr.strip()}",
+        fr=f"`dora`, membre d'`auditors`, ne peut pas lister {DOSSIER} :\n"
+        f"{res.stderr.strip()}",
     )
 
 
-def test_default_acl_on_dir(host):
-    """Une ACL PAR DÉFAUT doit donner r au groupe auditors aux futurs fichiers."""
-    entries = _facl(host, DIR)
-    has_default = any(
-        e.startswith("default:group:auditors:") and "r" in e.split(":")[-1]
-        for e in entries
+def test_les_auditeurs_lisent_les_nouveaux_fichiers(host):
+    host.run("sudo rm -f %s", SONDE)
+    creation = host.run("sudo touch %s", SONDE)
+    try:
+        assert creation.rc == 0, f"le correcteur n'a pas pu créer {SONDE} : {creation.stderr}"
+        res = host.run("sudo -u dora cat %s", SONDE)
+    finally:
+        host.run("sudo rm -f %s", SONDE)
+    assert res.rc == 0, message(
+        en=f"A file created now in {DOSSIER} is not readable by `auditors`: new files "
+        "do not inherit their access.",
+        fr=f"Un fichier créé maintenant dans {DOSSIER} n'est pas lisible par "
+        "`auditors` : les nouveaux fichiers n'héritent pas de leur accès.",
     )
-    assert has_default, message(
-        en="The default ACL default:group:auditors:r-- on the "
-        f"directory is missing (inheritance). setfacl -m d:g:auditors:r {DIR}\ngetfacl: {entries}",
-        fr="Il manque l'ACL par défaut default:group:auditors:r-- sur le "
-        f"répertoire (héritage). setfacl -m d:g:auditors:r {DIR}\ngetfacl : {entries}",
+
+
+def test_les_auditeurs_lisent_le_rapport_existant(host):
+    res = host.run("sudo -u dora cat %s", RAPPORT)
+    assert res.rc == 0, message(
+        en=f"`dora`, member of `auditors`, cannot read {RAPPORT}, which existed before.",
+        fr=f"`dora`, membre d'`auditors`, ne peut pas lire {RAPPORT}, qui existait déjà.",
+    )
+
+
+@pytest.mark.garde_fou
+def test_le_reste_ne_change_pas(host):
+    for chemin in (DOSSIER, RAPPORT):
+        proprio = host.run("sudo stat -c %%U:%%G %s", chemin).stdout.strip()
+        assert proprio == "root:root", message(
+            en=f"The owner of {chemin} changed: {proprio}.",
+            fr=f"Le propriétaire de {chemin} a changé : {proprio}.",
+        )
+    res = host.run("sudo -u eve cat %s", RAPPORT)
+    assert res.rc != 0, message(
+        en=f"`eve`, who is not an auditor, can read {RAPPORT}: access was opened to "
+        "everyone.",
+        fr=f"`eve`, qui n'est pas auditrice, peut lire {RAPPORT} : l'accès a été "
+        "ouvert à tout le monde.",
     )

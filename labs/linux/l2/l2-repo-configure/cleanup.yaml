@@ -1,16 +1,21 @@
 ---
-# Reset idempotent : retire la définition du dépôt. Joué par dsoxlab clean.
+# Reset idempotent : retire les dépôts déclarés, les paquets du lab, la clé du
+# lab de la base RPM, et les dépôts construits. Joué par dsoxlab clean.
 - name: Cleanup repo-configure lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Remove the labrepo definition
-      ansible.builtin.file:
-        path: /etc/yum.repos.d/labrepo.repo
-        state: absent
-
-    - name: Refresh dnf cache (best-effort)
-      ansible.builtin.command: dnf clean all
-      changed_when: false
-      failed_when: false
+    - name: Remove the lab repositories, packages, key and build files
+      ansible.builtin.shell:
+        cmd: |
+          set +e
+          rm -f /etc/yum.repos.d/interne.repo /etc/yum.repos.d/demo.repo /etc/yum.repos.d/labrepo.repo
+          dnf -q -y remove outil-interne outil-demo
+          for cle in $(rpm -q gpg-pubkey --qf '%{NAME}-%{VERSION}-%{RELEASE} %{SUMMARY}\n' | awk '/Depot interne du lab/ {print $1}'); do
+            rpm -e "$cle"
+          done
+          rm -rf /srv/depot-interne /srv/depot-demo /root/.lab-depot-gnupg /root/.lab-depot-build
+          dnf clean metadata > /dev/null
+          exit 0
+      changed_when: true

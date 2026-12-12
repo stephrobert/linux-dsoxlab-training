@@ -1,11 +1,31 @@
 ---
-# État initial : le groupe devteam et ses membres existent, mais /srv/partage est
-# root:root 0755 — pas collaboratif. L'apprenant pose le groupe + le set-GID.
+# État initial : le groupe devteam (alice, bob) et eve, hors du groupe.
+# /srv/partage est root:root 0755, et contient déjà plan.txt, déposé par alice
+# avant la mise en place (alice:alice, 0644). Les objets du cours
+# (/srv/chantier, nadia, pierre, redaction) sont retirés.
+# Joué par dsoxlab run.
 - name: Setup collaborative-setgid lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
+    - name: Remove the course directory
+      ansible.builtin.file:
+        path: /srv/chantier
+        state: absent
+
+    - name: Remove the accounts of a previous run, homes included
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: absent
+        remove: true
+      loop: [alice, bob, eve, nadia, pierre]
+
+    - name: Remove the course group
+      ansible.builtin.group:
+        name: redaction
+        state: absent
+
     - name: Create the devteam group
       ansible.builtin.group:
         name: devteam
@@ -17,28 +37,28 @@
         groups: devteam
         append: true
         create_home: true
-      loop:
-        - alice
-        - bob
+        shell: /bin/bash
+      loop: [alice, bob]
 
-    - name: Create the shared dir with the wrong ownership/perms
-      ansible.builtin.file:
-        path: /srv/partage
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
+    - name: Create eve, outside devteam
+      ansible.builtin.user:
+        name: eve
+        create_home: true
+        shell: /bin/bash
 
-    - name: Remove any leftover probe file
-      ansible.builtin.file:
-        path: /srv/partage/probe
-        state: absent
+    - name: Create the shared dir with the wrong ownership and mode
+      ansible.builtin.shell: |
+        rm -rf /srv/partage
+        mkdir /srv/partage
+        chown root:root /srv/partage
+        chmod 0755 /srv/partage
+        echo "plan de travail" > /srv/partage/plan.txt
+        chown alice:alice /srv/partage/plan.txt
+        chmod 0644 /srv/partage/plan.txt
+      changed_when: true
 
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          /srv/partage doit être un espace collaboratif pour le groupe devteam
-          (membres : alice, bob). Donne-lui le groupe devteam et le bit set-GID
-          (chmod 2775) pour que tout fichier créé dedans HÉRITE du groupe devteam
-          — condition d'un partage qui marche vraiment. Vérifie avec
-          ls -ld /srv/partage (doit montrer un 's' dans les droits du groupe).
+          /srv/partage doit devenir l'espace de travail du groupe devteam. Voir
+          l'énoncé du challenge.

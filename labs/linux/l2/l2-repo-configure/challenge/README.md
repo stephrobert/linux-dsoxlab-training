@@ -1,40 +1,30 @@
-# Teach dnf about a new repository
+# Install from the internal repository, signature checked
 
 ## The situation
 
-Software has to come from somewhere. When a package isn't in the default repos,
-you have to teach `dnf` where to look, by declaring an extra repository. Do it
-right: a clear id, a real `baseurl`, the repo enabled, and **GPG-checked** so
-packages are verified.
+On `alma-rhcsa-1.lab`, the tooling team publishes its packages in an internal
+repository: `/srv/depot-interne`. The packages there are signed by the team
+key, whose public key is published in the same directory,
+`RPM-GPG-KEY-interne`. `dnf` does not know this repository yet.
 
-The point: a repository is described in an INI-style configuration file, one
-`[section]` per repo. Signature checking is the security default: you do not turn
-it off to make your life easier. What remains is finding where that file belongs,
-and how to make dnf confirm it picked the repo up.
-
-Method in the companion guide:
-https://www.stephane-robert.info/en/docs/linux/maintain/packages/dnf/
+The server needs the `outil-interne` package. The security policy is clear: no
+package is installed without its signature being checked.
 
 ## What is asked
 
-### Mission
+1. `dnf` knows a repository named `interne`, enabled, and sees packages in it.
+2. `outil-interne` is installed, from the `interne` repository.
+3. The public key of the internal repository is known to the RPM database.
+4. The `interne` repository requires signatures to be checked.
 
-Declare a `labrepo` repository under `/etc/yum.repos.d/`.
+## Constraints
 
-### Goal (expected state)
+- Grading queries `dnf` and the RPM database: it does not read the commands
+  typed.
 
-1. `/etc/yum.repos.d/labrepo.repo` defines a `[labrepo]` section.
-2. A valid http(s) `baseurl`.
-3. `enabled=1`.
-4. `gpgcheck=1` (with `gpgkey`).
-5. `dnf repolist --all` lists `labrepo`.
+## Grading
 
-### Constraints
-
-- INI file, one `[section]` per repository ; do not remove `gpgcheck`. The
-  validation **parses the file** and queries `dnf repolist`.
-
-### Validation
+From your computer:
 
 ```bash
 dsoxlab check l2-repo-configure
