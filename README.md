@@ -252,7 +252,7 @@ to refresh it.
 | Lab (id) | Title | Level | Certif | Runtime | Companion guide |
 |---|---|---|---|---|---|
 | `l3-boot-target` | Set the default systemd boot target | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/reboot-shutdown/) |
-| `l3-grub-kernel-args` | Add a persistent kernel boot parameter | l3 | RHCSA | vm | [guide](https://www.stephane-robert.info/en/docs/linux/secure/grub/) |
+| `l3-grub-kernel-args` | Add a persistent kernel boot parameter | l3 | RHCSA | vm | [guide (FR)](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/parametres-noyau-demarrage/) |
 | `l3-service-create-unit` | Create and enable a systemd service unit | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/systemd/services/) |
 | `l3-service-diagnose` | Diagnose and fix a systemd service stuck in a crash loop | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/troubleshoot/service-wont-start/) |
 | `l3-journald-persist` | Make the systemd journal persistent across reboots | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/systemd/journald/) |

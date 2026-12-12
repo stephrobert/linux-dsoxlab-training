@@ -256,7 +256,7 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 | Lab (id) | Titre | Niveau | Certif | Runtime | Guide compagnon |
 |---|---|---|---|---|---|
 | `l3-boot-target` | Régler la cible de démarrage systemd par défaut | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/demarrage-reboot/) |
-| `l3-grub-kernel-args` | Ajouter un paramètre noyau persistant au démarrage | l3 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/securiser/durcissement/grub/) |
+| `l3-grub-kernel-args` | Ajouter un paramètre noyau persistant au démarrage | l3 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/parametres-noyau-demarrage/) |
 | `l3-service-create-unit` | Créer et activer un service systemd | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/services/) |
 | `l3-service-diagnose` | Diagnostiquer et corriger un service systemd en boucle de crash | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/depanner/service-ne-demarre-pas/) |
 | `l3-journald-persist` | Rendre le journal systemd persistant au reboot | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/journaux/) |
