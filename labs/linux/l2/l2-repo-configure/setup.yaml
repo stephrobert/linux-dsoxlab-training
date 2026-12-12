@@ -1,19 +1,80 @@
 ---
-# État initial : aucun dépôt 'labrepo'. L'apprenant en crée un correctement.
+# État initial : deux dépôts locaux, signés par une clé GPG propre au lab,
+# régénérée à chaque préparation :
+# - /srv/depot-interne : le paquet outil-interne, pour le challenge ;
+# - /srv/depot-demo : le paquet outil-demo, pour le cours.
+# Chacun publie la clé publique à côté de ses paquets. Aucun dépôt n'est
+# déclaré à dnf, aucun des deux paquets n'est installé, et la clé du lab n'est
+# pas dans la base RPM.
 # Joué par dsoxlab run (ansible-runner).
 - name: Setup repo-configure lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Ensure no leftover labrepo definition
-      ansible.builtin.file:
-        path: /etc/yum.repos.d/labrepo.repo
-        state: absent
+    - name: Ensure the build and signing tooling
+      ansible.builtin.dnf:
+        name: [rpm-build, rpm-sign, createrepo_c, gnupg2]
+        state: present
+
+    - name: Remove what a previous run declared or installed
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          rm -f /etc/yum.repos.d/interne.repo /etc/yum.repos.d/demo.repo /etc/yum.repos.d/labrepo.repo
+          dnf -q -y remove outil-interne outil-demo || true
+          for cle in $(rpm -q gpg-pubkey --qf '%{NAME}-%{VERSION}-%{RELEASE} %{SUMMARY}\n' | awk '/Depot interne du lab/ {print $1}'); do
+            rpm -e "$cle"
+          done
+          dnf clean metadata > /dev/null
+      changed_when: true
+
+    - name: Build the lab key, the two packages, and the two signed repositories
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          G=/root/.lab-depot-gnupg
+          B=/root/.lab-depot-build
+          rm -rf "$G" "$B" /srv/depot-interne /srv/depot-demo
+          mkdir -p "$G" "$B"/SPECS /srv/depot-interne /srv/depot-demo
+          chmod 700 "$G"
+          printf '%s\n' '%no-protection' 'Key-Type: RSA' 'Key-Length: 3072' \
+            'Name-Real: Depot interne du lab' 'Name-Email: depot@lab.invalid' \
+            'Expire-Date: 0' '%commit' > "$B/cle.conf"
+          gpg --homedir "$G" --batch --gen-key "$B/cle.conf" 2>/dev/null
+          for nom in interne demo; do
+            cat > "$B/SPECS/outil-$nom.spec" <<EOF
+          Name:           outil-$nom
+          Version:        1.0
+          Release:        1
+          Summary:        Outil $nom du lab
+          License:        MIT
+          BuildArch:      noarch
+
+          %description
+          Un petit script, publié dans le dépôt $nom du lab.
+
+          %install
+          mkdir -p %{buildroot}/usr/bin
+          printf '#!/bin/sh\necho "outil $nom du lab"\n' > %{buildroot}/usr/bin/outil-$nom
+          chmod 755 %{buildroot}/usr/bin/outil-$nom
+
+          %files
+          /usr/bin/outil-$nom
+          EOF
+            sed -i 's/^        //' "$B/SPECS/outil-$nom.spec"
+            rpmbuild --define "_topdir $B" -bb "$B/SPECS/outil-$nom.spec" > /dev/null 2>&1
+            cp "$B"/RPMS/noarch/outil-$nom-1.0-1.noarch.rpm /srv/depot-$nom/
+            rpmsign --define "_gpg_path $G" --define "_gpg_name depot@lab.invalid" \
+              --addsign /srv/depot-$nom/outil-$nom-1.0-1.noarch.rpm > /dev/null 2>&1
+            gpg --homedir "$G" --armor --export depot@lab.invalid > /srv/depot-$nom/RPM-GPG-KEY-$nom
+            createrepo_c -q /srv/depot-$nom
+          done
+          rm -rf "$B"
+      changed_when: true
 
     - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
-          Déclare un dépôt 'labrepo' sous /etc/yum.repos.d/labrepo.repo :
-          id [labrepo], une baseurl valide (ex. le miroir AppStream AlmaLinux 10),
-          enabled=1 et gpgcheck=1 (avec gpgkey). Vérifie avec dnf repolist.
+          /srv/depot-interne contient un dépôt signé que dnf ne connaît pas
+          encore. Voir l'énoncé du challenge.
