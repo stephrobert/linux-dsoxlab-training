@@ -58,8 +58,11 @@ ID_LIKE="opensuse suse"
 **Réponse :**
 
 Kali est de la famille `debian`, Rocky de la famille `rhel`, openSUSE de la
-famille `suse`. `ID_LIKE` donne la famille. Quand il cite plusieurs noms, le
-premier connu suffit : pour Rocky, c'est `rhel`.
+famille `suse`. `ID_LIKE` donne la famille. Quand il cite plusieurs noms,
+prenez le premier qui est une famille : `debian`, `rhel`, `suse`, `arch` ou
+`alpine`. Pour Rocky, c'est `rhel`. Une distribution dérivée d'Ubuntu écrit
+souvent `ID_LIKE="ubuntu debian"` : `ubuntu` n'est pas une famille, la famille
+est `debian`.
 
 Une distribution sans ligne `ID_LIKE` est elle-même à la tête de sa famille.
 C'est le cas de Debian : son `/etc/os-release` contient `ID=debian` et aucune
@@ -117,6 +120,16 @@ lancez quand même la commande, le shell répond :
 -bash: tree: command not found
 ```
 
+Sur une Ubuntu qui a le paquet `command-not-found`, comme une Ubuntu Server, la
+réponse propose aussi le paquet à installer :
+
+```text
+Command 'tree' not found, but can be installed with:
+sudo apt install tree
+```
+
+Dans les deux cas, la commande n'existe pas sur la machine.
+
 Chez vous, `tree` est peut-être installé : un chemin s'affiche alors.
 
 ## 📚 4. Une commande absente ne dit pas la famille
@@ -125,7 +138,8 @@ Un tutoriel demande `netplan`, un autre `nmcli`. Ce sont deux outils de
 configuration du réseau. Vérifiez si chacun est installé chez vous, avec la
 commande de l'exercice 3.
 
-Sur trois machines fraîchement installées, voici ce qu'on obtient :
+Sur trois machines installées à partir d'une image minimale, voici ce qu'on
+obtient :
 
 | Machine | `netplan` | `nmcli` |
 |---|---|---|
@@ -138,8 +152,8 @@ Red Hat ?
 
 **Réponse :**
 
-Non. Debian n'a ni l'un ni l'autre, et elle est de la famille Debian. La
-présence d'un outil dépend de ce qui a été installé, pas seulement de la
+Non. Cette Debian n'a ni l'un ni l'autre, et elle est de la famille Debian.
+La présence d'un outil dépend de ce qui a été installé, pas seulement de la
 famille. Pour connaître la famille, lisez `/etc/os-release`, comme à
 l'exercice 1.
 

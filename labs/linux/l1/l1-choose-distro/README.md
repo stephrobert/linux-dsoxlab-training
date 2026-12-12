@@ -58,7 +58,10 @@ ID_LIKE="opensuse suse"
 
 Kali belongs to the `debian` family, Rocky to the `rhel` family, openSUSE to
 the `suse` family. `ID_LIKE` gives the family. When it lists several names,
-the first known one is enough: for Rocky, it is `rhel`.
+take the first one that is a family: `debian`, `rhel`, `suse`, `arch` or
+`alpine`. For Rocky, it is `rhel`. A distribution derived from Ubuntu often
+writes `ID_LIKE="ubuntu debian"`: `ubuntu` is not a family, the family is
+`debian`.
 
 A distribution with no `ID_LIKE` line is itself at the head of its family.
 That is the case of Debian: its `/etc/os-release` holds `ID=debian` and no
@@ -116,6 +119,16 @@ command anyway, the shell answers:
 -bash: tree: command not found
 ```
 
+On an Ubuntu that has the `command-not-found` package, such as Ubuntu Server,
+the answer also suggests the package to install:
+
+```text
+Command 'tree' not found, but can be installed with:
+sudo apt install tree
+```
+
+Either way, the command does not exist on the machine.
+
 `tree` may be installed on your machine: a path is then printed.
 
 ## 📚 4. A missing command does not tell the family
@@ -124,7 +137,7 @@ One tutorial asks for `netplan`, another one for `nmcli`. They are two tools
 that configure the network. Check whether each one is installed on your
 machine, with the command from exercise 3.
 
-On three freshly installed machines, here is what you get:
+On three machines installed from a minimal image, here is what you get:
 
 | Machine | `netplan` | `nmcli` |
 |---|---|---|
@@ -137,7 +150,7 @@ family?
 
 **Answer:**
 
-No. Debian has neither tool, and it belongs to the Debian family. Whether a
+No. This Debian has neither tool, and it belongs to the Debian family. Whether a
 tool is there depends on what was installed, not only on the family. To know
 the family, read `/etc/os-release`, as in exercise 1.
 
