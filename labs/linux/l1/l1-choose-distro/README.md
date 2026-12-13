@@ -156,8 +156,9 @@ family?
 
 **Answer:**
 
-No. This Debian answers for neither tool, and it belongs to the Debian family.
-Better still: `netplan` is installed there. `command -v` only searches the
+There is no way to tell. `command -v netplan` prints nothing on AlmaLinux,
+of the Red Hat family, nor on this Debian, of the Debian family. On this
+Debian, though, `netplan` is installed. `command -v` only searches the
 folders listed in the `PATH` variable, and `/usr/sbin`, where `netplan` lives,
 is not in this account's one. An empty answer only says that this account does
 not find the command. Whether a tool is there depends on what was installed and

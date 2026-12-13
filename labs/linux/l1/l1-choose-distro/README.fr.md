@@ -158,8 +158,9 @@ Red Hat ?
 
 **Réponse :**
 
-Non. Cette Debian ne répond pour aucun des deux, et elle est de la famille
-Debian. Mieux : `netplan` y est installé. `command -v` ne cherche que dans les
+Rien ne permet de le dire. `command -v netplan` ne répond rien sur AlmaLinux,
+de la famille Red Hat, ni sur cette Debian, de la famille Debian. Sur cette
+Debian, pourtant, `netplan` est installé. `command -v` ne cherche que dans les
 dossiers listés par la variable `PATH`, et `/usr/sbin`, où vit `netplan`,
 n'est pas dans celui de ce compte. Une réponse vide dit seulement que la
 commande n'est pas trouvée par ce compte. La présence d'un outil dépend de ce
