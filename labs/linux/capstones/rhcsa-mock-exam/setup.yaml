@@ -15,7 +15,7 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Paquets de base sur lesquels s'appuient les taches
+    - name: Base packages the tasks rely on
       ansible.builtin.package:
         name:
           - httpd
@@ -38,13 +38,13 @@
     # firewall-cmd, qui rend alors « FirewallD is not running ». Sur un examen
     # RHCSA le pare-feu tourne : c est donc un donne de l epreuve, pas une
     # tache du candidat.
-    - name: Donnee de l epreuve — firewalld tourne, comme sur une machine RHEL
+    - name: Exam premise — firewalld is running, as on a RHEL machine
       ansible.builtin.systemd_service:
         name: firewalld
         enabled: true
         state: started
 
-    - name: Tache 8 — fournir /var/log/myapp.log (root:root, 0600)
+    - name: Task 8 — provide /var/log/myapp.log (root:root, 0600)
       ansible.builtin.copy:
         dest: /var/log/myapp.log
         content: "myapp started\n"
@@ -55,7 +55,7 @@
     # Tâche 10 — le service que le candidat doit créer doit avoir quelque chose
     # à lancer. Sans ce script, ExecStart=/usr/local/bin/myapp.sh échoue et la
     # tâche est INFAISABLE : le service ne peut pas rester actif.
-    - name: Tache 10 — fournir le binaire que le service doit lancer
+    - name: Task 10 — provide the binary the service must run
       ansible.builtin.copy:
         dest: /usr/local/bin/myapp.sh
         mode: "0755"
@@ -64,7 +64,7 @@
           # Script fourni par le sujet — ne pas modifier.
           while true; do sleep 30; done
 
-    - name: Tache 13 — fournir /var/www/html/index.html
+    - name: Task 13 — provide /var/www/html/index.html
       ansible.builtin.copy:
         dest: /var/www/html/index.html
         content: "<h1>RHCSA</h1>\n"
@@ -72,7 +72,7 @@
         group: root
         mode: "0644"
 
-    - name: Tache 13 — lui donner un MAUVAIS contexte SELinux (a restaurer par le candidat)
+    - name: Task 13 — give it a WRONG SELinux context (for the candidate to restore)
       ansible.builtin.command: chcon -t tmp_t /var/www/html/index.html
       changed_when: false
       failed_when: false
@@ -80,7 +80,7 @@
     # Tâche 9/17 — le réseau part en DHCP (auto), sinon la tâche serait offerte.
     # On identifie la connexion de gestion par sa FONCTION (celle qui porte la
     # route par défaut) : son nom varie selon l'image et le provider.
-    - name: Tache 9/17 — remettre la connexion de gestion en DHCP
+    - name: Task 9/17 — put the management connection back to DHCP
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -105,7 +105,7 @@
     # L'ordre du nettoyage disque n'est pas cosmétique : effacer les
     # métadonnées LVM pendant qu'un LV est monté laisse le noyau avec un volume
     # fantôme et un disque inutilisable.
-    - name: Tache 1/2/3 — libérer et effacer /dev/vdb, quel qu'en soit l'occupant
+    - name: Task 1/2/3 — release and wipe /dev/vdb, whatever is using it
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -131,7 +131,7 @@
         chdir: /
       changed_when: false
 
-    - name: Tache 14/15 — remettre SELinux dans son etat initial
+    - name: Task 14/15 — put SELinux back to its initial state
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -147,7 +147,7 @@
     # Le capstone doit être rejouable : sans ça, un run précédent laisse des
     # tâches déjà faites et le candidat gagne des points sans rien toucher.
     # On annule ici TOUT ce que les 20 tâches produisent.
-    - name: Clean slate — annuler les 16 taches du serveur
+    - name: Clean slate — undo the 16 server tasks
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -181,7 +181,7 @@
         chdir: /
       changed_when: false
 
-    - name: Tache 9/17 — remettre le hostname d'origine
+    - name: Task 9/17 — restore the original hostname
       ansible.builtin.command: "hostnamectl set-hostname {{ inventory_hostname.split('.')[0] }}"
       changed_when: false
 
@@ -193,7 +193,7 @@
     # file systems using NFS » est un objectif EX200 ; exporter ne l'est pas,
     # c'est du ressort du RHCE. Le partage vit sur / et non sur /data, qui
     # n'existe qu'une fois les taches 1 a 3 faites par le candidat.
-    - name: Tache 18 — le partage NFS que le client devra monter
+    - name: Task 18 — the NFS share the client must mount
       ansible.builtin.shell:
         cmd: |
           set -e
@@ -216,7 +216,7 @@
     # Meme raisonnement : l'objectif EX200 dit « Configure time service
     # clients ». Le serveur de temps est donc fourni, et c'est le client
     # (tache 12, sur alma-rhcsa-2) qui est note.
-    - name: Tache 12 — le serveur de temps que le client devra interroger
+    - name: Task 12 — the time server the client must query
       ansible.builtin.shell:
         cmd: |
           set -e
@@ -235,7 +235,7 @@
     # Appartenance SECONDAIRE voulue : un membre dont « evaluation » serait le
     # groupe primaire n'apparaitrait pas dans getent group, et la tache
     # deviendrait un piege au lieu d'un exercice de script.
-    - name: Tache 5 — le groupe et les comptes que le script devra parcourir
+    - name: Task 5 — the group and accounts the script must go through
       ansible.builtin.shell:
         cmd: |
           set -e
@@ -249,7 +249,7 @@
         chdir: /
       changed_when: false
 
-    - name: Briefing candidat (serveur)
+    - name: Brief the candidate (server)
       ansible.builtin.debug:
         msg: >-
           Examen blanc RHCSA pret sur le serveur. /dev/vdb (10 GiB) est attache ;
@@ -263,7 +263,7 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Paquets de base (client)
+    - name: Base packages (client)
       ansible.builtin.package:
         name:
           - nfs-utils
@@ -274,7 +274,7 @@
     # Tâche 9/17 — le réseau part en DHCP (auto), sinon la tâche serait offerte.
     # On identifie la connexion de gestion par sa FONCTION (celle qui porte la
     # route par défaut) : son nom varie selon l'image et le provider.
-    - name: Tache 9/17 — remettre la connexion de gestion en DHCP
+    - name: Task 9/17 — put the management connection back to DHCP
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -292,7 +292,7 @@
     # Tâche 9/17 — le hostname part à sa valeur d'origine, sinon un run
     # précédent offrirait la tâche.
     # ── Remise à zéro COMPLÈTE (client) ───────────────────────────────────
-    - name: Clean slate — annuler les 4 taches du client
+    - name: Clean slate — undo the 4 client tasks
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -313,11 +313,11 @@
         chdir: /
       changed_when: false
 
-    - name: Tache 9/17 — remettre le hostname d'origine
+    - name: Task 9/17 — restore the original hostname
       ansible.builtin.command: "hostnamectl set-hostname {{ inventory_hostname.split('.')[0] }}"
       changed_when: false
 
-    - name: Tache 20 — randomiser le mot de passe root (recovery via rd.break)
+    - name: Task 20 — randomise the root password (recovery via rd.break)
       ansible.builtin.shell: |
         set -e
         echo "root:$(openssl rand -base64 24)" | chpasswd

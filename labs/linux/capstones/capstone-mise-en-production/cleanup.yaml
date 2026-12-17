@@ -13,7 +13,7 @@
     docroot: /srv/cotisation
     disque: /dev/vdb
   tasks:
-    - name: Arreter et desactiver ce que le candidat a mis en service
+    - name: Stop and disable what the candidate put into service
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -47,7 +47,7 @@
 
     # Le volume tient le point de montage : tant qu'il est monte, wipefs
     # echoue en silence et le disque reste partitionne pour le lab suivant.
-    - name: Liberer le volume, puis le disque
+    - name: Release the volume, then the disk
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -61,7 +61,7 @@
           exit 0
       changed_when: false
 
-    - name: Retirer les declarations SELinux et la regle de pare-feu
+    - name: Remove the SELinux declarations and the firewall rule
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -76,7 +76,7 @@
     # SELinux reste en enforcing, quoi qu'ait fait le candidat : le laisser en
     # permissive piegerait la session suivante, qui hériterait d'une machine
     # deja desarmee sans le savoir.
-    - name: Rendre la machine avec SELinux en enforcing
+    - name: Hand the machine back with SELinux enforcing
       ansible.builtin.shell:
         cmd: |
           set +e

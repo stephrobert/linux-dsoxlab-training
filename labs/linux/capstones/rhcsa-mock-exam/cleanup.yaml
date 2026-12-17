@@ -10,7 +10,7 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Defaire les artefacts serveur (best-effort)
+    - name: Undo the server artefacts (best-effort)
       ansible.builtin.shell: |
         set +e
         swapoff /swapfile 2>/dev/null; rm -f /swapfile
@@ -55,7 +55,7 @@
         exit 0
       changed_when: false
 
-    - name: Retirer les entrees fstab swap/data
+    - name: Remove the swap/data fstab entries
       ansible.builtin.lineinfile:
         path: /etc/fstab
         regexp: "{{ item }}"
@@ -71,14 +71,14 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Defaire les artefacts client (best-effort)
+    - name: Undo the client artefacts (best-effort)
       ansible.builtin.shell: |
         set +e
         umount /mnt/share 2>/dev/null
         rm -f /root/.exam-root-randomized
       changed_when: false
 
-    - name: Retirer l'entree fstab NFS
+    - name: Remove the NFS fstab entry
       ansible.builtin.lineinfile:
         path: /etc/fstab
         regexp: '\s/mnt/share\s'

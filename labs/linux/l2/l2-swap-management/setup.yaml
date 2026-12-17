@@ -3,7 +3,7 @@
 # Joué par dsoxlab run (via ansible-runner) sur la cible du lab.
 # Retire aussi ce que le cours fait créer (/var/soupape.swap et
 # 90-soupape.conf), pour qu'un cours mal nettoyé ne fausse pas le challenge.
-- name: Préparer le lab swap-management
+- name: Setup swap-management lab
   hosts: lab_target
   become: true
   gather_facts: false
@@ -15,33 +15,33 @@
       - /etc/sysctl.d/99-swappiness.conf
       - /etc/sysctl.d/90-soupape.conf
   tasks:
-    - name: Désactiver les fichiers de swap restés d'un essai
+    - name: Disable the swap files left by a previous attempt
       ansible.builtin.command:
         cmd: "swapoff {{ item }}"
       loop: "{{ fichiers_swap }}"
       changed_when: false
       failed_when: false
 
-    - name: Retirer les fichiers de swap
+    - name: Remove the swap files
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop: "{{ fichiers_swap }}"
 
-    - name: Retirer leurs lignes de /etc/fstab
+    - name: Remove their lines from /etc/fstab
       ansible.builtin.lineinfile:
         path: /etc/fstab
         regexp: '^\s*{{ item | regex_escape }}\s'
         state: absent
       loop: "{{ fichiers_swap }}"
 
-    - name: Retirer les réglages de swappiness
+    - name: Remove the swappiness settings
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop: "{{ fichiers_sysctl }}"
 
-    - name: Remettre la swappiness du profil tuned
+    - name: Restore the swappiness of the tuned profile
       ansible.builtin.systemd:
         name: tuned
         state: restarted
