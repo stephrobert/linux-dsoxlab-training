@@ -38,7 +38,7 @@
     # firewall-cmd, qui rend alors « FirewallD is not running ». Sur un examen
     # RHCSA le pare-feu tourne : c est donc un donne de l epreuve, pas une
     # tache du candidat.
-    - name: Exam given — firewalld is running, as on a RHEL machine
+    - name: Exam premise — firewalld is running, as on a RHEL machine
       ansible.builtin.systemd_service:
         name: firewalld
         enabled: true
