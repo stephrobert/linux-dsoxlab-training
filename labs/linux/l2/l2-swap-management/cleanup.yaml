@@ -2,7 +2,7 @@
 # Remise à zéro idempotente : retire ce que le challenge et le cours ont posé,
 # et rend la swappiness du profil tuned (30 sur une VM), pas une valeur écrite
 # en dur. Joué par dsoxlab clean (via ansible-runner).
-- name: Nettoyer le lab swap-management
+- name: Cleanup swap-management lab
   hosts: lab_target
   become: true
   gather_facts: false
@@ -14,33 +14,33 @@
       - /etc/sysctl.d/99-swappiness.conf
       - /etc/sysctl.d/90-soupape.conf
   tasks:
-    - name: Désactiver les fichiers de swap
+    - name: Disable the swap files
       ansible.builtin.command:
         cmd: "swapoff {{ item }}"
       loop: "{{ fichiers_swap }}"
       changed_when: false
       failed_when: false
 
-    - name: Retirer les fichiers de swap
+    - name: Remove the swap files
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop: "{{ fichiers_swap }}"
 
-    - name: Retirer leurs lignes de /etc/fstab
+    - name: Remove their lines from /etc/fstab
       ansible.builtin.lineinfile:
         path: /etc/fstab
         regexp: '^\s*{{ item | regex_escape }}\s'
         state: absent
       loop: "{{ fichiers_swap }}"
 
-    - name: Retirer les réglages de swappiness
+    - name: Remove the swappiness settings
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop: "{{ fichiers_sysctl }}"
 
-    - name: Remettre la swappiness du profil tuned
+    - name: Restore the swappiness of the tuned profile
       ansible.builtin.systemd:
         name: tuned
         state: restarted

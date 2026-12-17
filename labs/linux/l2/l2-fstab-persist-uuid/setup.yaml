@@ -13,12 +13,12 @@
 # arriver ici dans n'importe quel état. Le setup ne pose donc aucun marqueur
 # « déjà fait » : il relit la disposition à chaque exécution et la rétablit si
 # elle n'est pas exactement celle attendue.
-- name: Préparer le lab fstab-persist-uuid (deux partitions, aucune montée)
+- name: Setup fstab-persist-uuid lab (two partitions, none mounted)
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Installer les outils (parted, mkfs.xfs, mkfs.ext4, blkid, wipefs)
+    - name: Install the tools (parted, mkfs.xfs, mkfs.ext4, blkid, wipefs)
       ansible.builtin.package:
         name:
           - parted
@@ -27,7 +27,7 @@
           - util-linux
         state: present
 
-    - name: Trouver le disque additionnel (pas celui de la racine)
+    - name: Detect the additional block device (not the root disk)
       ansible.builtin.shell: |
         set -e
         racine=$(findmnt -no SOURCE /)
@@ -38,7 +38,7 @@
       register: disque
       changed_when: false
 
-    - name: Libérer les points de montage du lab et du cours
+    - name: Free the mount points of the lab and of the course
       ansible.builtin.shell: |
         umount /srv/data 2>/dev/null
         umount /mnt/essai 2>/dev/null
@@ -50,13 +50,13 @@
         exit 0
       changed_when: false
 
-    - name: Lire la disposition actuelle du disque
+    - name: Read the current disk layout
       ansible.builtin.command:
         cmd: "lsblk -rno NAME,TYPE,FSTYPE,LABEL {{ disque.stdout }}"
       register: disposition
       changed_when: false
 
-    - name: Rétablir les deux partitions si la disposition diffère
+    - name: Rebuild the two partitions if the layout differs
       ansible.builtin.shell: |
         set -e
         DISK="{{ disque.stdout }}"
@@ -111,7 +111,7 @@
         or not (disposition.stdout_lines[2].split() | length >= 3
                 and disposition.stdout_lines[2].split()[2] == 'ext4')
 
-    - name: Dire à l'apprenant ce qui l'attend
+    - name: Brief the learner
       ansible.builtin.debug:
         msg: >-
           Le disque additionnel porte deux partitions : une XFS étiquetée essai,

@@ -8,7 +8,7 @@
 # Tout le reste appartient au candidat : le stockage, le compte de service, le
 # service lui-meme, SELinux, le pare-feu, le journal, SSH, la sauvegarde.
 
-- name: Capstone mise en production — la livraison et rien d'autre
+- name: Capstone mise-en-production — the delivery and nothing else
   hosts: lab_target
   become: true
   gather_facts: false
@@ -17,7 +17,7 @@
     marqueur: "COTISATION-EN-PRODUCTION"
     disque: /dev/vdb
   tasks:
-    - name: Outillage disponible sur la machine
+    - name: Tooling available on the machine
       ansible.builtin.package:
         name:
           - lvm2
@@ -34,7 +34,7 @@
     # utilisee, sinon le candidat suivant herite du travail du precedent et
     # la note ne veut plus rien dire.
     # ------------------------------------------------------------------
-    - name: Defaire ce qu'une session precedente aurait laisse
+    - name: Undo whatever a previous session left behind
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -99,7 +99,7 @@
     # Ne pas renommer ce fichier a la legere : la solution de reference, qui
     # est chiffree, le designe par son nom. Le renommer l'a deja cassee une
     # fois (2026-09-15), et la panne ne s'est vue qu'au rejeu complet.
-    - name: "Etat de depart d'un serveur neuf : sshd permissif"
+    - name: "Starting state of a new server: permissive sshd"
       ansible.builtin.copy:
         dest: /etc/ssh/sshd_config.d/00-capstone-depart.conf
         content: |
@@ -107,18 +107,18 @@
           PermitRootLogin yes
         mode: "0600"
 
-    - name: Recharger sshd sans couper la session en cours
+    - name: Reload sshd without dropping the current session
       ansible.builtin.systemd:
         name: sshd
         state: reloaded
 
-    - name: Le pare-feu tourne, mais rien n'est ouvert pour l'application
+    - name: The firewall runs, but nothing is open for the application
       ansible.builtin.systemd:
         name: firewalld
         state: started
         enabled: true
 
-    - name: SELinux en enforcing, point de depart non negociable
+    - name: SELinux enforcing, a non-negotiable starting point
       ansible.posix.selinux:
         policy: targeted
         state: enforcing
@@ -126,13 +126,13 @@
     # ------------------------------------------------------------------
     # La livraison : ce que l'equipe de developpement a remis, et rien de plus.
     # ------------------------------------------------------------------
-    - name: Le repertoire de livraison
+    - name: The delivery directory
       ansible.builtin.file:
         path: /opt/livraison
         state: directory
         mode: "0755"
 
-    - name: L'application livree, une page et sa version
+    - name: The delivered application, one page and its version
       ansible.builtin.copy:
         dest: "/opt/livraison/{{ item.nom }}"
         content: "{{ item.contenu }}"
@@ -146,7 +146,7 @@
         - nom: VERSION
           contenu: "1.4.0\n"
 
-    - name: La consigne de livraison, lisible par le candidat
+    - name: The delivery instructions, readable by the candidate
       ansible.builtin.copy:
         dest: /opt/livraison/LISEZ-MOI.txt
         content: |

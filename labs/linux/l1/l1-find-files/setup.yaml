@@ -8,18 +8,18 @@
 # modes, puis retire l'archive. tar s'enseigne au lab suivant : l'apprenant
 # trouve projet/ prêt, sans avoir à l'extraire.
 
-- name: Préparer le lab « localiser des fichiers avec find »
+- name: Setup find-files lab
   hosts: localhost
   gather_facts: false
 
   tasks:
-    - name: Extraire projet.tar.gz en gardant les modes des fichiers
+    - name: Extract projet.tar.gz, keeping the file modes
       ansible.builtin.command:
         cmd: tar xpzf projet.tar.gz
         chdir: "{{ lab_workdir }}"
         creates: "{{ lab_workdir }}/projet"
 
-    - name: Retirer l'archive du dossier de travail
+    - name: Remove the archive from the work directory
       ansible.builtin.file:
         path: "{{ lab_workdir }}/projet.tar.gz"
         state: absent

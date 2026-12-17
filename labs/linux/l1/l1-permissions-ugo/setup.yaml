@@ -6,12 +6,12 @@
 # masque (umask) du poste : 644 sur Debian et AlmaLinux, 664 sur Ubuntu. Ce
 # playbook pose le même départ partout, celui que l'énoncé décrit.
 
-- name: Préparer le lab « poser les permissions exactes avec chmod »
+- name: Setup permissions-ugo lab
   hosts: localhost
   gather_facts: false
 
   tasks:
-    - name: Poser le mode de départ 0644 sur les trois fichiers
+    - name: Set the starting mode 0644 on the three files
       ansible.builtin.file:
         path: "{{ lab_workdir }}/{{ item }}"
         mode: "0644"

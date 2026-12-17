@@ -2,12 +2,12 @@
 # Remise à zéro idempotente : démonte /srv/data et /mnt/essai, retire leurs
 # lignes de /etc/fstab et relit fstab côté systemd. Les partitions restent :
 # le setup les réutilise. Joué par dsoxlab clean.
-- name: Nettoyer le lab fstab-persist-uuid
+- name: Cleanup fstab-persist-uuid lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Démonter les points du lab et du cours
+    - name: Unmount the mounts of the lab and of the course
       ansible.builtin.command:
         cmd: "umount {{ item }}"
       loop:
@@ -16,7 +16,7 @@
       changed_when: false
       failed_when: false
 
-    - name: Retirer leurs lignes de /etc/fstab
+    - name: Remove their lines from /etc/fstab
       ansible.builtin.lineinfile:
         path: /etc/fstab
         regexp: '\s{{ item | regex_escape }}\s'
@@ -25,12 +25,12 @@
         - /srv/data
         - /mnt/essai
 
-    - name: Retirer la sauvegarde que le cours fait poser
+    - name: Remove the backup the course has the learner make
       ansible.builtin.file:
         path: /etc/fstab.bak
         state: absent
 
-    - name: Retirer les points de montage
+    - name: Remove the mount points
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
@@ -38,6 +38,6 @@
         - /srv/data
         - /mnt/essai
 
-    - name: Faire relire /etc/fstab à systemd
+    - name: Reload systemd after the fstab change
       ansible.builtin.systemd:
         daemon_reload: true

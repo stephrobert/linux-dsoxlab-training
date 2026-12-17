@@ -7,7 +7,7 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Retirer le site, sa conf et la trace du formateur
+    - name: Remove the site, its config and the instructor trace
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
@@ -17,7 +17,7 @@
         - /root/.capstone-serveur-casse
         - /var/log/capstone-remplissage.img
 
-    - name: Retirer la regle SELinux posee pour le docroot
+    - name: Remove the SELinux rule set for the docroot
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -25,7 +25,7 @@
           exit 0
       changed_when: false
 
-    - name: Refermer le port et arreter nginx, sans toucher au pare-feu
+    - name: Close the port and stop nginx, leaving the firewall running
       ansible.builtin.shell:
         cmd: |
           set +e
@@ -37,7 +37,7 @@
 
     # Un capstone qui laisse SELinux en permissive piegerait la session
     # suivante : le candidat suivant reparerait une panne deja desamorcee.
-    - name: Remettre SELinux en enforcing, quoi qu'ait fait le candidat
+    - name: Put SELinux back to enforcing, whatever the candidate did
       ansible.builtin.shell:
         cmd: |
           set +e
