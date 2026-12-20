@@ -5,7 +5,8 @@ produit trois fichiers avec trois commandes :
   - copie.txt    : copie exacte de source.txt              (cp)
   - debut.txt    : les trois premières lignes de source.txt (head -n 3 >)
   - numerote.txt : source.txt avec un numéro devant chaque ligne (cat -n >)
-et source.txt doit rester intact. Tout est comparé au fichier de DÉPART
+et source.txt doit rester intact, ce que vérifie chacun des trois tests.
+Tout est comparé au fichier de DÉPART
 (fixtures/source.txt), jamais au source.txt actuel : un source.txt vidé par
 erreur rendrait sinon une copie vide « conforme ».
 """
@@ -33,8 +34,12 @@ def _lire(nom: str) -> str:
     return chemin.read_text(encoding="utf-8")
 
 
-def test_source_est_intacte() -> None:
-    """source.txt doit être resté tel que dsoxlab run l'a posé."""
+def _source_intacte() -> None:
+    """source.txt doit être resté tel que dsoxlab run l'a posé.
+
+    Appelé en tête de chaque test, et non test à part : seul, il serait vrai
+    avant tout travail, donc il ne prouverait rien.
+    """
     assert (WORK / "source.txt").is_file(), message(
         en="source.txt is gone. `dsoxlab reset l1-read-a-command` gives it back.",
         fr="source.txt a disparu. `dsoxlab reset l1-read-a-command` vous le rend.",
@@ -51,6 +56,7 @@ def test_source_est_intacte() -> None:
 
 def test_copie_est_exacte() -> None:
     """copie.txt doit avoir exactement le contenu de départ de source.txt."""
+    _source_intacte()
     assert _lire("copie.txt").splitlines() == _depart(), message(
         en="copie.txt is not an exact copy of source.txt. Use the command that "
         "copies a file, with the source first and the destination second.",
@@ -61,6 +67,7 @@ def test_copie_est_exacte() -> None:
 
 def test_debut_contient_les_trois_premieres_lignes() -> None:
     """debut.txt doit contenir les trois premières lignes de source.txt, et elles seules."""
+    _source_intacte()
     attendu = _depart()[:3]
     lignes = _lire("debut.txt").splitlines()
     assert lignes == attendu, message(
@@ -75,6 +82,7 @@ def test_debut_contient_les_trois_premieres_lignes() -> None:
 
 def test_numerote_a_un_numero_par_ligne() -> None:
     """numerote.txt doit être source.txt avec un numéro croissant devant chaque ligne."""
+    _source_intacte()
     contenu = _lire("numerote.txt")
     lignes = [ligne for ligne in _depart() if ligne]
     for i, ligne in enumerate(lignes, start=1):
