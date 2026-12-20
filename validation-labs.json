@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-20 07:45:29",
+  "genere_le": "2026-12-20 09:19:38",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.11",
   "labs": {
@@ -118,7 +118,7 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 41.0,
+      "duree_s": 70.4,
       "traces": [],
       "pourquoi": "",
       "date": "2026-12-20"
