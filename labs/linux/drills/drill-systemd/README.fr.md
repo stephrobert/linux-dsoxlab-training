@@ -1,4 +1,4 @@
-# Drill — systemd, timers et planification
+# Drill : systemd, timers et planification
 
 **5 tâches, 100 points, 25 minutes. Aucun indice.** Partagé entre RHCSA et LFCS :
 systemd se comporte à l'identique sur AlmaLinux et sur Ubuntu, vous choisissez la
