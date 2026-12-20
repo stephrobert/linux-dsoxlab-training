@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-20 16:34:45",
+  "genere_le": "2026-12-20 19:05:22",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.11",
   "labs": {
@@ -10,10 +10,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "10/10",
-      "duree_s": 236.3,
+      "duree_s": 261.2,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-20"
     },
     "capstone-serveur-casse": {
       "id": "capstone-serveur-casse",
@@ -22,10 +22,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 40.8,
+      "duree_s": 57.4,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-20"
     },
     "drill-apparmor": {
       "id": "drill-apparmor",
@@ -226,10 +226,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 4.4,
+      "duree_s": 5.3,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-11"
+      "date": "2026-12-20"
     },
     "l1-first-terminal": {
       "id": "l1-first-terminal",
@@ -334,10 +334,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 4.5,
+      "duree_s": 6.5,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-11"
+      "date": "2026-12-20"
     },
     "l1-prepare-vm": {
       "id": "l1-prepare-vm",
@@ -478,10 +478,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "8/8",
-      "duree_s": 31.1,
+      "duree_s": 40.0,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-11"
+      "date": "2026-12-20"
     },
     "l2-luks-encryption": {
       "id": "l2-luks-encryption",
@@ -610,10 +610,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 33.4,
+      "duree_s": 44.6,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-11"
+      "date": "2026-12-20"
     },
     "l2-user-lifecycle": {
       "id": "l2-user-lifecycle",
@@ -1066,10 +1066,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "20/20",
-      "duree_s": 125.5,
+      "duree_s": 208.7,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-20"
     }
   }
 }
