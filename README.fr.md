@@ -315,7 +315,7 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 |---|---|---|---|---|---|
 | `drill-essential-commands` | Drill : commandes essentielles en conditions d'examen | l1 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/validation/) |
 | `drill-users-groups` | Drill : utilisateurs, groupes et délégation en conditions d'examen | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/securiser/utilisateurs-groupes/) |
-| `drill-systemd` | Drill : unités systemd, timers et planification en conditions d'examen | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/) |
+| `drill-systemd` | Drill : unités systemd, timers et planification en conditions d'examen | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/services/) |
 | `drill-storage` | Drill : partitions, LVM et swap en conditions d'examen | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/stockage/lvm/) |
 | `drill-packages` | Drill : gestion des paquets en conditions d'examen | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/maintenir/paquets/) |
 | `drill-firewall` | Drill pare-feu en conditions d'examen | l4 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/securiser/reseaux/) |
