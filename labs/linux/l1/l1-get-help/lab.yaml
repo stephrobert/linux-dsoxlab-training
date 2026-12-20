@@ -14,7 +14,7 @@ runtime:
   fixtures:
   - donnees.txt
 distros:
-- debian12
+- debian13
 - ubuntu24.04
 - rhel10
 skills:
