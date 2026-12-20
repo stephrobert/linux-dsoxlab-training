@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-20 09:19:38",
+  "genere_le": "2026-12-20 14:43:34",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.11",
   "labs": {
@@ -250,10 +250,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "3/3",
-      "duree_s": 2.9,
+      "duree_s": 3.8,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-20"
     },
     "l1-git-basics": {
       "id": "l1-git-basics",
