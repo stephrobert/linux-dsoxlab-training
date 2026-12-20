@@ -311,7 +311,7 @@ to refresh it.
 |---|---|---|---|---|---|
 | `drill-essential-commands` | Drill — essential commands under exam conditions | l1 | RHCSA · LFCS | vm | [guide (FR)](https://www.stephane-robert.info/docs/admin-serveurs/linux/validation/) |
 | `drill-users-groups` | Drill — users, groups and delegation under exam conditions | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/secure/users-groups/) |
-| `drill-systemd` | Drill — systemd units, timers and scheduling under exam conditions | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/systemd/) |
+| `drill-systemd` | Drill — systemd units, timers and scheduling under exam conditions | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/systemd/services/) |
 | `drill-storage` | Drill — partitions, LVM and swap under exam conditions | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/storage/lvm/) |
 | `drill-packages` | Drill — package management under exam conditions | l2 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/maintain/packages/) |
 | `drill-firewall` | Drill — firewall under exam conditions | l4 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/secure/firewalls/) |
