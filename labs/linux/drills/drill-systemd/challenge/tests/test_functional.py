@@ -92,6 +92,34 @@ def test_task2_weekly_timer(host):
     )
 
 
+def _minutes(champ: str) -> set[int] | None:
+    """Les minutes que couvre le champ minute d'une ligne cron, None s'il est illisible.
+
+    Accepte toutes les écritures de cron : `*`, `N`, `A-B`, chacune suivie ou
+    non d'un pas `/S`, et des listes séparées par des virgules. Ainsi `*/15`,
+    `0-59/15` et `0,15,30,45` désignent les mêmes minutes.
+    """
+    minutes: set[int] = set()
+    for element in champ.split(","):
+        plage, _, pas_txt = element.partition("/")
+        try:
+            pas = int(pas_txt) if pas_txt else 1
+            if plage == "*":
+                debut, fin = 0, 59
+            elif "-" in plage:
+                debut_txt, fin_txt = plage.split("-", 1)
+                debut, fin = int(debut_txt), int(fin_txt)
+            else:
+                debut = int(plage)
+                fin = 59 if pas_txt else debut
+        except ValueError:
+            return None
+        if pas < 1 or not 0 <= debut <= fin <= 59:
+            return None
+        minutes.update(range(debut, fin + 1, pas))
+    return minutes
+
+
 @pytest.mark.points(20)
 def test_task3_cron_job(host):
     """opsuser doit avoir une tâche cron toutes les 15 minutes."""
@@ -105,11 +133,12 @@ def test_task3_cron_job(host):
          if "labclean.sh" in ligne and not ligne.strip().startswith("#")),
         "",
     )
-    assert ligne.split()[0] == "*/15", message(
-        en="The job must run every 15 minutes (*/15 in the minute field). "
-        f"Seen: {ligne!r}",
-        fr="La tâche doit tourner toutes les 15 minutes (*/15 en champ minute). "
-        f"Vu : {ligne!r}",
+    champs = ligne.split()
+    assert _minutes(champs[0] if champs else "") == {0, 15, 30, 45}, message(
+        en="The job must run every 15 minutes: the minute field must cover "
+        f"minutes 0, 15, 30 and 45, and only those. Seen: {ligne!r}",
+        fr="La tâche doit tourner toutes les 15 minutes : le champ minute doit "
+        f"couvrir les minutes 0, 15, 30 et 45, et elles seules. Vu : {ligne!r}",
     )
 
 

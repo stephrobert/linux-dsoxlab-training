@@ -1,4 +1,4 @@
-# Drill — systemd, timers and scheduling
+# Drill: systemd, timers and scheduling
 
 **5 tasks, 100 points, 25 minutes. No hints.** Shared between RHCSA and LFCS:
 systemd behaves identically on AlmaLinux and on Ubuntu, so you pick whichever
