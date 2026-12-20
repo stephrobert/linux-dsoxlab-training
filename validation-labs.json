@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-20 14:43:34",
+  "genere_le": "2026-12-20 16:34:45",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.11",
   "labs": {
@@ -358,10 +358,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "3/3",
-      "duree_s": 2.6,
+      "duree_s": 7.0,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-20"
     },
     "l1-redirections-pipes": {
       "id": "l1-redirections-pipes",
