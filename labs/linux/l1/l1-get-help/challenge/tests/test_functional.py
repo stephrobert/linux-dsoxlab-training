@@ -6,7 +6,8 @@ outils d'aide :
   - fin.txt     : les trois dernières lignes de donnees.txt (tail)
   - compte.txt  : le nombre de lignes de donnees.txt         (wc -l)
   - erreurs.txt : les seules lignes qui contiennent ERROR    (grep)
-et donnees.txt doit rester intact. Tout est comparé au fichier de DÉPART
+et donnees.txt doit rester intact, ce que vérifie chacun des trois tests.
+Tout est comparé au fichier de DÉPART
 (fixtures/donnees.txt) : un donnees.txt vidé par erreur ne rend plus 100.
 Les messages ne donnent ni la commande ni la valeur attendue.
 """
@@ -34,8 +35,12 @@ def _lire(nom: str) -> str:
     return chemin.read_text(encoding="utf-8")
 
 
-def test_donnees_est_intact() -> None:
-    """donnees.txt doit être resté tel que dsoxlab run l'a posé."""
+def _donnees_intact() -> None:
+    """donnees.txt doit être resté tel que dsoxlab run l'a posé.
+
+    Appelé en tête de chaque test, et non test à part : seul, il serait vrai
+    avant tout travail, donc il ne prouverait rien.
+    """
     assert (WORK / "donnees.txt").is_file(), message(
         en="donnees.txt is gone. `dsoxlab reset l1-get-help` gives it back.",
         fr="donnees.txt a disparu. `dsoxlab reset l1-get-help` vous le rend.",
@@ -53,6 +58,7 @@ def test_donnees_est_intact() -> None:
 
 def test_fin_contient_les_trois_dernieres_lignes() -> None:
     """fin.txt doit contenir les trois dernières lignes de donnees.txt, et elles seules."""
+    _donnees_intact()
     lignes = [ligne for ligne in _lire("fin.txt").splitlines() if ligne]
     assert lignes == _depart()[-3:], message(
         en="fin.txt does not hold the last three lines of donnees.txt, and only "
@@ -66,6 +72,7 @@ def test_fin_contient_les_trois_dernieres_lignes() -> None:
 
 def test_compte_donne_le_nombre_de_lignes() -> None:
     """compte.txt doit commencer par le nombre de lignes de donnees.txt."""
+    _donnees_intact()
     m = re.search(r"\d+", _lire("compte.txt"))
     assert m, message(
         en="compte.txt holds no number. Find the command that counts the lines "
@@ -84,6 +91,7 @@ def test_compte_donne_le_nombre_de_lignes() -> None:
 
 def test_erreurs_contient_les_lignes_error() -> None:
     """erreurs.txt doit contenir toutes les lignes ERROR de donnees.txt, et elles seules."""
+    _donnees_intact()
     attendu = [ligne for ligne in _depart() if "ERROR" in ligne]
     lignes = [ligne for ligne in _lire("erreurs.txt").splitlines() if ligne]
     assert lignes == attendu, message(
