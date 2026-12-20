@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-12 18:59:29",
+  "genere_le": "2026-12-20 07:45:29",
   "act": "act version 0.2.84",
-  "dsoxlab": "dsoxlab 0.13.2",
+  "dsoxlab": "dsoxlab 0.13.11",
   "labs": {
     "capstone-mise-en-production": {
       "id": "capstone-mise-en-production",
@@ -118,10 +118,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 38.1,
+      "duree_s": 41.0,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-20"
     },
     "drill-users-groups": {
       "id": "drill-users-groups",
