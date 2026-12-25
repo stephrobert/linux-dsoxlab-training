@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-20 19:05:22",
+  "genere_le": "2026-12-24 19:14:35",
   "act": "act version 0.2.84",
-  "dsoxlab": "dsoxlab 0.13.11",
+  "dsoxlab": "dsoxlab 0.13.12",
   "labs": {
     "capstone-mise-en-production": {
       "id": "capstone-mise-en-production",
@@ -309,11 +309,11 @@
       "verdict": "VALIDE",
       "score_avant": 0,
       "score_apres": 100,
-      "tests": "10/10",
-      "duree_s": 3.2,
+      "tests": "11/11",
+      "duree_s": 6.9,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-24"
     },
     "l1-paths-absolute-relative": {
       "id": "l1-paths-absolute-relative",
