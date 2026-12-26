@@ -119,21 +119,69 @@ def _doc_url_en() -> dict[str, str]:
     return json.loads(DOC_URL_EN.read_text(encoding="utf-8"))
 
 
-def _guide_cell(lab: dict, lang: str) -> str:
+#: La vidéo de chaque lab qui en a une, par identifiant de lab. Règle du
+#: 2026-12-26 : le catalogue cite la vidéo d'un lab dès qu'elle existe, sur la
+#: ligne qui porte son identifiant. Le fichier est facultatif.
+VIDEOS_YML = ROOT / "videos.yml"
+LIBELLE_VIDEO = {"en": "video", "fr": "vidéo"}
+
+
+def charger_videos(fichier: Path = VIDEOS_YML) -> dict[str, str]:
+    """Les vidéos déclarées, `{identifiant de lab: URL}`. Absent : aucune.
+
+    Une valeur qui n'est pas une URL http(s) arrête le rendu en le disant :
+    un lien cassé publié dans le README est pire qu'un lien absent.
+    """
+    if not fichier.exists():
+        return {}
+    try:
+        brut = lire_yaml(fichier) or {}
+    except YamlIllisible as exc:
+        raise SystemExit(f"vidéos illisibles — {exc}") from exc
+    if not isinstance(brut, dict):
+        raise SystemExit(f"{fichier.name} : attendu une table identifiant: URL")
+    videos = {str(k): str(v) for k, v in brut.items()}
+    for identifiant, url in videos.items():
+        if not url.startswith(("https://", "http://")):
+            raise SystemExit(f"{fichier.name} : {identifiant} n'a pas d'URL http(s) ({url})")
+    return videos
+
+
+def verifier_videos(videos: dict[str, str], identifiants: set[str]) -> None:
+    """Une vidéo rattachée à un lab qui n'existe pas arrête le rendu.
+
+    Sans ce contrôle, un identifiant mal tapé ferait disparaître le lien sans
+    un mot, et le README sortirait « à jour ».
+    """
+    inconnus = sorted(set(videos) - identifiants)
+    if inconnus:
+        raise SystemExit("videos.yml cite des labs absents du catalogue : " + ", ".join(inconnus))
+
+
+def _guide_cell(lab: dict, lang: str, videos: dict[str, str] | None = None) -> str:
     url = lab.get("doc_url", "")
     if not url:
-        return "-"
-    if lang == "en":
+        cellule = ""
+    elif lang == "en":
         en = _doc_url_en().get(url)
-        return f"[guide]({en})" if en else f"[guide (FR)]({url})"
-    return f"[guide]({url})"
+        cellule = f"[guide]({en})" if en else f"[guide (FR)]({url})"
+    else:
+        cellule = f"[guide]({url})"
+    video = (videos or {}).get(str(lab.get("id", "")))
+    if video:
+        lien = f"[{LIBELLE_VIDEO[lang]}]({video})"
+        cellule = f"{cellule} · {lien}" if cellule else lien
+    return cellule or "-"
 
 
 def _table(lang: str) -> str:
     head = HEAD[lang]
     lines: list[str] = []
     titres = _titres_de_sections(lang)
-    for _sid, stitle, labs in _rows_by_section():
+    sections = _rows_by_section()
+    videos = charger_videos()
+    verifier_videos(videos, {str(lab.get("id", "")) for _s, _t, labs in sections for lab in labs})
+    for _sid, stitle, labs in sections:
         lines.append(f"### {titres.get(_sid) or stitle}")
         lines.append("")
         lines.append("| " + " | ".join(head) + " |")
@@ -147,7 +195,7 @@ def _table(lang: str) -> str:
                     level=lab.get("level", ""),
                     certif=_certif_cell(lab),
                     rt=_runtime_label(lab),
-                    guide=_guide_cell(lab, lang),
+                    guide=_guide_cell(lab, lang, videos),
                 )
             )
         lines.append("")

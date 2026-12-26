@@ -104,6 +104,14 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # Le README cite la vidéo d'un lab qui en a une, depuis videos.yml.
+      - id: readme-videos
+        name: le README cite la vidéo des labs déclarés dans videos.yml
+        entry: uv run --no-project --with pytest --with pyyaml pytest tests/test_readme_videos.py -q
+        language: system
+        pass_filenames: false
+        files: '^(scripts/(gen_catalog|lecture_yaml)\.py|videos\.yml|tests/test_readme_videos\.py)$'
+
       # Un YAML valide ne prouve pas qu'Ansible charge les tâches : une
       # apostrophe dans un bloc `shell` casse le découpage des arguments, et le
       # playbook ne se voit refusé qu'à l'exécution, en rc=4 sans une seule

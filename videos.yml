@@ -1,0 +1,5 @@
+# Vidéo de chaque lab qui en a une, par identifiant de lab (celui de lab.yaml).
+# scripts/gen_catalog.py la cite dans le tableau des labs des deux README.
+# Une même adresse sert aux deux langues quand la vidéo a une piste anglaise.
+l1-discover-linux-map: https://youtu.be/M-cN8bz_88M
+l1-choose-distro: https://youtu.be/ly9PJLKOUb4
