@@ -203,8 +203,8 @@ to refresh it.
 
 | Lab (id) | Title | Level | Certif | Runtime | Companion guide |
 |---|---|---|---|---|---|
-| `l1-discover-linux-map` | Map Linux: kernel, distribution and key directories | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/linux-basics/) |
-| `l1-choose-distro` | Recognise your distribution's family | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/server-distributions/) |
+| `l1-discover-linux-map` | Map Linux: kernel, distribution and key directories | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/linux-basics/) · [video](https://youtu.be/M-cN8bz_88M) |
+| `l1-choose-distro` | Recognise your distribution's family | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/server-distributions/) · [video](https://youtu.be/ly9PJLKOUb4) |
 | `l1-prepare-vm` | Identify your Linux machine | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/install-vm/) |
 | `l1-first-terminal` | First steps in the terminal | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/terminal-prompt/) |
 | `l1-read-a-command` | Read and decode a command | l1 | RHCSA · LFCS | shell | [guide](https://www.stephane-robert.info/en/docs/linux/fundamentals/discover-linux/command-anatomy/) |
