@@ -6,13 +6,30 @@
 # le capstone rhcsa-mock-exam échouait alors sur un « rc=4 » qui ressemble à un
 # problème de réseau (issue #50).
 #
-# Installation :
-#     ansible-galaxy collection install -r requirements.yml
+# Sources Git seulement, jamais Galaxy : galaxy.ansible.com a été compromis en
+# décembre 2026, et une collection s'exécute sur le nœud de contrôle avec les
+# droits du compte. Chaque collection est épinglée sur le commit exact de la
+# version validée (en commentaire). Installation, depuis la racine du dépôt :
+#
+#     ansible-galaxy collection install -r requirements.yml --no-deps
+#
+# `--no-deps` empêche ansible-galaxy de chercher les dépendances sur Galaxy :
+# elles s'écrivent ici (aucune pour ces trois versions).
 #
 # `tests/test_collections_declarees.py` refuse qu'une collection employée dans
-# labs/ ou solution/ manque à cette liste.
+# labs/ ou solution/ manque à cette liste, et toute entrée qui ne serait pas un
+# dépôt Git épinglé sur un commit.
 
 collections:
-  - name: ansible.posix
-  - name: community.general
-  - name: community.crypto
+  # ansible.posix 2.2.2
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c
+  # community.general 11.4.7
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 334f8d37087a4149c8e44b377bff6b414d9a0e8c
+  # community.crypto 3.3.0
+  - name: https://github.com/ansible-collections/community.crypto.git
+    type: git
+    version: 15c73c6b721fb577184c44b233bf565a8dd718f1
