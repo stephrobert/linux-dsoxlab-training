@@ -54,11 +54,23 @@ def _declarees() -> set[str]:
             "déclarées nulle part, et leur absence se manifestera par un rc=4 "
             "qui ressemble à un problème de réseau."
         )
+    return {_nom(entree) for entree in _entrees()}
+
+
+def _entrees() -> list[object]:
     contenu = yaml.safe_load(REQUIREMENTS.read_text(encoding="utf-8")) or {}
-    return {
-        entree["name"] if isinstance(entree, dict) else str(entree)
-        for entree in (contenu.get("collections") or [])
-    }
+    return list(contenu.get("collections") or [])
+
+
+#: `https://github.com/<organisation>/<espace>.<collection>.git` : le nom de la
+#: collection se lit au bout de l'URL de son dépôt.
+NOM_DANS_URL = re.compile(r"/([a-z0-9_]+\.[a-z0-9_]+?)(?:\.git)?/?$")
+
+
+def _nom(entree: object) -> str:
+    source = entree["name"] if isinstance(entree, dict) else str(entree)
+    trouve = NOM_DANS_URL.search(source)
+    return trouve.group(1) if trouve else source
 
 
 def _texte(fichier: Path) -> str:
@@ -134,4 +146,34 @@ def test_le_controle_voit_les_solutions_chiffrees() -> None:
     assert employees, (
         "Aucune collection trouvée dans solution/ : le déchiffrement a "
         "probablement échoué, et le contrôle ne mesure plus rien."
+    )
+
+
+#: Un commit Git complet : 40 caractères hexadécimaux.
+COMMIT = re.compile(r"^[0-9a-f]{40}$")
+
+
+def test_aucune_collection_ne_vient_de_galaxy() -> None:
+    """Galaxy a été compromis en décembre 2026 : sources Git seulement.
+
+    Chaque entrée nomme le dépôt Git de la collection (`type: git`) et
+    l'épingle sur un commit complet. Une étiquette peut être déplacée, un
+    commit non. Une entrée au nom seul (`- name: community.general`) partirait
+    sur Galaxy, avec ou sans borne de version.
+    """
+    fautives = []
+    for entree in _entrees():
+        if not isinstance(entree, dict):
+            fautives.append(f"{entree} : nom seul, installé depuis Galaxy")
+            continue
+        if entree.get("type") != "git":
+            fautives.append(f"{entree.get('name')} : `type: git` absent")
+        if not COMMIT.match(str(entree.get("version", ""))):
+            fautives.append(f"{entree.get('name')} : version non épinglée sur un commit")
+    assert _entrees(), "requirements.yml ne déclare aucune collection"
+    assert not fautives, (
+        "Collections qui ne viennent pas d'un dépôt Git épinglé :\n  "
+        + "\n  ".join(fautives)
+        + "\nInstaller avec `ansible-galaxy collection install -r "
+        "requirements.yml --no-deps`, dépendances écrites dans le fichier."
     )
