@@ -1,35 +1,35 @@
-# Lancer une tâche selon un horaire
+# Lancer le rapport de nuit avec cron
 
 ## La situation
 
-Un script de rapport (`/usr/local/bin/report.sh`) doit tourner **chaque jour à
-02:30**, sans intervention. Personne ne va le lancer à la main — c'est le rôle de
-**cron**.
-
-L'idée : une ligne cron décrit d'abord *quand*, à travers plusieurs champs de
-temps, puis *quoi*. Sa forme exacte n'est pas la même selon qu'elle est posée
-dans la crontab d'un utilisateur ou dans un fichier système.
-
-Méthode dans le guide compagnon :
-https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/planification/cron/
+Sur `alma-rhcsa-1.lab`, l'équipe de supervision a livré
+`/usr/local/bin/report.sh`. Il ajoute une ligne à `/var/log/rapport/report.log`
+avec l'espace occupé sur `/`, mesuré par l'outil `/usr/local/bin/collecte`.
+L'équipe l'a essayé depuis sa propre session, où il marche. Personne ne l'a
+encore planifié.
 
 ## Ce qui est demandé
 
-### Mission
+1. `/usr/local/bin/report.sh` tourne **tous les jours à 02:30**.
+2. Il tourne sous le compte `rapport`, à partir d'un fichier de
+   `/etc/cron.d`.
+3. crond lit vraiment ce fichier.
+4. La tâche réussit quand **cron** la lance, pas seulement quand vous la
+   lancez vous-même : elle écrit sa ligne dans le rapport.
+5. Après un redémarrage de la machine, la tâche part toujours.
 
-Planifie `/usr/local/bin/report.sh` pour qu'il tourne chaque jour à 02:30.
+## Contraintes
 
-### Objectif (état attendu)
+- `report.sh` et `collecte` appartiennent à l'équipe de supervision : ne les
+  modifiez pas. Ce qu'il faut régler se règle dans votre fichier cron.
+- Vous ne pouvez pas attendre 02:30 pour vérifier. Le cours montre comment
+  savoir à l'avance si une tâche réussira sous cron.
+- La validation lit les fichiers de cron, lance la commande comme cron la
+  lancerait, et lit l'état de crond. Elle ne lit pas les commandes tapées.
 
-1. Une entrée cron lance `report.sh`.
-2. La planification est **02:30 quotidien** (`30 2 * * *`).
+## Validation
 
-### Contraintes
-
-- N'importe quel mécanisme cron valide (`/etc/cron.d/`, `/etc/crontab`,
-  `crontab -e`). La validation lit la **planification réelle**, pas la commande.
-
-### Validation
+Depuis votre poste :
 
 ```bash
 dsoxlab check l3-scheduling-cron

@@ -1,42 +1,104 @@
 ---
-# État initial : un script /usr/local/bin/report.sh existe, mais AUCUNE
-# planification. L'apprenant crée l'entrée cron. Joué par dsoxlab run.
+# État initial du challenge : le compte `rapport`, l'outil /usr/local/bin/collecte
+# et le script /usr/local/bin/report.sh, qui l'appelle sans chemin. Aucune
+# planification. crond tourne (le cours en a besoin) mais n'est pas activé au
+# démarrage. Joué par dsoxlab run.
 - name: Setup scheduling-cron lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Ensure cron daemon (cronie) is installed and running
-      block:
-        - ansible.builtin.package:
-            name: cronie
-            state: present
-          failed_when: false
-        - ansible.builtin.systemd_service:
-            name: crond
-            enabled: true
-            state: started
-          failed_when: false
+    - name: Install the cron daemon
+      ansible.builtin.package:
+        name: cronie
+        state: present
+
+    - name: Keep crond running, but not enabled at boot
+      ansible.builtin.systemd_service:
+        name: crond
+        state: started
+        enabled: false
+
+    - name: Create the account that runs the report
+      ansible.builtin.user:
+        name: rapport
+        create_home: true
+
+    - name: Create the report folder
+      ansible.builtin.file:
+        path: /var/log/rapport
+        state: directory
+        owner: rapport
+        group: rapport
+        mode: "0755"
+
+    - name: Provide the collecting tool
+      ansible.builtin.copy:
+        dest: /usr/local/bin/collecte
+        owner: root
+        group: root
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          df -h --output=pcent / | tail -1 | tr -d ' '
 
     - name: Provide the script to schedule
       ansible.builtin.copy:
         dest: /usr/local/bin/report.sh
+        owner: root
+        group: root
         mode: "0755"
         content: |
           #!/bin/bash
-          echo "$(date) rapport généré" >> /var/log/report.log
+          espace=$(collecte) || exit 1
+          echo "$(date '+%F %T') disque / utilisé à $espace" >> /var/log/rapport/report.log
 
-    - name: Remove any leftover schedule
+    - name: Create the course account
+      ansible.builtin.user:
+        name: veille
+        create_home: true
+
+    - name: Create the course folder
+      ansible.builtin.file:
+        path: /var/tmp/atelier
+        state: directory
+        owner: veille
+        group: veille
+        mode: "0755"
+
+    - name: Provide the course helper
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/horodatage
+        owner: root
+        group: root
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          date +%H:%M:%S
+
+    - name: Provide the course script
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/inventaire
+        owner: root
+        group: root
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          echo "$(horodatage) inventaire lancé" >> /var/tmp/atelier/battement.log
+
+    - name: Record the scripts' fingerprints
       ansible.builtin.shell:
-        cmd: |
-          rm -f /etc/cron.d/report
-          crontab -r 2>/dev/null || true
-        chdir: /
+        cmd: sha256sum /usr/local/bin/report.sh /usr/local/bin/collecte > /root/.lab-cron-scripts.sha256
       changed_when: false
 
-    - name: Brief the learner
-      ansible.builtin.debug:
-        msg: >-
-          Planifie /usr/local/bin/report.sh pour qu'il s'exécute CHAQUE JOUR à
-          02:30 (minute 30, heure 2). Utilise une entrée cron (ex.
-          /etc/cron.d/report ou crontab). Vérifie le format des 5 champs.
+    - name: Remove any schedule of report.sh left by a previous attempt
+      ansible.builtin.shell:
+        cmd: |
+          grep -l -s report.sh /etc/cron.d/* | xargs -r rm -f
+          sed -i '/report\.sh/d' /etc/crontab
+          crontab -r -u root 2>/dev/null || true
+          crontab -r -u rapport 2>/dev/null || true
+          rm -f /var/log/rapport/report.log
+          rm -f /etc/cron.d/atelier*
+          rm -f /var/tmp/atelier/*
+      changed_when: false

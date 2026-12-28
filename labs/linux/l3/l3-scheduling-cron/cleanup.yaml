@@ -1,14 +1,45 @@
 ---
-# Reset idempotent : retire la planification et le script. Joué par dsoxlab clean.
+# Retire tout ce que la préparation, le cours et le challenge ont posé, et
+# remet crond activé au démarrage, son état d'origine. Joué par dsoxlab clean.
 - name: Cleanup scheduling-cron lab
   hosts: lab_target
   become: true
   gather_facts: false
   tasks:
-    - name: Remove cron entries + script + log
+    - name: Remove the schedules of the course and of the challenge
       ansible.builtin.shell:
         cmd: |
-          rm -f /etc/cron.d/report /usr/local/bin/report.sh /var/log/report.log
-          crontab -r 2>/dev/null || true
+          grep -l -s report.sh /etc/cron.d/* | xargs -r rm -f
+          sed -i '/report\.sh/d' /etc/crontab
+          rm -f /etc/cron.d/atelier*
+          crontab -r -u root 2>/dev/null || true
         chdir: /
       changed_when: false
+
+    - name: Remove the accounts, with their crontab and home
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: absent
+        remove: true
+      loop:
+        - rapport
+        - veille
+
+    - name: Remove the scripts, the folders and the fingerprints
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/local/bin/report.sh
+        - /usr/local/bin/collecte
+        - /usr/local/sbin/inventaire
+        - /usr/local/sbin/horodatage
+        - /var/log/rapport
+        - /var/tmp/atelier
+        - /root/.lab-cron-scripts.sha256
+
+    - name: Give crond back its boot setting
+      ansible.builtin.systemd_service:
+        name: crond
+        state: started
+        enabled: true
