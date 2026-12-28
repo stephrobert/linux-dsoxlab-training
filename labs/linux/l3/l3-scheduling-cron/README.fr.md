@@ -1,59 +1,101 @@
-# Lab — planifier une tâche avec cron
+# Planifier une tâche avec cron
 
-## Rappel
+cron lance des commandes à heure fixe, sans personne devant l'écran. Le démon
+`crond` lit ses tables, et lance chaque minute les lignes dont l'horaire
+correspond. Écrire la ligne ne suffit pas : il faut aussi que crond lise le
+fichier, que la commande marche avec le peu d'environnement que cron lui
+donne, et que crond redémarre avec la machine.
 
-[**cron sur le guide compagnon**](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/planification/cron/)
+Le cours travaille avec le compte `veille` et le script
+`/usr/local/sbin/inventaire`, que la préparation du lab a posés. Le challenge
+porte sur le compte `rapport` et le script `report.sh` : n'y touchez pas
+pendant le cours.
 
-Une ligne cron commence par cinq champs de temps, `minute heure jour-du-mois
-mois jour-de-semaine`, puis la commande. Les fichiers système (`/etc/crontab`
-et `/etc/cron.d/`) intercalent un champ **utilisateur** entre les cinq champs et
-la commande ; les crontabs utilisateur (`crontab -e`, `crontab -l`) n'en ont
-pas. Un champ à `*` vaut « toutes les valeurs ». Le service `crond` doit
-tourner.
+Page associée : [Planifier des tâches avec cron](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/planification/cron/).
 
-## Le cours
+## 🔧 Avant de commencer
 
-Les exemples ci-dessous planifient un script `/usr/local/sbin/inventaire` pour
-le compte `veille`, à la minute, dans `/var/tmp/atelier` : le challenge, lui,
-vous demandera un autre script, un autre horaire et un autre emplacement. Le but
-est d'apprendre la méthode et surtout de savoir **prouver** qu'une tâche tourne.
-Toutes les sorties viennent d'une AlmaLinux 10 (paquet `cronie`).
-
-### Le démon d'abord : sans lui, une crontab parfaite ne fait rien
-
-C'est le premier réflexe, et il évite une heure de recherche dans la mauvaise
-direction.
+Si vous suivez ce cours dans l'espace de formation (TUI), le lab est déjà
+lancé. Sinon, lancez-le depuis votre poste :
 
 ```bash
-systemctl status crond      # RHEL, Alma, Rocky, Fedora
-systemctl status cron       # Debian, Ubuntu
+dsoxlab run l3-scheduling-cron
+```
+
+Dans les deux cas, le terminal reste sur votre poste.
+
+## 📚 1. Où taper
+
+Relevez d'abord le nom de votre poste :
+
+```bash
+hostname
+```
+
+Entrez ensuite sur la machine du lab, puis relevez son nom :
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+hostname
 ```
 
 ```text
-● crond.service - Command Scheduler
-     Loaded: loaded (/usr/lib/systemd/system/crond.service; enabled; preset: enabled)
-     Active: active (running) since Wed 2026-07-22 13:30:02 UTC; 1h 41min ago
-   Main PID: 1081 (crond)
+alma-rhcsa-1.lab
 ```
 
-Deux mots comptent : `running` (il tourne maintenant) et `enabled` (il
-redémarrera au boot). Si l'un des deux manque, `sudo systemctl enable --now
-crond`.
+L'invite affiche maintenant `alma-rhcsa-1`. Tout ce qui suit se tape **là**.
 
-### Les trois emplacements, et comment les distinguer
+## 📚 2. Le démon d'abord
 
-| Emplacement | Champ utilisateur | Horaire propre | Qui écrit dedans |
-|---|---|---|---|
-| `crontab -e` → `/var/spool/cron/<user>` | non | oui, 5 champs | l'utilisateur |
-| `/etc/crontab` et `/etc/cron.d/*` | **oui**, en 6e position | oui, 5 champs | root, les paquets |
-| `/etc/cron.{hourly,daily,weekly,monthly}/` | non (root) | **non** | root, les paquets |
-
-Une crontab utilisateur s'édite avec `crontab -e`, jamais en ouvrant le fichier
-à la main. La commande valide la syntaxe avant d'installer, ce qu'un éditeur ne
-ferait pas :
+Sans `crond`, une table parfaite ne lance rien. Deux questions se posent :
+tourne-t-il maintenant, et redémarrera-t-il avec la machine ?
 
 ```bash
-echo "* * * * /bin/true" | crontab -      # quatre champs de temps seulement
+systemctl is-active crond
+systemctl is-enabled crond
+```
+
+```text
+active
+disabled
+```
+
+`active` : crond tourne en ce moment. `disabled` : il ne démarrera pas au
+prochain boot. Sur cette machine, les tâches partiraient donc jusqu'au premier
+redémarrage, puis plus aucune. `sudo systemctl enable crond` règle le
+démarrage ; `sudo systemctl enable --now crond` règle les deux d'un coup.
+
+## 📚 3. Lire une ligne cron
+
+Une ligne commence par cinq champs de temps, puis vient la commande :
+
+| Champ | Valeurs | Exemple `30 6 * * 1-5` |
+|---|---|---|
+| minute | 0 à 59 | `30` |
+| heure | 0 à 23 | `6` |
+| jour du mois | 1 à 31 | `*` : tous |
+| mois | 1 à 12 | `*` : tous |
+| jour de la semaine | 0 à 7 (0 et 7 : dimanche) | `1-5` : du lundi au vendredi |
+
+`*` veut dire « toutes les valeurs ». Dans le champ des minutes, `*/10` veut
+dire « toutes les dix minutes ». L'exemple se lit : à 06:30, du lundi au
+vendredi.
+
+À vous : écrivez les cinq champs pour « chaque samedi à 04:15 », puis pour
+« toutes les 10 minutes ».
+
+**Réponse :**
+
+```text
+15 4 * * 6
+*/10 * * * *
+```
+
+La commande `crontab`, qui installe la table d'un compte, vérifie la syntaxe
+avant d'installer. Donnez-lui une ligne à quatre champs de temps :
+
+```bash
+echo "* * * * /bin/true" | crontab -
 ```
 
 ```text
@@ -61,290 +103,341 @@ echo "* * * * /bin/true" | crontab -      # quatre champs de temps seulement
 Invalid crontab file, can't install.
 ```
 
-Elle vérifie aussi les bornes : `0 25 * * * /bin/true` donne `"-":1: bad hour`.
-Le fichier réellement produit se trouve sous `/var/spool/cron/`, un fichier par
-utilisateur, en `0600` :
+Il manque un champ : `/bin/true` est lu comme le jour de la semaine. Prédisez
+la réponse pour `0 25 * * * /bin/true`.
+
+**Réponse :**
+
+```text
+"-":1: bad hour
+Invalid crontab file, can't install.
+```
+
+Une ligne cron se range à deux endroits, et sa forme change de l'un à l'autre :
+
+| Où | Qui l'écrit | Champs avant la commande |
+|---|---|---|
+| table d'un compte (`crontab -e`, fichier sous `/var/spool/cron/`) | le compte lui-même | 5 champs de temps |
+| fichier de `/etc/cron.d/` | root | 5 champs de temps, **puis le compte** qui lance la commande |
+
+Un fichier de `/etc/cron.d` dit donc lui-même sous quel compte tourne chaque
+ligne. C'est ce qu'on utilise pour une tâche système. Le compte `veille` n'a
+pas de table à lui :
 
 ```bash
-sudo ls -l /var/spool/cron/
+sudo crontab -l -u veille
 ```
 
 ```text
--rw-------. 1 veille veille 162 Jul 22 15:11 veille
+no crontab for veille
 ```
 
-> Le guide annonce `/var/spool/cron/crontabs/` : c'est l'emplacement de Debian
-> et Ubuntu. Sur cette AlmaLinux, le fichier est directement
-> `/var/spool/cron/<utilisateur>`. Cherchez aux deux endroits.
+## 📚 4. Le script du cours
 
-Pour lire la table d'un autre compte, `crontab -l -u <utilisateur>` en root.
-Les fichiers de `/etc/cron.d/` ont **six** champs, l'utilisateur venant avant la
-commande, et rien n'oblige que ce soit root :
-
-```text
-# m h dom mon dow user command
-* * * * * veille /usr/bin/id -un >> /var/tmp/atelier/systeme.log 2>&1
-```
-
-Enfin, `/etc/cron.hourly/` et consorts ne contiennent **pas** d'horaire : leurs
-scripts sont lancés en bloc par un autre mécanisme. C'est
-`/etc/cron.d/0hourly`, livré par le paquet, qui donne l'heure :
-
-```text
-01 * * * * root run-parts /etc/cron.hourly
-```
-
-### Voir la tâche s'exécuter : la seule preuve qui vaille
-
-Déclarer une tâche ne prouve rien. On la programme **à la minute** le temps de
-la vérifier, puis on remet le vrai horaire.
+Lisez le script, et l'outil qu'il appelle :
 
 ```bash
-sudo useradd -m veille
-sudo -u veille mkdir -p /var/tmp/atelier
-sudo install -m 0755 /dev/stdin /usr/local/sbin/inventaire <<'EOF'
+cat /usr/local/sbin/inventaire
+cat /usr/local/sbin/horodatage
+```
+
+```text
 #!/bin/bash
-echo "$(date +%H:%M:%S) inventaire lance" >> /var/tmp/atelier/battement.log
-EOF
-sudo -u veille crontab -e     # y écrire :  * * * * * /usr/local/sbin/inventaire
+echo "$(horodatage) inventaire lancé" >> /var/tmp/atelier/battement.log
 ```
 
-Deux minutes plus tard, la première preuve, le fichier témoin :
+```text
+#!/bin/bash
+date +%H:%M:%S
+```
+
+Lancez-le en tant que `veille`, avec sa session de connexion (`-i`), puis lisez
+le fichier qu'il remplit :
+
+```bash
+sudo -iu veille /usr/local/sbin/inventaire
+cat /var/tmp/atelier/battement.log
+```
+
+```text
+10:34:07 inventaire lancé
+```
+
+L'heure sera la vôtre. À la main, le script marche. Videz le fichier avant de
+passer à cron :
+
+```bash
+sudo rm /var/tmp/atelier/battement.log
+```
+
+## 📚 5. Planifier dans /etc/cron.d
+
+Créez un fichier qui lance le script **chaque minute**, en tant que `veille`.
+Chaque minute, c'est seulement le temps de vérifier : on remet le vrai horaire
+une fois la preuve faite.
+
+```bash
+echo '* * * * * veille /usr/local/sbin/inventaire' | sudo tee /etc/cron.d/atelier
+stat -c '%a %U:%G %n' /etc/cron.d/atelier
+```
+
+```text
+* * * * * veille /usr/local/sbin/inventaire
+```
+
+```text
+644 root:root /etc/cron.d/atelier
+```
+
+Attendez deux minutes. Prédisez ce que contiendra
+`/var/tmp/atelier/battement.log`.
 
 ```bash
 cat /var/tmp/atelier/battement.log
 ```
 
+**Réponse :**
+
 ```text
-15:12:01 inventaire lance
-15:13:02 inventaire lance
-15:14:01 inventaire lance
+ inventaire lancé
+ inventaire lancé
 ```
 
-La seconde preuve, indépendante du script : le journal. Attention au filtre.
+La tâche est bien partie deux fois, mais l'heure manque. Le journal de crond
+dit pourquoi :
 
 ```bash
-sudo journalctl _COMM=crond --since "-5min"
+sudo journalctl _COMM=crond -n 3 -o cat
 ```
 
 ```text
-crond[1081]: (veille) RELOAD (/var/spool/cron/veille)
-CROND[22276]: (veille) CMD (/usr/local/sbin/inventaire)
-CROND[22390]: (veille) CMDEND (/usr/local/sbin/inventaire)
+(veille) CMD (/usr/local/sbin/inventaire)
+(veille) CMDOUT (/usr/local/sbin/inventaire: line 2: horodatage: command not found)
+(veille) CMDEND (/usr/local/sbin/inventaire)
 ```
 
-`RELOAD` dit que le démon a vu la table changer, `CMD` qu'il a lancé la
-commande, `CMDEND` qu'elle est terminée.
+`CMD` : crond a lancé la commande. `CMDOUT` : ce qu'elle a écrit à l'écran, que
+personne ne lit. `CMDEND` : elle est finie. Le script s'est exécuté, mais
+`horodatage` est introuvable.
 
-> Le guide propose `journalctl -u crond`. Sur cette machine, ce filtre ne
-> retourne **aucune** ligne `CMD` : sur la même fenêtre de six minutes,
-> `-u crond` en compte 0 et `_COMM=crond` en compte 29. Les exécutions sont
-> attribuées à un `session-<n>.scope` et non à `crond.service` ; seuls les
-> messages du démon lui-même (comme `BAD FILE MODE`) restent visibles avec
-> `-u crond`. Utilisez `_COMM=crond`, ou le fichier `/var/log/cron` qui
-> contient les mêmes lignes.
+Le filtre compte. `journalctl -u crond` ne montre que les messages du démon
+lui-même, comme `RELOAD` ; aucune ligne `CMD` n'y apparaît. Utilisez
+`_COMM=crond`, ou le fichier `/var/log/cron`, qui contient les mêmes lignes.
 
-Une fois la preuve faite, on repasse à l'horaire voulu, par exemple
-`15 4 * * 6` pour un samedi à 04:15.
+## 📚 6. L'environnement de cron
 
-### L'environnement de cron : le piège numéro un
-
-Une tâche qui marche au clavier et pas dans cron, c'est presque toujours le
-`PATH`. Faisons exécuter `env` **par cron** pour le mesurer, plutôt que de le
-supposer :
+Faites écrire son environnement par cron lui-même :
 
 ```bash
-# dans la crontab de veille
-* * * * * /usr/bin/env > /var/tmp/atelier/env-cron.txt 2>&1
+echo '* * * * * veille /usr/bin/env > /var/tmp/atelier/env-cron.txt' | sudo tee /etc/cron.d/atelier-env
+```
+
+Une minute plus tard, extrait :
+
+```bash
+cat /var/tmp/atelier/env-cron.txt
 ```
 
 ```text
-HOME=/home/veille
-LANG=en_US.UTF-8
-LOGNAME=veille
-PATH=/usr/bin:/bin:/usr/sbin:/sbin
-PWD=/home/veille
 SHELL=/bin/sh
+HOME=/home/veille
 USER=veille
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
 ```
 
-Quatorze variables en tout, quelques `XDG_*` complétant la liste, contre une
-vingtaine dans une session de connexion dont le `PATH` est bien plus long :
+Comparez avec le `PATH` de la session de connexion de `veille` :
+
+```bash
+sudo -iu veille printenv PATH
+```
 
 ```text
 /home/veille/.local/bin:/home/veille/bin:/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin
 ```
 
-Trois différences à retenir :
-
-- le `PATH` de cron ne contient **ni `/usr/local/bin` ni `/usr/local/sbin`**,
-  là où atterrissent justement les scripts maison ;
-- `SHELL` vaut `/bin/sh`, pas `/bin/bash` : les commodités de bash (`[[ ]]`,
-  `source`) n'y sont pas garanties ;
-- rien de ce que posent `/etc/profile` et `~/.bashrc` n'est là, ni `MAIL`,
-  ni `HISTSIZE`, ni les variables de votre application.
-
-La démonstration, avec la même commande écrite sans chemin absolu :
+Le `PATH` de cron n'a ni `/usr/local/sbin` ni `/usr/local/bin`, là où se rangent
+justement les scripts maison. À la main, `horodatage` était trouvé ; sous cron,
+non. Retirez le fichier de test :
 
 ```bash
-* * * * * inventaire >> /var/tmp/atelier/chemin-relatif.log 2>&1
+sudo rm /etc/cron.d/atelier-env
 ```
+
+Attendre une minute à chaque essai coûte cher. On peut lancer la commande
+**comme cron la lancera** : `env -i` part d'un environnement vide, et on ne lui
+donne que le `PATH` de cron.
+
+```bash
+sudo -u veille env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/sh -c /usr/local/sbin/inventaire
+```
+
+```text
+/usr/local/sbin/inventaire: line 2: horodatage: command not found
+```
+
+Même erreur que dans le journal, sans attendre. À vous : prédisez ce que donne
+la même commande avec le nom seul, `inventaire`, à la place du chemin complet.
+
+**Réponse :**
 
 ```text
 /bin/sh: line 1: inventaire: command not found
 ```
 
-D'où la règle : **chemins absolus partout**. Si vous ne pouvez pas modifier le
-script, déclarez les variables en tête de crontab, avant les lignes de tâches :
+Première règle : dans une ligne cron, la commande s'écrit avec son **chemin
+complet**. Ici, ça ne suffit pas, puisque c'est le script qui appelle
+`horodatage` sans chemin. Quand on ne peut pas modifier le script, on donne un
+`PATH` au fichier cron, sur une ligne à lui, en tête :
 
 ```text
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+PATH=/usr/local/sbin:/usr/bin:/bin
+* * * * * veille /usr/local/sbin/inventaire
 ```
 
-### Où part la sortie quand personne ne la redirige
+À vous : vérifiez d'abord, avec `env -i`, que ce `PATH` suffit, puis réécrivez
+`/etc/cron.d/atelier` avec ces deux lignes.
 
-Une tâche cron n'a pas de terminal. Sa sortie part par courriel au destinataire
-de `MAILTO` (`/etc/crontab` fixe `MAILTO=root` par défaut). Sur cette machine,
-aucun agent de courrier n'est installé :
+**Réponse :**
 
 ```bash
-rpm -q postfix s-nail
+sudo -u veille env -i PATH=/usr/local/sbin:/usr/bin:/bin /bin/sh -c /usr/local/sbin/inventaire
+echo $?
+printf 'PATH=/usr/local/sbin:/usr/bin:/bin\n* * * * * veille /usr/local/sbin/inventaire\n' | sudo tee /etc/cron.d/atelier
+```
+
+La commande de test n'affiche rien et rend `0`. Une minute plus tard :
+
+```bash
+tail -3 /var/tmp/atelier/battement.log
+sudo journalctl _COMM=crond -n 3 -o cat
 ```
 
 ```text
-package postfix is not installed
-package s-nail is not installed
-```
-
-La sortie ne disparaît pas pour autant : `cronie` la recopie dans le journal
-sous l'étiquette `CMDOUT`. Avec la ligne `* * * * * /bin/echo "bilan pret"` :
-
-```text
-CROND[22872]: (veille) CMD (/bin/echo "bilan pret")
-CROND[22857]: (veille) CMDOUT (bilan pret)
-```
-
-Mesuré : mettre `MAILTO=""` en tête de crontab **ne supprime pas** ces lignes
-`CMDOUT`. `MAILTO` gouverne le courrier, pas la journalisation. Le seul moyen
-de maîtriser la sortie est de la rediriger vous-même :
-`>> /var/tmp/atelier/inventaire.log 2>&1` pour la garder, `> /dev/null 2>&1`
-pour la jeter.
-
-Dernier détail qui coûte cher : dans une crontab, `%` signifie « fin de
-commande, la suite est l'entrée standard ». Comparez les deux lignes suivantes
-et ce que le journal en fait.
-
-```text
-* * * * * /bin/date "+%F"  >> /var/tmp/atelier/pourcent-brut.log 2>&1
-* * * * * /bin/date "+\%F" >> /var/tmp/atelier/pourcent-echappe.log 2>&1
+ inventaire lancé
+10:37:06 inventaire lancé
+10:38:02 inventaire lancé
 ```
 
 ```text
-CROND[22742]: (veille) CMD (/bin/date "+)
-CROND[22722]: (veille) CMDOUT (/bin/sh: -c: line 1: unexpected EOF while looking for matching `"')
-CROND[22786]: (veille) CMD (/bin/date "+%F" >> /var/tmp/atelier/pourcent-echappe.log 2>&1)
+(*system*) RELOAD (/etc/cron.d/atelier)
+(veille) CMD (/usr/local/sbin/inventaire)
+(veille) CMDEND (/usr/local/sbin/inventaire)
 ```
 
-La première ligne est tronquée au `%` : la redirection elle-même a disparu et
-aucun fichier n'est créé. La seconde, échappée en `\%`, écrit bien son
-`2026-07-22`. Échappez **tous** les `%`.
+La ligne de 10:37:06 vient de votre test, celle de 10:38:02 de cron. Plus de
+`CMDOUT` : le script n'écrit plus d'erreur. `RELOAD` montre que crond a vu
+le fichier changer, sans redémarrage.
 
-### Ce que cron refuse, et comment tout défaire
+## 📚 7. Les fichiers que crond refuse
 
-Trois fichiers déposés dans `/etc/cron.d/`, trois sorts différents, mesurés sur
-trois minutes :
+Un geste courant consiste à rendre exécutable tout ce qu'on écrit. Faites-le
+sur le fichier cron, puis prédisez ce que devient la tâche :
 
-| Fichier | Droits | Résultat |
+```bash
+sudo chmod 755 /etc/cron.d/atelier
+```
+
+Attendez deux minutes, puis :
+
+```bash
+tail -2 /var/tmp/atelier/battement.log
+sudo journalctl _COMM=crond --since "-3min" -o cat
+```
+
+**Réponse :** le fichier `battement.log` ne grandit plus, et le journal dit
+pourquoi. Extrait :
+
+```text
+(root) BAD FILE MODE (/etc/cron.d/atelier)
+```
+
+crond ignore un fichier de `/etc/cron.d` que d'autres que root pourraient
+modifier, ou qui est exécutable. Ce message-là apparaît aussi avec
+`journalctl -u crond`. Voici ce que crond fait de chaque cas, essayé un par un :
+
+| Fichier de `/etc/cron.d` | Résultat |
+|---|---|
+| propriétaire root, droits `644`, `640`, `600` ou `444` | lu et exécuté |
+| droits `664`, `646`, `744` ou `755` | ignoré, `BAD FILE MODE` |
+| propriétaire autre que root, droits `644` | ignoré, `WRONG FILE OWNER` |
+
+À vous : rendez au fichier des droits que crond accepte, et vérifiez que la
+tâche repart.
+
+**Réponse :**
+
+```bash
+sudo chmod 644 /etc/cron.d/atelier
+```
+
+Deux minutes plus tard, `battement.log` a deux lignes de plus, et le journal
+montre de nouveau des paires `CMD` et `CMDEND`.
+
+## 📚 8. Le signe % dans une ligne cron
+
+Dans une ligne cron, `%` veut dire « fin de la commande ». Ce qui suit part sur
+l'entrée standard. Comparez ces deux lignes, posées dans
+`/etc/cron.d/atelier-date` :
+
+```text
+* * * * * veille /bin/date +%F >> /var/tmp/atelier/brut.log
+* * * * * veille /bin/date +\%F >> /var/tmp/atelier/echappe.log
+```
+
+Une minute plus tard, extrait du journal :
+
+```text
+(veille) CMD (/bin/date +%F >> /var/tmp/atelier/echappe.log)
+(veille) CMD (/bin/date +)
+```
+
+La première commande est coupée au `%` : la redirection a disparu avec, et
+`brut.log` n'est jamais créé. La seconde, écrite `\%`, remplit `echappe.log`
+avec la date du jour. Dans un fichier cron, écrivez **tous** les `%` en `\%`.
+
+## 📚 9. Nettoyer et ouvrir le challenge
+
+Retirez les fichiers cron du cours, puis vérifiez qu'il ne reste que celui du
+système :
+
+```bash
+sudo rm -f /etc/cron.d/atelier /etc/cron.d/atelier-date
+ls /etc/cron.d/
+sudo rm /var/tmp/atelier/*
+```
+
+```text
+0hourly
+```
+
+Une tâche oubliée qui tourne chaque minute est un mauvais héritage pour un
+serveur : ne sautez pas cette vérification.
+
+Revenez sur votre poste, puis remettez le lab à neuf :
+
+```bash
+exit
+dsoxlab clean l3-scheduling-cron
+dsoxlab run l3-scheduling-cron
+```
+
+## 🎯 Le challenge
+
+Entrez à nouveau sur `alma-rhcsa-1.lab` avec `dsoxlab ssh alma-rhcsa-1` et
+suivez l'énoncé du challenge (`dsoxlab challenge`, à lancer depuis votre
+poste). Quand vous avez fini, revenez sur votre poste avec `exit`, puis
+cliquez sur **4 Valider** dans l'espace de formation, ou lancez
+`dsoxlab check l3-scheduling-cron`.
+
+## Dépannage
+
+| Symptôme | Cause | Que faire |
 |---|---|---|
-| `atelier-systeme` | `0644` | exécuté |
-| `atelier.avec.point` | `0644` | **exécuté aussi** |
-| `atelier-droits` | `0666` | jamais exécuté |
-
-> Contrairement à une croyance répandue, `cronie` ne rejette **pas** un fichier
-> de `/etc/cron.d/` dont le nom contient un point : `atelier.avec.point` a bien
-> écrit ses trois lignes. En revanche, un fichier accessible en écriture au-delà
-> de son propriétaire est écarté, et pas en silence :
-
-```text
-crond[1081]: (root) BAD FILE MODE (/etc/cron.d/atelier-droits)
-```
-
-C'est l'une des rares lignes que `journalctl -u crond` affiche. Les fichiers de
-`/etc/cron.d/` se posent en `0644 root:root`.
-
-Le tri des répertoires périodiques obéit, lui, à `run-parts`, et on peut le
-demander sans attendre l'heure :
-
-```bash
-sudo run-parts --test /etc/cron.hourly
-```
-
-```text
-/etc/cron.hourly/0anacron
-/etc/cron.hourly/atelier-menage
-/etc/cron.hourly/atelier-menage.sh
-```
-
-Un quatrième fichier, `atelier-non-exec` en `0644`, n'apparaît pas : **le bit
-d'exécution est obligatoire**. Le `.sh`, en revanche, passe.
-
-> Le guide écrit que `run-parts` ignore les fichiers dont le nom contient un
-> point. Ce n'est pas vrai de la version livrée ici (paquet `crontabs`) : la
-> lecture de `/usr/bin/run-parts` montre une liste fermée de suffixes écartés
-> (`.rpmsave`, `.rpmorig`, `.rpmnew`, `.swp`, `.cfsaved`, `,v`, plus les noms
-> finissant par `~` ou `,`). C'est la règle de Debian, pas celle-ci. Évitez
-> quand même les extensions : elles ne sont portables nulle part.
-
-Cron refuse aussi des personnes : `/etc/cron.allow` et `/etc/cron.deny`
-filtrent l'accès à la commande `crontab`. Trois états mesurés avec `veille` :
-
-| État des fichiers | `crontab -l` en tant que `veille` |
-|---|---|
-| `cron.deny` présent et vide, pas de `cron.allow` | affiche la table |
-| aucun des deux | `You (veille) are not allowed to use this program` |
-| `cron.allow` contenant seulement `root` | `You (veille) are not allowed to use this program` |
-
-Le deuxième cas confirme la règle des distributions RHEL : sans aucun des deux
-fichiers, seul root peut utiliser cron. Si AlmaLinux ouvre cron à tout le monde,
-c'est qu'elle livre un `/etc/cron.deny` **vide**, à ne pas supprimer étourdiment.
-
-Pour le ménage, `crontab -r` supprime toute la table sans confirmation, et le
-`r` est voisin du `e` au clavier. `cronie` amortit la faute en gardant une
-copie, ce que `sudo -u veille crontab -r` annonce lui-même :
-
-```text
-Backup of veille's previous crontab saved to /home/veille/.cache/crontab/crontab.bak
-```
-
-Ce filet n'existe pas partout : prenez l'habitude de
-`crontab -l > ~/crontab-sauvegarde.txt` avant toute modification, et de
-`crontab ~/crontab-sauvegarde.txt` pour restaurer. Le nettoyage complet de la
-démonstration, et sa vérification :
-
-```bash
-sudo -u veille crontab -r
-sudo rm -f /etc/cron.d/atelier-* /usr/local/sbin/inventaire
-sudo rm -rf /var/tmp/atelier
-sudo userdel -r veille
-sudo crontab -l -u veille    # no crontab for veille
-ls /etc/cron.d/              # 0hourly seulement
-```
-
-Une tâche oubliée qui tourne à la minute est le pire héritage à laisser sur un
-serveur : ne sautez jamais ces deux dernières lignes.
-
-### Dépannage
-
-| Symptôme | Cause probable |
-|---|---|
-| Rien ne se déclenche, aucune ligne `CMD` | `crond` arrêté, vérifier `systemctl status crond` |
-| `journalctl -u crond` semble vide | mauvais filtre, utiliser `_COMM=crond` ou `/var/log/cron` |
-| `Invalid crontab file, can't install.` | moins de cinq champs de temps, ou une valeur hors bornes |
-| `command not found` dans le log de la tâche | `PATH` de cron réduit, mettre un chemin absolu |
-| Le script marche au clavier, pas dans cron | variables du profil absentes, `SHELL=/bin/sh` |
-| La commande est tronquée dans `CMD (...)` | un `%` non échappé, écrire `\%` |
-| Un fichier de `/etc/cron.d/` est ignoré | droits trop larges, chercher `BAD FILE MODE` dans le journal |
-| Un script de `/etc/cron.hourly/` ne tourne pas | bit d'exécution absent, vérifier avec `run-parts --test` |
-| `You (…) are not allowed to use this program` | `/etc/cron.allow` ou `/etc/cron.deny` |
-| Aucune trace de la sortie | ni redirection ni agent de courrier, regarder les lignes `CMDOUT` |
+| aucune ligne `CMD` dans le journal | crond arrêté, ou fichier ignoré | `systemctl is-active crond`, puis cherchez `BAD FILE MODE` dans le journal |
+| `journalctl -u crond` ne montre aucun `CMD` | mauvais filtre | `journalctl _COMM=crond`, ou `/var/log/cron` |
+| `Invalid crontab file, can't install.` | moins de cinq champs de temps, ou une valeur hors bornes | relisez les cinq champs |
+| `command not found` dans une ligne `CMDOUT` | le `PATH` de cron est réduit | chemin complet dans la ligne, ou une ligne `PATH=` en tête du fichier |
+| la tâche marche à la main, pas sous cron | environnement différent | testez avec `env -i` et le `PATH` de cron |
+| la commande est coupée dans `CMD (...)` | un `%` non échappé | écrivez `\%` |
+| `BAD FILE MODE` ou `WRONG FILE OWNER` | droits ou propriétaire du fichier cron | `chown root:root` et `chmod 644` |
+| plus rien après un redémarrage | crond n'est pas activé au démarrage | `sudo systemctl enable --now crond` |

@@ -1,6 +1,6 @@
 id: l3-scheduling-cron
 title: "Schedule a recurring job with cron"
-description: "Run /usr/local/bin/report.sh every day at 02:30 through a cron entry — proven by the actual schedule the cron daemon will honour."
+description: "Schedule /usr/local/bin/report.sh every day at 02:30 from /etc/cron.d, in a file crond accepts, with the environment cron gives the job, and a crond that survives a reboot."
 section: l3
 lab_type: lab
 level: l3
@@ -11,7 +11,7 @@ skills:
   - crontab
   - scheduling
 difficulty: intermediate
-estimated_time: 20m
+estimated_time: 45m
 runtime:
   type: vm
   # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
@@ -27,7 +27,6 @@ runtime:
 distros:
   - rhel10
   - almalinux10
-  - ubuntu24.04
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/planification/cron/
 validation:
   functional: true
