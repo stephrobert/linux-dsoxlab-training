@@ -1,7 +1,7 @@
 {
-  "genere_le": "2026-12-28 12:18:44",
+  "genere_le": "2026-12-30 03:15:54",
   "act": "act version 0.2.84",
-  "dsoxlab": "dsoxlab 0.13.14",
+  "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
     "capstone-mise-en-production": {
       "id": "capstone-mise-en-production",
@@ -298,10 +298,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 3.3,
+      "duree_s": 5.2,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-11-24"
+      "date": "2026-12-30"
     },
     "l1-navigate-filesystem": {
       "id": "l1-navigate-filesystem",
