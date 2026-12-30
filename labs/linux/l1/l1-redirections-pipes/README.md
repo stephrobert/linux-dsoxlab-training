@@ -269,4 +269,4 @@ click **4 Check** in the learning workspace, or run
 | the error stays on the screen | `>` alone only takes channel 1 | `2>` for the error, `> file 2>&1` for both |
 | the error stays on the screen with `2>&1` | `2>&1` is written before `> file` | `> file` first, then `2>&1` |
 | `wc -l file` also prints the name | `wc` knows the file's name | `wc -l < file`, or a pipe |
-| a count at the end of a pipe misses the error | the pipe only carries channel 1 | `2>&1` before the `|` |
+| a count at the end of a pipe misses the error | the pipe only carries channel 1 | `2>&1` before the pipe |

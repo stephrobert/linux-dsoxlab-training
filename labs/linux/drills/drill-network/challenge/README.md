@@ -34,6 +34,9 @@ dsoxlab check drill-network                  # AlmaLinux — nmcli
 dsoxlab check drill-network --target ubuntu  # Ubuntu — netplan
 ```
 
+On AlmaLinux, name the connection **`lab0`**, like the interface: the tests
+reload it under that name.
+
 ---
 
 ### Task 1 — A static address (25 pts)
