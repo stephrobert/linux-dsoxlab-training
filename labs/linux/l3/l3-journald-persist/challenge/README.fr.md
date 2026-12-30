@@ -24,7 +24,8 @@ Le journal systemd est volatile (perdu au reboot). Rends-le persistant.
 
 1. `/var/log/journal` existe (répertoire).
 2. La config journald déclare **`Storage=persistent`**.
-3. Un fichier `.journal` est écrit sous `/var/log/journal` (journald a basculé).
+3. Un fichier dont le nom finit par `.journal` est écrit dans un sous-dossier
+   de `/var/log/journal`, par exemple `system.journal` (journald a basculé).
 
 ### Contraintes
 

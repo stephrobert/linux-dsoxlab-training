@@ -274,4 +274,4 @@ fini, cliquez sur **4 Valider** dans l'espace de formation, ou lancez
 | l'erreur reste à l'écran | `>` seul ne prend que le canal 1 | `2>` pour l'erreur, `> fichier 2>&1` pour les deux |
 | l'erreur reste à l'écran avec `2>&1` | `2>&1` est écrit avant `> fichier` | `> fichier` d'abord, puis `2>&1` |
 | `wc -l fichier` affiche aussi le nom | `wc` connaît le nom du fichier | `wc -l < fichier`, ou un tube |
-| un compte au bout d'un tube oublie l'erreur | le tube ne transporte que le canal 1 | `2>&1` avant le `|` |
+| un compte au bout d'un tube oublie l'erreur | le tube ne transporte que le canal 1 | `2>&1` avant le tube |
