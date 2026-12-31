@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-30 03:15:54",
+  "genere_le": "2026-12-31 03:17:27",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
@@ -70,10 +70,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 24.8,
+      "duree_s": 36.6,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-31"
     },
     "drill-packages": {
       "id": "drill-packages",
@@ -850,10 +850,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 15.8,
+      "duree_s": 21.8,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-31"
     },
     "l4-network-troubleshoot": {
       "id": "l4-network-troubleshoot",
@@ -1030,10 +1030,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "3/3",
-      "duree_s": 18.6,
+      "duree_s": 28.1,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-10-19"
+      "date": "2026-12-31"
     },
     "lfcs-package-apt": {
       "id": "lfcs-package-apt",
