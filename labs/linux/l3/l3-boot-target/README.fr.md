@@ -301,7 +301,7 @@ Deux cibles de dépannage existent :
 | Cible | Ce qu'elle exige | État obtenu |
 |---|---|---|
 | `rescue.target` | `rescue.service` et `sysinit.target` | initialisation faite, systèmes de fichiers locaux montés, un shell root, ni services applicatifs ni réseau |
-| `emergency.target` | `emergency.service` | un shell root, la racine montée en lecture seule, rien d'autre |
+| `emergency.target` | `emergency.service` | un shell root, aucun autre système de fichiers monté, aucun service ; la racine peut être en lecture seule |
 
 Lisez l'unité du shell de secours. Dans la section `[Service]`, une ligne
 décide d'où viennent les frappes du clavier :
@@ -326,6 +326,11 @@ bascule vers `rescue.target` lancée par SSH vous laisserait dehors ?
 **Réponse :** `StandardInput=tty-force` : le shell attend une console
 physique. Et la cible n'a ni réseau ni `sshd` : la bascule couperait votre
 session, et le shell vous attendrait sur une console où personne n'est assis.
+
+Les deux shells passent par `sulogin` (la ligne `ExecStart`), qui demande le
+mot de passe root. Si le compte root est verrouillé, cas courant sur une image
+cloud, il refuse le shell avec le message
+`Cannot open access to console, the root account is locked.`
 
 On atteint ces cibles par le chargeur de démarrage : au menu GRUB, touche `e`,
 on ajoute `systemd.unit=rescue.target` en fin de ligne `linux`, puis

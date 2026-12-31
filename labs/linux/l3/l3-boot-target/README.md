@@ -295,7 +295,7 @@ Two troubleshooting targets exist:
 | Target | What it requires | State reached |
 |---|---|---|
 | `rescue.target` | `rescue.service` and `sysinit.target` | initialisation done, local filesystems mounted, a root shell, no application services and no network |
-| `emergency.target` | `emergency.service` | a root shell, the root filesystem mounted read-only, nothing else |
+| `emergency.target` | `emergency.service` | a root shell, no other filesystem mounted, no service; the root filesystem may be read-only |
 
 Read the unit of the rescue shell. In the `[Service]` section, one line decides
 where keystrokes come from:
@@ -320,6 +320,11 @@ Which line ties the rescue shell to a terminal, and why would a switch to
 **Answer:** `StandardInput=tty-force`: the shell waits for a physical console.
 And the target has neither network nor `sshd`: the switch would cut your
 session, and the shell would wait for you on a console where nobody sits.
+
+Both shells go through `sulogin` (the `ExecStart` line), which asks for the
+root password. If the root account is locked, which is common on a cloud
+image, it refuses the shell with the message
+`Cannot open access to console, the root account is locked.`
 
 You reach these targets through the boot loader: at the GRUB menu, press `e`,
 add `systemd.unit=rescue.target` at the end of the `linux` line, then
