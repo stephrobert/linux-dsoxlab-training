@@ -371,8 +371,8 @@ Read the `Process:` line of `systemctl status horodateur`:
 ```
 
 Code `203/EXEC` means systemd could not execute the program: the file is
-missing, has no execute bit, or the path has a typo. It is the most common
-failure. `activating (auto-restart)` shows that `Restart=on-failure` keeps
+missing, has no execute bit, or the path has a typo.
+`activating (auto-restart)` shows that `Restart=on-failure` keeps
 trying, every ten seconds now, with no more success.
 
 `systemd-analyze verify` reads a unit the way systemd does, and finds this

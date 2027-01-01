@@ -377,7 +377,7 @@ Lisez la ligne `Process:` de `systemctl status horodateur` :
 
 Le code `203/EXEC` veut dire que systemd n'a pas pu exécuter le programme :
 fichier absent, sans bit d'exécution, ou faute de frappe dans le chemin.
-C'est la panne la plus fréquente. `activating (auto-restart)` montre que
+`activating (auto-restart)` montre que
 `Restart=on-failure` réessaie, toutes les dix secondes maintenant, sans plus
 de succès.
 
