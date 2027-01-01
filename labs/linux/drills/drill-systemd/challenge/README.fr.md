@@ -27,7 +27,8 @@ dsoxlab check drill-systemd --target ubuntu  # Ubuntu
 ### Tâche 1 : un service qui survit (20 pts)
 
 Créez **`labapi.service`**, qui exécute `/usr/local/bin/labapi.sh`. Il doit être
-**activé**, **démarré**, et **redémarrer automatiquement en cas d'échec**.
+**activé**, **démarré**, et **redémarrer automatiquement, uniquement en cas
+d'échec** : pas quand le programme se termine normalement.
 
 ### Tâche 2 : un timer hebdomadaire (20 pts)
 
