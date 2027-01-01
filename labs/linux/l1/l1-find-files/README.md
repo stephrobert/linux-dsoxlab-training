@@ -3,7 +3,8 @@
 `find` starts from a folder and goes down into all its subfolders. For each
 item it meets, it applies the criteria you give it: the name, the type, the
 size, the permissions. It prints the path of what passes every criterion.
-`find` only reads: it changes nothing.
+Without an action such as `-delete`, `find` only reads: it changes nothing.
+This lab uses no action that changes anything.
 
 Related page: [Finding files](https://www.stephane-robert.info/en/docs/linux/fundamentals/files-and-text/find-files/).
 
