@@ -392,7 +392,10 @@ Two minutes later, `battement.log` has two more lines, and the journal shows
 ## 📚 8. The % sign in a cron line
 
 In a cron line, `%` means "end of the command". What follows goes to standard
-input. Compare these two lines, placed in `/etc/cron.d/atelier-date`:
+input. Compare these two lines, to be placed in `/etc/cron.d/atelier-date`.
+
+Open the file with `sudo vi /etc/cron.d/atelier-date` and write these two lines
+in it. Do not use `printf` here: it also interprets the `%` sign.
 
 ```text
 * * * * * veille /bin/date +%F >> /var/tmp/atelier/brut.log

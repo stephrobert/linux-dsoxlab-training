@@ -394,8 +394,11 @@ montre de nouveau des paires `CMD` et `CMDEND`.
 ## 📚 8. Le signe % dans une ligne cron
 
 Dans une ligne cron, `%` veut dire « fin de la commande ». Ce qui suit part sur
-l'entrée standard. Comparez ces deux lignes, posées dans
-`/etc/cron.d/atelier-date` :
+l'entrée standard. Comparez ces deux lignes, à poser dans
+`/etc/cron.d/atelier-date`.
+
+Ouvrez le fichier avec `sudo vi /etc/cron.d/atelier-date` et écrivez-y ces deux
+lignes. N'utilisez pas `printf` ici : il interprète lui aussi le signe `%`.
 
 ```text
 * * * * * veille /bin/date +%F >> /var/tmp/atelier/brut.log
