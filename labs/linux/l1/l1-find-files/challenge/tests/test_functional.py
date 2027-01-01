@@ -78,10 +78,10 @@ def _source_intacte() -> None:
     for membre in _fichiers():
         chemin = WORK / membre.name
         assert chemin.is_file(), message(
-            en=f"{membre.name} is gone. find only reads: `dsoxlab reset l1-find-files` "
-            "gives the starting tree back.",
-            fr=f"{membre.name} a disparu. find ne fait que lire : `dsoxlab reset "
-            "l1-find-files` vous rend l'arborescence de départ.",
+            en=f"{membre.name} is gone. The challenge only needs find to read, never -delete: "
+            "`dsoxlab reset l1-find-files` gives the starting tree back.",
+            fr=f"{membre.name} a disparu. Le challenge demande seulement à find de lire, "
+            "jamais -delete : `dsoxlab reset l1-find-files` vous rend l'arborescence de départ.",
         )
         infos = chemin.stat()
         assert infos.st_size == membre.size and stat.S_IMODE(infos.st_mode) == membre.mode & 0o777, message(

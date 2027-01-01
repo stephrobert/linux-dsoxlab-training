@@ -38,6 +38,10 @@ echo 'adrien:35:reseau:2026-03-02' > releve.txt
 echo 'elodie:120:stockage:2026-03-02' >> releve.txt
 ```
 
+`>` envoie la sortie de `echo` dans le fichier, et remplace tout ce qu'il
+contenait. `>>` l'ajoute à la fin, sans rien effacer. Avec `>` à la deuxième
+ligne, `releve.txt` ne garderait que la ligne d'elodie.
+
 À vous : ajoutez ces six lignes avec `>>`, puis affichez le fichier avec
 `cat`.
 
@@ -193,6 +197,24 @@ awk -F: '{total += __} END {print total}' releve.txt
 `awk -F: '{total += $2} END {print total}' releve.txt` affiche `311`. Ajoutez
 `> minutes.txt` à la fin pour l'écrire dans un fichier.
 
+Une condition placée devant les accolades choisit les lignes : le bloc ne
+s'exécute que si elle est vraie. `$1 == "bruno"` compare le premier champ au
+texte `bruno`, avec deux signes égal.
+
+```bash
+awk -F: '$1 == "bruno" {total += $2} END {print total}' releve.txt
+```
+
+Cette commande affiche `99`, soit 9 + 90. À vous : affichez les minutes
+d'elodie.
+
+**Réponse :**
+
+`awk -F: '$1 == "elodie" {total += $2} END {print total}' releve.txt` affiche
+`132`. Avec un seul signe égal, `$1 = "elodie"` ne compare plus rien : il
+remplace le premier champ, la condition est toujours vraie, et vous retrouvez
+le total de tout le monde, `311`.
+
 ## 📚 6. Changer de séparateur avec `tr`, puis `sed`
 
 `tr` remplace des caractères un pour un. Il ne lit pas de nom de fichier : on
@@ -230,6 +252,44 @@ partout. L'option à ajouter après le dernier `/` est `g`, pour *global*.
 **Réponse :**
 
 `sed 's/:/|/g' releve.txt > releve-barres.txt`.
+
+Jusqu'ici, `sed` n'a fait qu'afficher. Avec `-i`, il modifie le fichier
+lui-même, et `-i.bak` garde d'abord l'ancienne version sous le même nom suivi
+de `.bak`. Travaillez sur une copie :
+
+```bash
+cp releve.txt copie.txt
+sed -i.bak 's/reseau/lan/' copie.txt
+ls copie.txt*
+```
+
+`sed` n'affiche rien, et `ls` montre deux fichiers : `copie.txt` et
+`copie.txt.bak`. À vous : affichez les lignes changées avec `diff`, l'ancien
+fichier en premier. Prédisez : combien de lignes ?
+
+**Réponse :**
+
+`diff copie.txt.bak copie.txt` montre les lignes 1, 7 et 8, les trois lignes
+`reseau` : le `<` donne l'ancienne ligne, le `>` la nouvelle.
+
+```text
+1c1
+< adrien:35:reseau:2026-03-02
+---
+> adrien:35:lan:2026-03-02
+7,8c7,8
+< bruno:90:reseau:2026-03-05
+< zoe:30:reseau:2026-03-06
+---
+> bruno:90:lan:2026-03-05
+> zoe:30:lan:2026-03-06
+```
+
+Pour revenir en arrière, remettez la sauvegarde à sa place :
+`mv copie.txt.bak copie.txt`. `diff releve.txt copie.txt` n'affiche alors plus
+rien : les deux fichiers sont identiques. Une deuxième commande `sed -i.bak`
+sur le même fichier aurait remplacé la sauvegarde : revenez en arrière avant
+de corriger à nouveau.
 
 ## 📚 7. Protéger un séparateur que le shell interprète
 

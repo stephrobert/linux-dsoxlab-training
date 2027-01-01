@@ -36,6 +36,10 @@ echo 'adrien:35:reseau:2026-03-02' > releve.txt
 echo 'elodie:120:stockage:2026-03-02' >> releve.txt
 ```
 
+`>` sends the output of `echo` into the file and replaces everything it held.
+`>>` adds it at the end, without erasing anything. With `>` on the second
+line, `releve.txt` would only keep elodie's line.
+
 Your turn: add these six lines with `>>`, then print the file with `cat`.
 
 ```text
@@ -190,6 +194,23 @@ awk -F: '{total += __} END {print total}' releve.txt
 `awk -F: '{total += $2} END {print total}' releve.txt` prints `311`. Add
 `> minutes.txt` at the end to write it to a file.
 
+A condition placed before the braces picks the lines: the block only runs
+when it is true. `$1 == "bruno"` compares the first field with the text
+`bruno`, with two equal signs.
+
+```bash
+awk -F: '$1 == "bruno" {total += $2} END {print total}' releve.txt
+```
+
+This command prints `99`, that is 9 + 90. Your turn: print elodie's minutes.
+
+**Answer:**
+
+`awk -F: '$1 == "elodie" {total += $2} END {print total}' releve.txt` prints
+`132`. With a single equal sign, `$1 = "elodie"` no longer compares anything:
+it replaces the first field, the condition is always true, and you get
+everyone's total again, `311`.
+
 ## 📚 6. Change the separator with `tr`, then `sed`
 
 `tr` replaces characters one for one. It does not read a file name: you send
@@ -228,6 +249,43 @@ with `|` everywhere. The option to add after the last `/` is `g`, for
 **Answer:**
 
 `sed 's/:/|/g' releve.txt > releve-barres.txt`.
+
+So far, `sed` has only printed. With `-i`, it changes the file itself, and
+`-i.bak` first keeps the old version under the same name followed by `.bak`.
+Work on a copy:
+
+```bash
+cp releve.txt copie.txt
+sed -i.bak 's/reseau/lan/' copie.txt
+ls copie.txt*
+```
+
+`sed` prints nothing, and `ls` shows two files: `copie.txt` and
+`copie.txt.bak`. Your turn: show the changed lines with `diff`, the old file
+first. Predict: how many lines?
+
+**Answer:**
+
+`diff copie.txt.bak copie.txt` shows lines 1, 7 and 8, the three `reseau`
+lines: `<` gives the old line, `>` the new one.
+
+```text
+1c1
+< adrien:35:reseau:2026-03-02
+---
+> adrien:35:lan:2026-03-02
+7,8c7,8
+< bruno:90:reseau:2026-03-05
+< zoe:30:reseau:2026-03-06
+---
+> bruno:90:lan:2026-03-05
+> zoe:30:lan:2026-03-06
+```
+
+To go back, put the backup in its place: `mv copie.txt.bak copie.txt`.
+`diff releve.txt copie.txt` then prints nothing: the two files are identical.
+A second `sed -i.bak` on the same file would have replaced the backup: go back
+before you correct again.
 
 ## 📚 7. Protect a separator the shell interprets
 

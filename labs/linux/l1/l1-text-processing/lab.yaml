@@ -20,8 +20,8 @@ runtime:
   fixtures:
     - ventes.csv
 distros:
-  - debian12
-  - ubuntu24.04
+  - debian13
+  - ubuntu26.04
   - rhel10
   - almalinux10
 doc_url: https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/filtrer-texte/

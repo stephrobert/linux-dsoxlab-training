@@ -3,7 +3,8 @@
 `find` part d'un dossier et descend dans tous ses sous-dossiers. Pour chaque
 élément rencontré, il applique les critères que vous lui donnez : le nom, le
 type, la taille, les droits. Il affiche le chemin de ce qui passe tous les
-critères. `find` ne fait que lire : il ne modifie rien.
+critères. Sans action comme `-delete`, `find` ne fait que lire : il ne
+modifie rien. Ce lab n'emploie aucune action qui modifie.
 
 Page associée : [Rechercher des fichiers](https://www.stephane-robert.info/docs/admin-serveurs/linux/fondamentaux/manipuler-fichiers-texte/rechercher-fichiers/).
 
