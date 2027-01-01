@@ -1,5 +1,5 @@
 {
-  "genere_le": "2027-01-01 21:28:32",
+  "genere_le": "2027-01-01 22:41:45",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
@@ -118,10 +118,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "5/5",
-      "duree_s": 70.4,
+      "duree_s": 48.1,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-20"
+      "date": "2027-01-01"
     },
     "drill-users-groups": {
       "id": "drill-users-groups",
