@@ -1,5 +1,5 @@
 {
-  "genere_le": "2027-01-01 17:43:52",
+  "genere_le": "2027-01-01 21:28:32",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
@@ -226,10 +226,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 5.3,
+      "duree_s": 4.6,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-20"
+      "date": "2027-01-01"
     },
     "l1-first-terminal": {
       "id": "l1-first-terminal",
@@ -406,10 +406,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "4/4",
-      "duree_s": 3.3,
+      "duree_s": 3.4,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-11"
+      "date": "2027-01-01"
     },
     "l2-acl-posix": {
       "id": "l2-acl-posix",
