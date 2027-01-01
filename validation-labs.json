@@ -1,5 +1,5 @@
 {
-  "genere_le": "2027-01-01 22:41:45",
+  "genere_le": "2027-01-02 00:21:00",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
@@ -718,10 +718,10 @@
       "score_avant": 0,
       "score_apres": 100,
       "tests": "7/7",
-      "duree_s": 45.0,
+      "duree_s": 35.0,
       "traces": [],
       "pourquoi": "",
-      "date": "2026-12-28"
+      "date": "2027-01-02"
     },
     "l3-scheduling-timers": {
       "id": "l3-scheduling-timers",
