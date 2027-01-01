@@ -63,8 +63,26 @@ disabled
 
 `active`: crond is running right now. `disabled`: it will not start at the
 next boot. On this machine, jobs would run until the first restart, then none
-at all. `sudo systemctl enable crond` fixes the boot setting;
-`sudo systemctl enable --now crond` fixes both at once.
+at all.
+
+Enable crond at boot, then read both states again:
+
+```bash
+sudo systemctl enable crond
+systemctl is-enabled crond
+systemctl is-active crond
+```
+
+```text
+Created symlink '/etc/systemd/system/multi-user.target.wants/crond.service' → '/usr/lib/systemd/system/crond.service'.
+enabled
+active
+```
+
+`enable` creates a link in `multi-user.target.wants/`. systemd follows that
+link at boot. `enable` does not start the service: on a stopped crond,
+`is-active` would still answer `inactive`. To start and enable in one go, add
+`--now`: `sudo systemctl enable --now crond`.
 
 ## 📚 3. Read a cron line
 
