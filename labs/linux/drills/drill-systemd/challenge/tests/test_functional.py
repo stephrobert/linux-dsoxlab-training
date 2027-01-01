@@ -44,9 +44,11 @@ def test_task1_service_with_restart_policy(host):
     )
     restart = _show(host, "labapi.service", "Restart")
     assert restart == "on-failure", message(
-        en="labapi.service must restart on failure (Restart=on-failure). "
+        en="labapi.service must restart only on failure (Restart=on-failure): "
+        "Restart=always also restarts after a clean exit. "
         f"Seen: {restart!r}.",
-        fr="labapi.service doit redémarrer en cas d'échec (Restart=on-failure). "
+        fr="labapi.service doit redémarrer uniquement en cas d'échec (Restart=on-failure) : "
+        "Restart=always redémarre aussi après une sortie normale. "
         f"Vu : {restart!r}.",
     )
 
