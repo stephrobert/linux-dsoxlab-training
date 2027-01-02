@@ -48,7 +48,7 @@ Sur Ubuntu, ajoutez `--target ubuntu`. Six tests regardent la machine :
 
 | Test | Ce qu'il vérifie |
 |---|---|
-| fichier présent | le fichier de configuration attendu par le programme existe |
+| configuration trouvée | le programme ne s'arrête plus faute de configuration |
 | propriétaire et droits | il appartient à root, sans droit d'écriture pour le groupe ni les autres |
 | contenu | il contient le réglage que le programme exige |
 | actif | le service est actif |
