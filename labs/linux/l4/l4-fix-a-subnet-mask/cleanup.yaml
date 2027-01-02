@@ -28,6 +28,11 @@
         state: absent
       loop: "{{ machines }}"
 
+    - name: Remove /etc/netns if the lab left it empty
+      ansible.builtin.command:
+        cmd: rmdir --ignore-fail-on-non-empty /etc/netns
+        removes: /etc/netns
+
     - name: Remove the entrer command and the challenge folder
       ansible.builtin.file:
         path: "{{ item }}"
