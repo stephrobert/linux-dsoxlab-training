@@ -163,45 +163,56 @@ sudo chmod 755 /usr/local/sbin/releve-metriques
 
 ## 📚 3. Restart a service that gave up
 
-**Exercise 5.** Restart the service:
+**Exercise 5.** The service has been `failed` since exercise 2. Before
+typing the command, write down your answer: will systemd agree to restart
+it, and will the service run?
 
 ```bash
 sudo systemctl restart releve-metriques
+systemctl status releve-metriques
 ```
-
-What does the command answer? Read the end of the journal to understand.
 
 <details>
 <summary>Answer</summary>
+
+`restart` prints nothing: it is accepted. The service still does not run:
+
+```text
+     Active: activating (auto-restart) (Result: exit-code) since …
+    Process: 7032 ExecStart=/usr/local/sbin/releve-metriques (code=exited, status=78)
+```
+
+The code changed: it is no longer `203`. The `chmod` did fix the first
+fault, and the program starts. But it still stops, and a few seconds later
+the service goes back to `failed`.
+
+</details>
+
+The limit of 5 starts applies to a 10-second window. During those 10
+seconds, systemd refuses any new start. To see it, type
+`sudo systemctl start releve-metriques` as soon as the service goes back to
+`failed`:
 
 ```text
 Job for releve-metriques.service failed because the control process exited with error code.
 See "systemctl status releve-metriques.service" and "journalctl -xeu releve-metriques.service" for details.
 ```
 
-```text
-releve-metriques.service: Start request repeated too quickly.
-```
-
-systemd still refuses to start it: the start limit is still reached.
-`reset-failed` clears the `failed` state and resets the counters:
-
-```bash
-sudo systemctl reset-failed releve-metriques
-sudo systemctl start releve-metriques
-```
-
-</details>
+The journal says why: `Start request repeated too quickly`. The refusal only
+lasts a few seconds: the same `start` is accepted once the window is over.
+`sudo systemctl reset-failed releve-metriques` resets the counters without
+waiting.
 
 ## 📚 4. Count the restarts
 
 `systemctl show` gives one precise value instead of the whole status.
 `NRestarts` counts the restarts done by systemd.
 
-**Exercise 6.** Right after the `start`, run this command three times, a few
-seconds apart:
+**Exercise 6.** Restart the service, then run the `systemctl show` command
+three times, a few seconds apart:
 
 ```bash
+sudo systemctl restart releve-metriques
 systemctl show releve-metriques -p NRestarts -p ActiveState -p SubState
 ```
 
@@ -239,8 +250,8 @@ and say who wrote it: systemd or the program.
 <details>
 <summary>Hint</summary>
 
-The status shows a new code. The journal now holds a line that does not
-start with `releve-metriques.service:`.
+The journal now holds a line that does not start with
+`releve-metriques.service:`.
 
 </details>
 
@@ -376,9 +387,17 @@ erases the messages. Read the journal before rebooting the machine.
 
 ## 📚 8. Put the service back
 
+Stop and disable the service, then undo both fixes:
+
 ```bash
 sudo systemctl disable --now releve-metriques
+sudo rm /etc/releve-metriques.conf
+sudo chmod 644 /usr/local/sbin/releve-metriques
 ```
+
+The service is back to its initial state: installed, stopped, with its two
+faults. `dsoxlab reset l3-service-diagnose` does the same, but also resets
+the challenge.
 
 Type `exit` to leave the lab machine.
 
@@ -397,7 +416,7 @@ dsoxlab challenge l3-service-diagnose
 |---|---|---|
 | `Active: activating (auto-restart)` | the program stops, systemd restarts it | first lines of `journalctl -u <service> -b` |
 | `Start request repeated too quickly` | the limit of 5 starts in 10 s is reached | `sudo systemctl reset-failed <service>` |
-| `restart` answers `Job for … failed` | the service is still `failed` | `sudo systemctl reset-failed <service>`, then `start` |
+| `start` or `restart` answers `Job for … failed` in the seconds after the failure | the 10 s window of the limit is not over | wait a few seconds, or `sudo systemctl reset-failed <service>` |
 | code below 200 | the program stopped by itself | its own lines in the journal |
 | code from 200 upwards | systemd could not launch the program | the named step (`EXEC`, `CHDIR`, `USER`) |
 | `journalctl` answers `Hint: You are currently not seeing messages from other users and the system.` | the account may not read the system journal | run it again with `sudo` |

@@ -46,7 +46,7 @@ On Ubuntu, add `--target ubuntu`. Six tests look at the machine:
 
 | Test | What it checks |
 |---|---|
-| file present | the configuration file the program expects exists |
+| configuration found | the program no longer stops for lack of configuration |
 | owner and permissions | it belongs to root, with no write access for the group or others |
 | content | it holds the setting the program requires |
 | active | the service is active |

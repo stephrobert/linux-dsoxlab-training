@@ -164,46 +164,57 @@ sudo chmod 755 /usr/local/sbin/releve-metriques
 
 ## 📚 3. Relancer un service qui a abandonné
 
-**Exercice 5.** Relancez le service :
+**Exercice 5.** Le service est en `failed` depuis l'exercice 2. Avant de
+taper la commande, notez votre réponse : systemd va-t-il accepter de le
+relancer, et le service va-t-il tourner ?
 
 ```bash
 sudo systemctl restart releve-metriques
+systemctl status releve-metriques
 ```
-
-Que répond la commande ? Lisez la fin du journal pour comprendre.
 
 <details>
 <summary>Réponse</summary>
+
+`restart` ne répond rien : il est accepté. Le service ne tourne pas pour
+autant :
+
+```text
+     Active: activating (auto-restart) (Result: exit-code) since …
+    Process: 7032 ExecStart=/usr/local/sbin/releve-metriques (code=exited, status=78)
+```
+
+Le code a changé : ce n'est plus `203`. Le `chmod` a bien réglé la première
+panne, et le programme démarre. Mais il s'arrête encore, et quelques
+secondes plus tard le service repasse en `failed`.
+
+</details>
+
+La limite de 5 démarrages vaut pour une fenêtre de 10 secondes. Pendant ces
+10 secondes, systemd refuse tout nouveau démarrage. Pour le voir, tapez
+`sudo systemctl start releve-metriques` dès que le service repasse en
+`failed` :
 
 ```text
 Job for releve-metriques.service failed because the control process exited with error code.
 See "systemctl status releve-metriques.service" and "journalctl -xeu releve-metriques.service" for details.
 ```
 
-```text
-releve-metriques.service: Start request repeated too quickly.
-```
-
-systemd refuse encore de le démarrer : la limite de démarrages est toujours
-atteinte. `reset-failed` efface l'état `failed` et remet les compteurs à
-zéro :
-
-```bash
-sudo systemctl reset-failed releve-metriques
-sudo systemctl start releve-metriques
-```
-
-</details>
+Le journal dit pourquoi : `Start request repeated too quickly`. Le refus ne
+dure que quelques secondes : le même `start` est accepté une fois la fenêtre
+passée. `sudo systemctl reset-failed releve-metriques` remet les compteurs à
+zéro sans attendre.
 
 ## 📚 4. Compter les relances
 
 `systemctl show` donne une valeur précise au lieu de tout le statut.
 `NRestarts` compte les relances faites par systemd.
 
-**Exercice 6.** Juste après le `start`, tapez trois fois cette commande, à
-quelques secondes d'écart :
+**Exercice 6.** Relancez le service, puis tapez trois fois la commande
+`systemctl show`, à quelques secondes d'écart :
 
 ```bash
+sudo systemctl restart releve-metriques
 systemctl show releve-metriques -p NRestarts -p ActiveState -p SubState
 ```
 
@@ -241,8 +252,8 @@ message d'erreur, et dites qui l'a écrit : systemd ou le programme.
 <details>
 <summary>Aide</summary>
 
-Le statut affiche un nouveau code. Le journal contient maintenant une ligne
-qui ne commence pas par `releve-metriques.service:`.
+Le journal contient maintenant une ligne qui ne commence pas par
+`releve-metriques.service:`.
 
 </details>
 
@@ -380,9 +391,17 @@ machine.
 
 ## 📚 8. Remettre le service au départ
 
+Arrêtez et désactivez le service, puis défaites les deux corrections :
+
 ```bash
 sudo systemctl disable --now releve-metriques
+sudo rm /etc/releve-metriques.conf
+sudo chmod 644 /usr/local/sbin/releve-metriques
 ```
+
+Le service est revenu à son état du début : installé, arrêté, avec ses deux
+pannes. `dsoxlab reset l3-service-diagnose` fait la même chose, mais remet
+aussi le challenge au départ.
 
 Tapez `exit` pour quitter la machine du lab.
 
@@ -402,7 +421,7 @@ dsoxlab challenge l3-service-diagnose
 |---|---|---|
 | `Active: activating (auto-restart)` | le programme s'arrête, systemd le relance | premières lignes de `journalctl -u <service> -b` |
 | `Start request repeated too quickly` | la limite de 5 démarrages en 10 s est atteinte | `sudo systemctl reset-failed <service>` |
-| `restart` répond `Job for … failed` | le service est encore en `failed` | `sudo systemctl reset-failed <service>`, puis `start` |
+| `start` ou `restart` répond `Job for … failed` dans les secondes qui suivent l'échec | la fenêtre de 10 s de la limite n'est pas passée | attendre quelques secondes, ou `sudo systemctl reset-failed <service>` |
 | code inférieur à 200 | le programme s'est arrêté lui-même | ses propres lignes dans le journal |
 | code à partir de 200 | systemd n'a pas pu lancer le programme | l'étape nommée (`EXEC`, `CHDIR`, `USER`) |
 | `journalctl` répond `Hint: You are currently not seeing messages from other users and the system.` | le compte n'a pas le droit de lire le journal système | relancer avec `sudo` |
