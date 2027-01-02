@@ -1,5 +1,5 @@
 {
-  "genere_le": "2027-01-02 00:21:00",
+  "genere_le": "2027-01-02 02:06:48",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
@@ -914,6 +914,18 @@
       "traces": [],
       "pourquoi": "",
       "date": "2026-10-19"
+    },
+    "l4-read-dns-answers": {
+      "id": "l4-read-dns-answers",
+      "chemin": "linux/l4/l4-read-dns-answers",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "8/8",
+      "duree_s": 69.2,
+      "traces": [],
+      "pourquoi": "",
+      "date": "2027-01-02"
     },
     "l4-reverse-proxy-lb": {
       "id": "l4-reverse-proxy-lb",
