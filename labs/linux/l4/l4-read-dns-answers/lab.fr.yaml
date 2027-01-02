@@ -1,0 +1,3 @@
+id: l4-read-dns-answers
+title: "Lire les réponses du DNS avec dig"
+description: "Interroger un résolveur et les serveurs qui sont derrière avec dig, et lire ce que dit chaque réponse : l'adresse, sa durée, qui a répondu, et la différence entre NXDOMAIN, une réponse vide, SERVFAIL et un serveur muet. Prouvé par un relevé rempli sur une zone tirée au hasard."

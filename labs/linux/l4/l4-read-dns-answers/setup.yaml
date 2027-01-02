@@ -1,0 +1,317 @@
+---
+# Lab MULTI-HÔTE : lire les réponses du DNS avec dig.
+#   - lab_server (alma-rhcsa-2) porte TOUS les serveurs DNS, une adresse par rôle,
+#     dans la plage de documentation 192.0.2.0/24 (interface factice dnslab) :
+#       .11 racine privée   .12 zone test.   .13 atelier.test et librairie.test
+#       .15 résolveur Unbound   .16 .17 .18 serveurs du challenge (l'un est muet)
+#       .19 port 53 jeté par le pare-feu   .97 aucune machine (zone labo confiée à personne)
+#     Un seul BIND répond différemment selon l'adresse interrogée (views par destination).
+#   - lab_target (alma-rhcsa-1) est le poste : route vers 192.0.2.0/24 par le serveur,
+#     résolveur 192.0.2.15 seul, sans option timeout ni attempts.
+# Départ : le résolveur garde l'ancienne adresse de www (fin 50, durée 3600 s) alors que
+# le domaine publie déjà la nouvelle (fin 80). Le challenge (librairie.test) est tiré au
+# hasard à chaque lancement.
+
+- name: DNS servers (lab_server)
+  hosts: lab_server
+  become: true
+  gather_facts: false
+  vars:
+    dns_dir: /var/named/dsoxlab
+    etiquettes: [accueil, agenda, auteurs, blog, caisse, catalogue, commandes, evenements, livraison, presse, rayons, stock]
+    noms_mx: [courrier, mail, relais, smtp]
+  tasks:
+    - name: Install BIND and Unbound
+      ansible.builtin.dnf:
+        name: [bind, bind-utils, unbound]
+        state: present
+
+    - name: Draw the challenge (new values at every launch)
+      ansible.builtin.set_fact:
+        tirage_noms: "{{ etiquettes | shuffle }}"
+        tirage_nb_nx: "{{ [1, 2, 3] | random }}"
+        tirage_nb_v6: "{{ [1, 2] | random }}"
+        tirage_nb_sf: "{{ [1, 2] | random }}"
+        tirage_ttl: "{{ [1800, 2400, 5400, 7200] | random }}"
+        tirage_ancienne: "{{ range(30, 50) | random }}"
+        tirage_nouvelle: "{{ range(81, 96) | random }}"
+        tirage_muet: "{{ [16, 17, 18] | random }}"
+        tirage_ns: "{{ ['ns1', 'dns', 'ns-paris', 'autorite'] | random }}"
+        tirage_mx: "{{ (noms_mx | shuffle)[:3] }}"
+        tirage_prio: "{{ ([5, 10, 20, 30, 40] | shuffle)[:3] }}"
+
+    - name: Split the drawn names into their answer kinds
+      ansible.builtin.set_fact:
+        noms_nx: "{{ tirage_noms[0:tirage_nb_nx | int] }}"
+        noms_v6: "{{ tirage_noms[tirage_nb_nx | int:(tirage_nb_nx | int) + (tirage_nb_v6 | int)] }}"
+        noms_sf: "{{ tirage_noms[(tirage_nb_nx | int) + (tirage_nb_v6 | int):(tirage_nb_nx | int) + (tirage_nb_v6 | int) + (tirage_nb_sf | int)] }}"
+        noms_ok: "{{ tirage_noms[(tirage_nb_nx | int) + (tirage_nb_v6 | int) + (tirage_nb_sf | int):8] }}"
+
+    - name: Dummy interface carrying one address per DNS role
+      ansible.builtin.shell:
+        cmd: |
+          nmcli -g NAME con show | grep -qx dnslab && nmcli con delete dnslab >/dev/null
+          nmcli con add type dummy con-name dnslab ifname dnslab autoconnect yes \
+            ipv4.method manual ipv6.method disabled \
+            ipv4.addresses "192.0.2.11/24,192.0.2.12/24,192.0.2.13/24,192.0.2.15/24,192.0.2.16/24,192.0.2.17/24,192.0.2.18/24,192.0.2.19/24" >/dev/null
+          nmcli con up dnslab >/dev/null
+        chdir: /
+      changed_when: true
+
+    - name: Zone directory
+      ansible.builtin.file:
+        path: "{{ dns_dir }}"
+        state: directory
+        owner: root
+        group: named
+        mode: "0750"
+        setype: named_zone_t
+
+    - name: Root zone (served on .11)
+      ansible.builtin.copy:
+        dest: "{{ dns_dir }}/racine.db"
+        owner: root
+        group: named
+        mode: "0640"
+        setype: named_zone_t
+        content: |
+          $TTL 3600
+          @   IN SOA a.root-servers.invalid. hostmaster.root-servers.invalid. ( 1 3600 600 86400 3600 )
+              IN NS  a.root-servers.invalid.
+          a.root-servers.invalid. IN A 192.0.2.11
+          test.    IN NS ns.test.
+          ns.test. IN A  192.0.2.12
+
+    - name: Zone test. (served on .12)
+      ansible.builtin.copy:
+        dest: "{{ dns_dir }}/test.db"
+        owner: root
+        group: named
+        mode: "0640"
+        setype: named_zone_t
+        content: |
+          $TTL 3600
+          @   IN SOA ns.test. hostmaster.test. ( 1 3600 600 86400 3600 )
+              IN NS  ns.test.
+          ns  IN A   192.0.2.12
+          atelier         IN NS ns.atelier.test.
+          ns.atelier      IN A  192.0.2.13
+          librairie       IN NS {{ tirage_ns }}.librairie.test.
+          {{ tirage_ns }}.librairie IN A 192.0.2.13
+
+    - name: Zones atelier.test and librairie.test, first version (old addresses)
+      ansible.builtin.template:
+        src: templates/zones.j2
+        dest: "{{ dns_dir }}/{{ item }}.db"
+        owner: root
+        group: named
+        mode: "0640"
+        setype: named_zone_t
+      vars:
+        version: 1
+        zone: "{{ item }}"
+      loop: [atelier.test, librairie.test]
+
+    - name: Write named.conf, authoritative only, one view per destination address
+      ansible.builtin.copy:
+        dest: /etc/named.conf
+        owner: root
+        group: named
+        mode: "0640"
+        content: |
+          // Laboratoire l4-read-dns-answers : ne répond que pour ses zones, jamais en récursif.
+          options {
+              directory "/var/named";
+              listen-on port 53 { 192.0.2.11; 192.0.2.12; 192.0.2.13; 192.0.2.16; 192.0.2.17; 192.0.2.18; };
+              listen-on-v6 { none; };
+              recursion no;
+              allow-query { any; };
+              allow-transfer { none; };
+              dnssec-validation no;
+              pid-file "/run/named/named.pid";
+          };
+          view "racine" {
+              match-destinations { 192.0.2.11; };
+              zone "." { type primary; file "dsoxlab/racine.db"; };
+          };
+          view "test" {
+              match-destinations { 192.0.2.12; };
+              zone "test" { type primary; file "dsoxlab/test.db"; };
+          };
+          view "domaines" {
+              match-destinations { 192.0.2.13; 192.0.2.16; 192.0.2.17; 192.0.2.18; };
+              zone "atelier.test" { type primary; file "dsoxlab/atelier.test.db"; };
+              zone "librairie.test" { type primary; file "dsoxlab/librairie.test.db"; };
+          };
+        validate: named-checkconf %s
+
+    - name: Unbound resolver on .15, private root, no DNSSEC
+      ansible.builtin.copy:
+        dest: /etc/unbound/conf.d/dsoxlab.conf
+        owner: root
+        group: unbound
+        mode: "0640"
+        content: |
+          # Laboratoire l4-read-dns-answers : résolveur du poste.
+          server:
+              interface: 192.0.2.15
+              access-control: 10.10.30.0/24 allow
+              access-control: 192.0.2.0/24 allow
+              root-hints: "/etc/unbound/dsoxlab-root.hints"
+              module-config: "iterator"
+              # Un serveur qui ne répond pas est abandonné au bout d'une seconde :
+              # SERVFAIL arrive avant que dig ne renonce (5 s par essai), sans ligne
+              # « timed out » dans sa sortie.
+              infra-cache-max-rtt: 1000
+              do-not-query-localhost: no
+              qname-minimisation: no
+              # Unbound sert d'office une zone vide pour les noms réservés aux tests
+              # (RFC 6761) : sans ces deux lignes, tout nom en .test répond NXDOMAIN.
+              local-zone: "test." nodefault
+              local-zone: "invalid." nodefault
+
+    - name: Root hints pointing at the private root
+      ansible.builtin.copy:
+        dest: /etc/unbound/dsoxlab-root.hints
+        owner: root
+        group: unbound
+        mode: "0644"
+        content: |
+          .                        3600000  NS  a.root-servers.invalid.
+          a.root-servers.invalid.  3600000  A   192.0.2.11
+
+    - name: Disable the DNSSEC trust anchor shipped by the package
+      ansible.builtin.shell:
+        cmd: |
+          for f in /etc/unbound/conf.d/*.conf /etc/unbound/unbound.conf; do
+            sed -i -E 's/^(\s*)(auto-trust-anchor-file:.*)$/\1# dsoxlab \2/' "$f"
+          done
+          unbound-checkconf >/dev/null
+        chdir: /
+      changed_when: true
+
+    - name: Open DNS, drop port 53 on .19 and on the silent challenge server
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          firewall-cmd -q --permanent --add-service=dns
+          # Un lancement précédent a pu rendre muet un autre serveur : on repart de zéro.
+          firewall-cmd --permanent --list-rich-rules | grep '192\.0\.2\.' | while read -r r; do
+            firewall-cmd -q --permanent --remove-rich-rule="$r"
+          done
+          for a in 192.0.2.19 192.0.2.{{ tirage_muet }}; do
+            for p in udp tcp; do
+              firewall-cmd -q --permanent --add-rich-rule="rule family=ipv4 destination address=$a/32 port port=53 protocol=$p drop"
+            done
+          done
+          firewall-cmd -q --reload
+        chdir: /
+      changed_when: true
+
+    - name: Start named and unbound from a clean cache
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: restarted
+        enabled: true
+      loop: [named, unbound]
+
+    - name: The resolver learns the old addresses
+      ansible.builtin.command:
+        cmd: dig @192.0.2.15 +short {{ item }}
+      loop: [www.atelier.test, www.librairie.test]
+      changed_when: false
+
+    - name: Zones atelier.test and librairie.test, second version (new addresses)
+      ansible.builtin.template:
+        src: templates/zones.j2
+        dest: "{{ dns_dir }}/{{ item }}.db"
+        owner: root
+        group: named
+        mode: "0640"
+        setype: named_zone_t
+      vars:
+        version: 2
+        zone: "{{ item }}"
+      loop: [atelier.test, librairie.test]
+
+    - name: Reload the zones
+      ansible.builtin.command:
+        cmd: rndc reload
+      changed_when: true
+
+    - name: Fingerprint of the zones, to prove the servers were left alone
+      ansible.builtin.shell:
+        cmd: |
+          install -d -m 0700 /root/.dsoxlab-dns
+          sha256sum {{ dns_dir }}/*.db /etc/named.conf /etc/unbound/conf.d/dsoxlab.conf > /root/.dsoxlab-dns/empreintes
+          echo "muet=192.0.2.{{ tirage_muet }}" > /root/.dsoxlab-dns/tirage
+        chdir: /
+      changed_when: true
+
+- name: Learner workstation (lab_target)
+  hosts: lab_target
+  become: true
+  gather_facts: false
+  vars:
+    serveur: "{{ groups['lab_server'][0] }}"
+  tasks:
+    - name: Route to the documentation range and the lab resolver only
+      ansible.builtin.shell:
+        cmd: |
+          c=$(nmcli -g GENERAL.CONNECTION device show eth0)
+          gw={{ hostvars[serveur]['ansible_host'] }}
+          nmcli con mod "$c" ipv4.routes "192.0.2.0/24 $gw" ipv4.dns 192.0.2.15 ipv4.ignore-auto-dns yes
+          nmcli device reapply eth0
+        chdir: /
+      changed_when: true
+
+    - name: Wait for resolv.conf to name the lab resolver alone
+      ansible.builtin.command:
+        cmd: grep -c '^nameserver' /etc/resolv.conf
+      register: nb_ns
+      until: nb_ns.stdout == "1"
+      retries: 10
+      delay: 1
+      changed_when: false
+
+    - name: Challenge folder
+      ansible.builtin.file:
+        path: /srv/librairie
+        state: directory
+        owner: ansible
+        group: ansible
+        mode: "0755"
+
+    - name: Names and servers of the challenge
+      ansible.builtin.copy:
+        dest: "/srv/librairie/{{ item.f }}"
+        owner: ansible
+        group: ansible
+        mode: "0644"
+        content: "{{ item.c }}"
+      loop:
+        - f: noms.txt
+          c: "{{ hostvars[serveur]['tirage_noms'][:8] | sort | map('regex_replace', '$', '.librairie.test') | join('\n') }}\n"
+        - f: serveurs.txt
+          c: |
+            192.0.2.16
+            192.0.2.17
+            192.0.2.18
+      loop_control:
+        label: "{{ item.f }}"
+
+    - name: Blank report, rewritten at every launch
+      ansible.builtin.copy:
+        dest: /srv/librairie/releve.txt
+        owner: ansible
+        group: ansible
+        mode: "0644"
+        content: |
+          adresse_publiee:
+          duree_origine:
+          serveur_du_domaine:
+          noms_inexistants:
+          noms_sans_ipv4:
+          noms_non_resolus:
+          serveur_muet:
+          premier_serveur_de_courrier:

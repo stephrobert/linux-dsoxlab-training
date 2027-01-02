@@ -191,6 +191,7 @@ sections:
       - linux/l4/l4-ntp-sync
       - linux/l4/l4-network-static-persist
       - linux/l4/l4-network-troubleshoot
+      - linux/l4/l4-read-dns-answers
       - linux/l4/l4-firewall-persist
       - linux/l4/l4-ssh-key-auth-harden
       - linux/l4/l4-podman-basic

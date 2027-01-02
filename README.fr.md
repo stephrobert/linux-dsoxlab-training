@@ -277,6 +277,7 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 | `l4-ntp-sync` | Synchroniser l'horloge avec chrony et fixer le fuseau, durablement | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/services/reseau/chrony/) |
 | `l4-network-static-persist` | Configurer une IPv4 statique persistante avec NetworkManager | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/reseau/networkmanager/) |
 | `l4-network-troubleshoot` | Diagnostiquer et rétablir une connexion réseau tombée | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/reseau/diagnostic/) |
+| `l4-read-dns-answers` | Lire les réponses du DNS avec dig | l4 | - | vm | [guide](https://www.stephane-robert.info/docs/reseaux/outils/dig/) |
 | `l4-firewall-persist` | Ouvrir un service firewalld de façon permanente | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/securiser/reseaux/firewalld/) |
 | `l4-ssh-key-auth-harden` | Mettre en place un accès SSH par clé durci pour un utilisateur de service | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/ssh/cle-ssh/) |
 | `l4-podman-basic` | Lancer un conteneur détaché avec Podman | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/conteneurs/moteurs-conteneurs/podman/) |
@@ -332,7 +333,7 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 | `rhcsa-mock-exam` | Examen blanc RHCSA EX200 (20 tâches sur 2 VM) | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/certifications/rhcsa/) |
 | `lfcs-mock-exam` | Examen blanc LFCS (17 tâches sur Ubuntu 24.04) | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/certifications/lfcs/) |
 
-_89 labs, table générée par `scripts/gen_catalog.py`._
+_90 labs, table générée par `scripts/gen_catalog.py`._
 <!-- LABS:END -->
 
 ## Contribuer et licence

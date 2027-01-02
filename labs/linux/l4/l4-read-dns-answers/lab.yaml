@@ -1,0 +1,38 @@
+id: l4-read-dns-answers
+title: "Read DNS answers with dig"
+description: "Query a resolver and the servers behind it with dig, and read what each answer says: the address, its lifetime, who answered, and the difference between NXDOMAIN, an empty answer, SERVFAIL and a silent server. Proven by a filled-in report on a freshly drawn zone."
+section: l4
+lab_type: lab
+level: l4
+track:
+  - reseau
+  - depanner
+skills:
+  - dig
+  - dns
+  - nslookup
+  - network-troubleshooting
+difficulty: intermediate
+estimated_time: 50m
+runtime:
+  type: vm
+  # On reste sur le poste : c'est à l'apprenant de taper son ssh vers
+  # la machine du lab, et dsoxlab n'est installé que sur le poste.
+  session: local
+  default: rhel
+  snapshot_required: false
+  targets:
+    - name: rhel
+      host: alma-rhcsa-1.lab
+      label_en: "AlmaLinux 10 workstation (dig) + alma-rhcsa-2 (BIND, Unbound)"
+      label_fr: "Poste AlmaLinux 10 (dig) + alma-rhcsa-2 (BIND, Unbound)"
+      roles:
+        server: alma-rhcsa-2.lab
+distros:
+  - rhel10
+  - almalinux10
+doc_url: https://www.stephane-robert.info/docs/reseaux/outils/dig/
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false
