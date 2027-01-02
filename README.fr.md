@@ -260,7 +260,7 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 | `l3-service-create-unit` | Créer et activer un service systemd | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/services/) |
 | `l3-service-diagnose` | Diagnostiquer et corriger un service systemd en boucle de crash | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/depanner/service-ne-demarre-pas/) |
 | `l3-journald-persist` | Rendre le journal systemd persistant au reboot | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/systemd/journaux/) |
-| `l3-scheduling-cron` | Planifier une tâche récurrente avec cron | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/planification/cron/) |
+| `l3-scheduling-cron` | Planifier une tâche récurrente avec cron | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/planification/cron/) · [vidéo](https://youtu.be/ya5Yc4fYNq8) |
 | `l3-scheduling-at` | Planifier une tâche ponctuelle avec at | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/planification/at/) |
 | `l3-scheduling-timers` | Planifier une tâche récurrente avec un timer systemd | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/planification/timers/) |
 | `l3-app-constraints` | Régler les limites de ressources par utilisateur (fichiers ouverts) avec limits.d | l3 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/exploiter/processus/limites-ressources/) |
