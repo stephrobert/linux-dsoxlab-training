@@ -256,7 +256,7 @@ to refresh it.
 | `l3-service-create-unit` | Create and enable a systemd service unit | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/systemd/services/) |
 | `l3-service-diagnose` | Diagnose and fix a systemd service stuck in a crash loop | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/troubleshoot/service-wont-start/) |
 | `l3-journald-persist` | Make the systemd journal persistent across reboots | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/systemd/journald/) |
-| `l3-scheduling-cron` | Schedule a recurring job with cron | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/scheduling/cron/) |
+| `l3-scheduling-cron` | Schedule a recurring job with cron | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/scheduling/cron/) · [video](https://youtu.be/ya5Yc4fYNq8) |
 | `l3-scheduling-at` | Schedule a one-shot job with at | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/scheduling/at/) |
 | `l3-scheduling-timers` | Schedule a recurring job with a systemd timer | l3 | RHCSA · LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/scheduling/timers/) |
 | `l3-app-constraints` | Set per-user resource limits (open files) with limits.d | l3 | LFCS | vm | [guide](https://www.stephane-robert.info/en/docs/linux/operate/processes/resource-limits/) |
