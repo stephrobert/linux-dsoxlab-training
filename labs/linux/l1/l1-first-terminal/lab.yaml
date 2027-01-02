@@ -31,3 +31,24 @@ validation:
 certification_tags:
 - rhcsa
 - lfcs
+# One criterion per test: its label replaces the function name in the list of
+# what is left to do, in the learner's language (issue #187).
+criteria:
+- id: valeurs-remplacees
+  tests: [test_no_placeholder]
+  label: "Every <value> placeholder has been replaced"
+- id: fichier-edite
+  tests: [test_le_fichier_a_ete_edite_et_non_recree]
+  label: "The file was edited, not recreated"
+- id: utilisateur
+  tests: [test_user_matches_real]
+  label: "USER holds your real user name"
+- id: machine
+  tests: [test_machine_matches_real]
+  label: "MACHINE holds the name of this machine"
+- id: repertoire-personnel
+  tests: [test_home_matches_real]
+  label: "HOME holds your home directory"
+- id: date
+  tests: [test_date_is_real]
+  label: "DATE holds a fresh output of date"
