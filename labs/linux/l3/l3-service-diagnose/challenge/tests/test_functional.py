@@ -1,4 +1,4 @@
-"""Tests pytest+testinfra — challenge service-crash-loop.
+"""Tests pytest+testinfra : challenge l3-service-diagnose.
 
 La fixture autouse `_apply_lab_state` (conftest.py racine) joue le
 `solution.yaml` officiel du formateur (côté `solution/...`) via
@@ -32,10 +32,10 @@ def host():
 def test_config_file_exists(host):
     f = host.file(CONFIG_FILE)
     assert f.exists, message(
-        en=f"{CONFIG_FILE} must exist. Did your solution create "
-        "/etc/demo-crashloop/config.yml?",
-        fr=f"{CONFIG_FILE} doit exister — votre solution a-t-elle créé "
-        "/etc/demo-crashloop/config.yml ?",
+        en="The configuration file the service expects is still missing. "
+        "Its path is in the service's own journal lines.",
+        fr="Le fichier de configuration attendu par le service manque "
+        "toujours. Son chemin est dans les lignes du journal du service.",
     )
     assert f.is_file, message(
         en=f"{CONFIG_FILE} exists but is not a regular file.",
@@ -44,32 +44,33 @@ def test_config_file_exists(host):
 
 
 def test_config_file_permissions(host):
+    """Une configuration système appartient à root, et root seul la modifie.
+
+    Le mode exact n'est pas imposé : 0644 comme 0600 conviennent, puisque le
+    service tourne en root. Seule l'écriture par le groupe ou les autres est
+    refusée.
+    """
     f = host.file(CONFIG_FILE)
     assert f.user == "root", message(
-        en=f"{CONFIG_FILE} must belong to root (seen: {f.user}). "
-        "On the VM, run: sudo chown root:root /etc/demo-crashloop/config.yml",
-        fr=f"{CONFIG_FILE} doit appartenir à root (vu : {f.user}). "
-        "Sur la VM, exécute : sudo chown root:root /etc/demo-crashloop/config.yml",
+        en=f"The configuration file must belong to root (seen: {f.user}).",
+        fr=f"Le fichier de configuration doit appartenir à root (vu : {f.user}).",
     )
-    assert f.group == "root", message(
-        en=f"{CONFIG_FILE} must belong to the root group (seen: {f.group}).",
-        fr=f"{CONFIG_FILE} doit appartenir au groupe root (vu : {f.group}).",
-    )
-    assert f.mode == 0o644, message(
-        en=f"{CONFIG_FILE} must have mode 0o644 (seen: {oct(f.mode)}). "
-        "On the VM, run: sudo chmod 0644 /etc/demo-crashloop/config.yml",
-        fr=f"{CONFIG_FILE} doit avoir le mode 0o644 (vu : {oct(f.mode)}). "
-        "Sur la VM, exécute : sudo chmod 0644 /etc/demo-crashloop/config.yml",
+    assert f.mode & 0o022 == 0, message(
+        en=f"Only root may modify the configuration file (mode seen: "
+        f"{oct(f.mode)}): the group and the others must not have write access.",
+        fr=f"Seul root doit pouvoir modifier le fichier de configuration (mode "
+        f"vu : {oct(f.mode)}) : le groupe et les autres n'ont pas le droit "
+        "d'écriture.",
     )
 
 
 def test_config_file_has_port(host):
     content = host.file(CONFIG_FILE).content_string
     assert "port:" in content, message(
-        en=f"{CONFIG_FILE} must contain a `port: <number>` line. "
-        f"Seen: {content[:100]!r}",
-        fr=f"{CONFIG_FILE} doit contenir une ligne `port: <numero>`. "
-        f"Vu : {content[:100]!r}",
+        en="The configuration file exists, but the program still refuses it: "
+        "read what the program expects in it.",
+        fr="Le fichier de configuration existe, mais le programme le refuse "
+        "encore : lisez ce que le programme y attend.",
     )
 
 
@@ -83,17 +84,14 @@ def test_service_is_active(host):
     )
 
 
-@pytest.mark.garde_fou
 def test_service_is_enabled(host):
-    """Critère persistence_after_reboot RHCSA — `enabled` au boot."""
+    """Le setup laisse le service désactivé : il doit démarrer avec la machine."""
     svc = host.service(SERVICE_NAME)
     assert svc.is_enabled, message(
-        en=f"{SERVICE_NAME} must be enabled (persistence across reboots). "
-        f"On the VM, run: sudo systemctl enable {SERVICE_NAME} "
-        f"(or `systemctl enable --now`, which combines enable and start).",
-        fr=f"{SERVICE_NAME} doit être enabled (persistance reboot). "
-        f"Sur la VM, exécute : sudo systemctl enable {SERVICE_NAME} "
-        f"(ou bien `systemctl enable --now` qui combine enable + start).",
+        en=f"{SERVICE_NAME} is running now but will not start with the "
+        "machine: `systemctl is-enabled` answers `disabled`.",
+        fr=f"{SERVICE_NAME} tourne maintenant, mais ne démarrera pas avec la "
+        "machine : `systemctl is-enabled` répond `disabled`.",
     )
 
 
@@ -110,8 +108,8 @@ def test_service_not_crash_looping(host):
     assert substate == "running", message(
         en=f"{SERVICE_NAME} must be stable (SubState 'running'), seen: "
         f"{substate!r}. A service in a crash loop shows 'auto-restart' or "
-        "'failed': fix its cause (the missing configuration) and restart it.",
+        "'failed': read its first error in the journal.",
         fr=f"{SERVICE_NAME} doit être stable (SubState 'running'), vu : "
         f"{substate!r}. Un service en crash-loop affiche 'auto-restart' ou "
-        "'failed' — corrige sa cause (la config manquante) et redémarre-le.",
+        "'failed' : lisez sa première erreur dans le journal.",
     )
