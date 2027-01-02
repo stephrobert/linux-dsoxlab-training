@@ -1,6 +1,6 @@
 id: l3-service-diagnose
 title: "Diagnose and fix a systemd service stuck in a crash loop"
-description: "A systemd service keeps restarting because of a missing config file. Use systemctl + journalctl to find the root cause and fix it permanently."
+description: "A systemd service keeps restarting. Read its state and journal, find the first error, fix the cause and make the service start at boot."
 section: l3
 lab_type: lab
 level: l3

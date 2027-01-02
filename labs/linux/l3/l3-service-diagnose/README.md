@@ -1,307 +1,404 @@
-# Lab — Diagnose a systemd service stuck in a crash loop
+# Diagnose a systemd service stuck in a restart loop
 
-## Reminder
+When a service's program stops as soon as it starts, and the `Restart=`
+directive restarts it, the service goes round in circles: start, stop,
+restart. Troubleshooting always follows the same order: read the state, read
+the journal, find the first error message, fix, then check that the service
+runs and that it will start with the machine.
 
-[**Troubleshoot a Linux service that does not start with systemd**](https://www.stephane-robert.info/en/docs/linux/troubleshoot/service-wont-start/)
+The course uses a practice service, `releve-metriques`. The challenge is
+about another service: leave it alone during the course.
 
-A service whose `ExecStart` always fails for the same reason, and which a
-`Restart=` directive restarts endlessly, goes into a restart loop. The guide
-reduces troubleshooting to five steps: read the state, read the logs, check the
-configuration, fix, restart and verify. Two commands answer the vast majority of
-cases, `systemctl status` and `journalctl`. The exit code guides the diagnosis:
-below 125 it comes from the program itself, from 200 upwards it is systemd that
-failed to prepare the execution environment, and the error is then in the unit,
-not in the program.
+Related page: [Troubleshoot a Linux service that fails to start with systemd](https://www.stephane-robert.info/docs/admin-serveurs/linux/depanner/service-ne-demarre-pas/).
 
-## The course
+## 🔧 Before you start
 
-The examples below are about a demonstration service, `releve-metriques`, built
-for the occasion on a workshop machine: the challenge hands you another service,
-under another name, with another failure. What transposes is not a repair
-command, it is an order of reading.
-
-### Three readings, always in the same order
-
-This lab teaches a method. It fits in three gestures, and the order matters as
-much as the commands:
-
-1. `systemctl status <unit>` gives the state, the exit code and the last ten
-   journal lines;
-2. `journalctl -u <unit> -b --no-pager` gives the complete journal of that unit
-   for the current boot;
-3. in that journal, you look for the **first** error message, not the last.
-
-That third rule is the one that separates the beginner from the practitioner.
-Here is why, measured on the workshop machine. The `releve-metriques` service is
-looping, and here is the end of its journal:
-
-```text
-Jul 22 15:47:16 atelier systemd[1]: releve-metriques.service: Scheduled restart job, restart counter is at 4.
-Jul 22 15:47:18 atelier systemd[1]: releve-metriques.service: Scheduled restart job, restart counter is at 5.
-Jul 22 15:47:18 atelier systemd[1]: releve-metriques.service: Start request repeated too quickly.
-Jul 22 15:47:18 atelier systemd[1]: Failed to start releve-metriques.service - Releve de metriques (atelier).
-```
-
-Those four lines say nothing about the failure. They describe the end of a loop,
-that is, a symptom of the fifth attempt. The cause is at the top of the same
-journal:
-
-```text
-Jul 22 15:47:12 atelier systemd[1]: Started releve-metriques.service - Releve de metriques (atelier).
-Jul 22 15:47:12 atelier releve-metriques[1338]: erreur: fichier de configuration illisible: /etc/releve-metriques.conf
-Jul 22 15:47:12 atelier systemd[1]: releve-metriques.service: Main process exited, code=exited, status=78/CONFIG
-```
-
-Hence the reflex: `journalctl -u <unit> -b --no-pager | head -20`, never `tail`.
-
-> **The journal is not necessarily kept from one boot to the next.** On the
-> workshop machine, `/var/log/journal` does not exist: the journal lives in
-> memory and `journalctl --list-boots` knows only one boot. Concretely,
-> rebooting the machine erases the evidence. You diagnose **before** rebooting,
-> and you check the situation with `ls -d /var/log/journal`.
-
-### Signature 1: the binary could not be started (`203/EXEC`)
-
-First failure: the unit points at an `ExecStart` that does not exist.
+If you follow this course in the learning space (TUI), the lab is already
+running. Otherwise, start it from your workstation:
 
 ```bash
-systemctl status releve-metriques.service
+dsoxlab run l3-service-diagnose
 ```
 
+The lab runs on AlmaLinux by default. For Ubuntu, add `--target ubuntu`. The
+terminal stays on your workstation: open a session on the lab machine.
+
+```bash
+dsoxlab ssh alma-rhcsa-1
+```
+
+On Ubuntu, the machine is called `ubuntu-lfcs-1`. Type every command of the
+course in that session.
+
+## 📚 1. Start the service and read its state
+
+The lab installed the `releve-metriques` service without starting it.
+
+**Exercise 1.** Start it:
+
+```bash
+sudo systemctl start releve-metriques
+```
+
+The command prints nothing. Before going further, write down your answer: is
+the service running? Then read its state:
+
+```bash
+systemctl status releve-metriques
+```
+
+<details>
+<summary>Answer</summary>
+
 ```text
-● releve-metriques.service - Releve de metriques (atelier)
+● releve-metriques.service - Releve de metriques (exercices du cours)
      Loaded: loaded (/etc/systemd/system/releve-metriques.service; disabled; preset: disabled)
-     Active: activating (auto-restart) (Result: exit-code) since Wed 2026-07-22 15:43:22 UTC; 809ms ago
-    Process: 3530 ExecStart=/usr/local/sbin/releve-metriques (code=exited, status=203/EXEC)
-   Main PID: 3530 (code=exited, status=203/EXEC)
+     Active: activating (auto-restart) (Result: exit-code) since …
+    Process: 12584 ExecStart=/usr/local/sbin/releve-metriques (code=exited, status=203/EXEC)
+   Main PID: 12584 (code=exited, status=203/EXEC)
 ```
 
-Three hints can be read at once: `activating (auto-restart)` (the service is not
-stable, systemd is between two attempts), `Result: exit-code` (the process died
-by itself, it was not killed) and `status=203/EXEC`. The journal names the
-cause:
+No, it is not running. `start` does not report the failure: it returns as
+soon as systemd has launched the start. Three parts of the `Active:` line and
+the lines below say so:
+
+- `activating (auto-restart)`: the program stopped, and systemd waits before
+  restarting it;
+- `Result: exit-code`: the program exited with an error code;
+- `status=203/EXEC`: this is that code.
+
+On Ubuntu, the `Loaded:` line ends with `preset: enabled`. The preset is the
+distribution's default setting, not the state of the service.
+
+</details>
+
+**Exercise 2.** Wait about ten seconds and run
+`systemctl status releve-metriques` again. What changed?
+
+<details>
+<summary>Answer</summary>
 
 ```text
-(etriques)[3527]: releve-metriques.service: Unable to locate executable '/usr/local/sbin/releve-metriques': No such file or directory
-(etriques)[3527]: releve-metriques.service: Failed at step EXEC spawning /usr/local/sbin/releve-metriques: No such file or directory
-```
-
-Beware of the trap: the same `203/EXEC` code covers two distinct causes. By
-dropping the script without giving it the execute bit (`-rw-r--r--`), the code
-does not change, but the message does:
-
-```text
-(etriques)[3720]: releve-metriques.service: Unable to locate executable '/usr/local/sbin/releve-metriques': Permission denied
-```
-
-`No such file or directory` points at the path, `Permission denied` at the mode.
-The code alone is therefore not enough, it is the pair code plus message that
-decides.
-
-### Signature 2: the program refuses its configuration
-
-Once the script is made executable, the loop continues, but the signature
-changes completely:
-
-```text
-    Process: 3798 ExecStart=/usr/local/sbin/releve-metriques (code=exited, status=78)
-   Main PID: 3798 (code=exited, status=78)
+× releve-metriques.service - Releve de metriques (exercices du cours)
+     Active: failed (Result: exit-code) since …
 ```
 
 ```text
-releve-metriques[3795]: erreur: fichier de configuration illisible: /etc/releve-metriques.conf
-systemd[1]: releve-metriques.service: Main process exited, code=exited, status=78/CONFIG
+releve-metriques.service: Scheduled restart job, restart counter is at 5.
+releve-metriques.service: Start request repeated too quickly.
+releve-metriques.service: Failed with result 'exit-code'.
+Failed to start releve-metriques.service - Releve de metriques (exercices du cours).
 ```
 
-Here the code is **below 125**, so it comes from the program and not from
-systemd. The message that comes with it is emitted by the program itself (note
-the `releve-metriques[3795]` prefix instead of `systemd[1]`): it is the one that
-says which file it is missing. A useful nuance: `systemctl status` displays a
-raw `78`, while the journal translates `78/CONFIG`, because systemd knows the
-`sysexits.h` convention.
+The service went to `failed`, and systemd no longer restarts it. By default,
+it accepts 5 starts in 10 seconds. Beyond that, it gives up and says so:
+`Start request repeated too quickly`.
 
-A file that is present but incorrect gives the same code and another message.
-With a misspelled key in `/etc/releve-metriques.conf`:
+These lines describe the end of the loop. They say nothing about its cause.
 
-```text
-releve-metriques[3835]: erreur: cle intervalle absente ou non numerique dans /etc/releve-metriques.conf (lu: '')
-```
+</details>
 
-In other words, as soon as the code is an application code, the program's
-journal is the only useful source, and you have to go and read what the program
-expects (`systemctl cat <unit>` gives the path of the `ExecStart`, which you can
-then open).
+## 📚 2. Find the first message
 
-### Signature 3: systemd could not prepare the execution (`217/USER`, `200/CHDIR`)
-
-Third family: the program never started, systemd failed before that. By adding
-to the unit a working directory that does not exist:
-
-```text
-    Process: 3960 ExecStart=/usr/local/sbin/releve-metriques (code=exited, status=200/CHDIR)
-```
-
-```text
-(etriques)[3957]: releve-metriques.service: Changing to the requested working directory failed: No such file or directory
-(etriques)[3957]: releve-metriques.service: Failed at step CHDIR spawning /usr/local/sbin/releve-metriques: No such file or directory
-```
-
-By additionally adding a `User=` that does not exist on the machine:
-
-```text
-    Process: 4066 ExecStart=/usr/local/sbin/releve-metriques (code=exited, status=217/USER)
-```
-
-```text
-(etriques)[4064]: releve-metriques.service: Failed to determine user credentials: No such process
-(etriques)[4064]: releve-metriques.service: Failed at step USER spawning /usr/local/sbin/releve-metriques: No such process
-```
-
-Two lessons. First, the name of the step (`Failed at step USER`, `step CHDIR`,
-`step EXEC`) directly designates the faulty directive: `User=`,
-`WorkingDirectory=`, `ExecStart=`. Second, on the workshop machine both faults
-were present at the same time and only `217/USER` came up: systemd stops at the
-first step that fails. Fixing one cause can therefore reveal another, and you
-have to read the status again after each fix.
-
-Another detail to know so as not to get lost: in those lines, the sender is not
-`systemd[1]` but `(etriques)[3957]`. That is the child process systemd has just
-forked, whose name is truncated. It is not another program.
-
-### Two tools that save time
-
-**`systemctl show -p <property>` queries the effective state**, not the file on
-disk. The difference is far from theoretical: a fragment dropped in
-`/etc/systemd/system/<unit>.service.d/` changes the behaviour without modifying
-the main file. On the workshop machine, the main file contains `RestartSec=2s`
-and yet:
+The cause is at the start of the journal, not at the end. `journalctl -u`
+shows the lines of a single service, and `-b` limits them to the current
+boot of the machine:
 
 ```bash
-systemctl show releve-metriques.service -p Restart -p RestartUSec -p FragmentPath -p DropInPaths
+sudo journalctl -u releve-metriques -b --no-pager | head -20
 ```
+
+**Exercise 3.** Read the first lines. Is the `203/EXEC` code produced by the
+program, or by systemd?
+
+<details>
+<summary>Answer</summary>
+
+On AlmaLinux, the journal names the cause:
 
 ```text
-Restart=always
-RestartUSec=1s
-FragmentPath=/etc/systemd/system/releve-metriques.service
-DropInPaths=/etc/systemd/system/releve-metriques.service.d/10-atelier.conf
+releve-metriques.service: Unable to locate executable '/usr/local/sbin/releve-metriques': Permission denied
+releve-metriques.service: Failed at step EXEC spawning /usr/local/sbin/releve-metriques: Permission denied
+releve-metriques.service: Main process exited, code=exited, status=203/EXEC
 ```
 
-Two traps in that output: the property being queried does not always carry the
-name of the directive (`RestartSec=` in the file becomes `RestartUSec=` in
-`show`), and `DropInPaths` is the only quick way to know that an override
-exists. `systemctl cat <unit>` displays the fragments one after the other,
-`show` gives the result of their merge. The `--value` option returns only the
-value, which makes the call scriptable:
+On Ubuntu 24.04, only the `status=203/EXEC` line appears.
+
+Codes from 200 upwards come from systemd: it could not launch the program.
+The program itself never ran. `EXEC` names the step that failed: launching
+the file named by `ExecStart=`.
+
+</details>
+
+**Exercise 4.** Find out why systemd cannot launch the program, and fix it.
+The program's path is in the `Process:` line of the status.
+
+<details>
+<summary>Hint</summary>
+
+Look at the file's permissions:
 
 ```bash
-for p in ActiveState SubState ExecMainStatus NRestarts; do
-    printf "%-15s %s\n" "$p" "$(systemctl show releve-metriques.service -p "$p" --value)"
-done
+ls -l /usr/local/sbin/releve-metriques
 ```
+
+</details>
+
+<details>
+<summary>Answer</summary>
 
 ```text
-ActiveState     failed
-SubState        failed
-ExecMainStatus  78
-NRestarts       5
+-rw-r--r--. 1 root root 521 … /usr/local/sbin/releve-metriques
 ```
 
-**`journalctl -u <unit> -b --no-pager -o short-precise` timestamps to the
-millisecond**, which makes the pace of the loop visible:
-
-```text
-15:47:15.696923 releve-metriques[1343]: erreur: fichier de configuration illisible: /etc/releve-metriques.conf
-15:47:16.957531 releve-metriques[1345]: erreur: fichier de configuration illisible: /etc/releve-metriques.conf
-15:47:18.208049 systemd[1]: releve-metriques.service: Scheduled restart job, restart counter is at 5.
-15:47:18.208454 systemd[1]: releve-metriques.service: Start request repeated too quickly.
-15:47:18.208506 systemd[1]: Failed to start releve-metriques.service - Releve de metriques (atelier).
-```
-
-One cycle roughly every 1.25 second, and above all an end. By default, systemd
-tolerates `StartLimitBurst=5` starts per `StartLimitIntervalSec=10s` window;
-beyond that, it gives up, says so explicitly (`Start request repeated too
-quickly`) and switches the unit to `failed`. A service that is no longer looping
-is therefore not necessarily repaired: it may simply have given up. Always check
-`NRestarts` and the actual state.
-
-> **A loop that is too slow never reaches the limit.** With the `RestartSec=2s`
-> of the original file, the workshop machine counted 21 restarts without ever
-> triggering the safeguard: a 2.25 second cycle just fits inside the 10 seconds
-> of the window. The service then goes round in circles indefinitely, without
-> ever going `failed`, and does not appear in `systemctl list-units --failed`.
-
-### `active` is not `enabled`: proof by reboot
-
-A fix is only finished if it survives the reboot. After putting the expected
-configuration in place, the service starts again:
+No `x`: the file is not executable. This is AlmaLinux's
+`Permission denied`. A wrong path would give the same `203/EXEC` code, with
+`No such file or directory` instead.
 
 ```bash
-systemctl is-active releve-metriques.service   # active
-systemctl is-enabled releve-metriques.service  # disabled
+sudo chmod 755 /usr/local/sbin/releve-metriques
 ```
 
-The two answers coexist without contradiction: `is-active` describes now,
-`is-enabled` describes the next boot. The `Loaded:` line of `systemctl status`
-already says it, by the way, in parentheses after the path of the unit. A
-`systemctl reboot` settles the matter:
+</details>
+
+## 📚 3. Restart a service that gave up
+
+**Exercise 5.** Restart the service:
+
+```bash
+sudo systemctl restart releve-metriques
+```
+
+What does the command answer? Read the end of the journal to understand.
+
+<details>
+<summary>Answer</summary>
 
 ```text
-$ systemctl is-active releve-metriques.service
-inactive
-$ systemctl is-enabled releve-metriques.service
+Job for releve-metriques.service failed because the control process exited with error code.
+See "systemctl status releve-metriques.service" and "journalctl -xeu releve-metriques.service" for details.
+```
+
+```text
+releve-metriques.service: Start request repeated too quickly.
+```
+
+systemd still refuses to start it: the start limit is still reached.
+`reset-failed` clears the `failed` state and resets the counters:
+
+```bash
+sudo systemctl reset-failed releve-metriques
+sudo systemctl start releve-metriques
+```
+
+</details>
+
+## 📚 4. Count the restarts
+
+`systemctl show` gives one precise value instead of the whole status.
+`NRestarts` counts the restarts done by systemd.
+
+**Exercise 6.** Right after the `start`, run this command three times, a few
+seconds apart:
+
+```bash
+systemctl show releve-metriques -p NRestarts -p ActiveState -p SubState
+```
+
+Is the service fixed?
+
+<details>
+<summary>Answer</summary>
+
+```text
+NRestarts=0
+ActiveState=activating
+SubState=auto-restart
+```
+
+```text
+NRestarts=2
+ActiveState=activating
+SubState=auto-restart
+```
+
+```text
+NRestarts=5
+ActiveState=failed
+SubState=failed
+```
+
+No. The counter goes up, then the service goes back to `failed`. A service
+that no longer restarts is not necessarily fixed: it may have given up.
+
+</details>
+
+**Exercise 7.** The loop has a new cause. Find the new first error message,
+and say who wrote it: systemd or the program.
+
+<details>
+<summary>Hint</summary>
+
+The status shows a new code. The journal now holds a line that does not
+start with `releve-metriques.service:`.
+
+</details>
+
+<details>
+<summary>Answer</summary>
+
+```text
+    Process: 14485 ExecStart=/usr/local/sbin/releve-metriques (code=exited, status=78)
+```
+
+```text
+erreur: fichier de configuration illisible: /etc/releve-metriques.conf
+```
+
+The program's messages are in French: this one says that the configuration
+file cannot be read. Code `78` is below 200: the program did start, then
+stopped by itself. The error line is its own: it does not carry the
+`releve-metriques.service:` prefix of systemd's messages. This time, the
+cause is in what the program expects, not in the unit.
+
+</details>
+
+## 📚 5. Fix the configuration
+
+The message names the file, but not its content. The program is a script:
+read it.
+
+```bash
+cat /usr/local/sbin/releve-metriques
+```
+
+**Exercise 8.** Create the expected configuration file, with an interval of
+30 seconds. Open it with an editor, for example `sudo vi`. Then restart the
+service and check that it runs.
+
+<details>
+<summary>Answer</summary>
+
+The script reads the `intervalle` key (French for interval) and rejects a
+non-numeric value. The file holds a single line:
+
+```text
+intervalle=30
+```
+
+```bash
+sudo systemctl restart releve-metriques
+systemctl is-active releve-metriques
+```
+
+```text
+active
+```
+
+The program writes its first normal line to the journal (every 30 s):
+
+```text
+releve toutes les 30 s
+```
+
+Look at the file you created too:
+
+```bash
+ls -l /etc/releve-metriques.conf
+```
+
+```text
+-rw-r--r--. 1 root root 14 … /etc/releve-metriques.conf
+```
+
+A file created by root with `sudo` belongs to root, with mode `644`: anyone
+can read it, only root can change it. That is what you expect from a system
+configuration. A `chmod 777` would let any account change the service's
+behaviour.
+
+</details>
+
+Here, `restart` was needed because the service was `failed`. As long as a
+service is in `activating (auto-restart)`, systemd restarts it by itself
+after the pause set by `RestartSec=`: once the cause is fixed, it comes back
+without typing anything. `restart` only saves the wait.
+
+## 📚 6. Active is not enabled
+
+**Exercise 9.** The service runs. Will it start after the machine reboots?
+Write down your answer, then check:
+
+```bash
+systemctl is-enabled releve-metriques
+```
+
+<details>
+<summary>Answer</summary>
+
+```text
 disabled
 ```
 
-The service repaired the day before is dead on waking. `enable` creates the
-missing symbolic link, in the directory designated by the `[Install]` section of
-the unit:
+No. `is-active` describes the present moment, `is-enabled` the next boot of
+the machine. `enable` creates the missing link:
 
 ```bash
-sudo systemctl enable --now releve-metriques.service
+sudo systemctl enable releve-metriques
 ```
 
 ```text
 Created symlink '/etc/systemd/system/multi-user.target.wants/releve-metriques.service' → '/etc/systemd/system/releve-metriques.service'.
 ```
 
-Second reboot, same check:
+The `Loaded:` line of the status now shows `enabled`.
+`sudo systemctl enable --now <service>` enables and starts in one command.
 
-```text
-$ systemctl is-active releve-metriques.service
-active
-$ systemctl is-enabled releve-metriques.service
-enabled
-```
+</details>
 
-`enable --now` combines `enable` and `start`. Note finally that `is-active` and
-`is-enabled` also return an exit code usable in a script: `0` when the answer is
-positive, `3` for `inactive` and `1` for `disabled`.
+## 📚 7. systemd's other codes
 
-### Troubleshooting
+When systemd fails before launching the program, the step name points to the
+unit directive to check. Recorded on the same service, with a modified unit:
 
-| What you see | What to look at |
-|---|---|
-| `Active: activating (auto-restart)` | the loop is running, go back up to the first journal message |
-| `status=203/EXEC` + `No such file or directory` | the path of `ExecStart=` is wrong |
-| `status=203/EXEC` + `Permission denied` | the execute bit is missing on the binary |
-| `status=200/CHDIR` | `WorkingDirectory=` designates a directory that is absent |
-| `status=217/USER` | the `User=` of the unit does not exist on the machine |
-| code below 125 | the program stopped itself, read its own journal lines |
-| `Start request repeated too quickly` | the start limit is reached, the service gave up |
-| The journal shows nothing before the reboot | volatile journal, `/var/log/journal` is absent |
-| The modified unit changes nothing | `daemon-reload` forgotten, or a drop-in wins (`systemctl show -p DropInPaths`) |
+| Code | Journal message | Directive to check |
+|---|---|---|
+| `203/EXEC` | `Failed at step EXEC … Permission denied` | permissions of the `ExecStart=` file |
+| `203/EXEC` | `Failed at step EXEC … No such file or directory` | path of `ExecStart=` |
+| `200/CHDIR` | `Failed at step CHDIR … No such file or directory` | `WorkingDirectory=` |
+| `217/USER` | `Failed at step USER … No such process` | `User=` |
 
-To remove a demonstration service and start from a clean machine:
+On Ubuntu 24.04, only the `status=…` line appears in the journal: the code
+is enough to pick the directive.
+
+The journal is not always kept across reboots. On AlmaLinux,
+`/var/log/journal` does not exist: the journal lives in memory, and a reboot
+erases the messages. Read the journal before rebooting the machine.
+
+## 📚 8. Put the service back
 
 ```bash
-sudo systemctl disable --now <unit>
-sudo rm -f /etc/systemd/system/<unit>.service
-sudo rm -rf /etc/systemd/system/<unit>.service.d
-sudo systemctl daemon-reload
-sudo systemctl reset-failed
-systemctl list-units --failed        # must list 0 units
+sudo systemctl disable --now releve-metriques
 ```
 
-`reset-failed` clears the `failed` state and resets the restart counter to zero.
-Without it, a unit that has been fixed can still be shown as failed.
+Type `exit` to leave the lab machine.
+
+## 🎯 The challenge
+
+You can read the state, find the first message, tell a systemd code from a
+program code, and make a service last across reboots. Open the mission:
+
+```bash
+dsoxlab challenge l3-service-diagnose
+```
+
+## Troubleshooting
+
+| Symptom | Likely cause | Check |
+|---|---|---|
+| `Active: activating (auto-restart)` | the program stops, systemd restarts it | first lines of `journalctl -u <service> -b` |
+| `Start request repeated too quickly` | the limit of 5 starts in 10 s is reached | `sudo systemctl reset-failed <service>` |
+| `restart` answers `Job for … failed` | the service is still `failed` | `sudo systemctl reset-failed <service>`, then `start` |
+| code below 200 | the program stopped by itself | its own lines in the journal |
+| code from 200 upwards | systemd could not launch the program | the named step (`EXEC`, `CHDIR`, `USER`) |
+| `journalctl` answers `Hint: You are currently not seeing messages from other users and the system.` | the account may not read the system journal | run it again with `sudo` |
+| the modified unit changes nothing | `daemon-reload` forgotten | `sudo systemctl daemon-reload` |

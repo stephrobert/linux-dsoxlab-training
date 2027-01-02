@@ -1,2 +1,2 @@
 title: "Diagnostiquer et corriger un service systemd en boucle de crash"
-description: "Un service systemd redémarre en boucle à cause d'un fichier de configuration manquant. Utilisez systemctl + journalctl pour trouver la cause racine et corriger durablement."
+description: "Un service systemd redémarre en boucle. Lisez son état et son journal, trouvez la première erreur, corrigez la cause et faites démarrer le service avec la machine."

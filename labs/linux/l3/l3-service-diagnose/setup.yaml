@@ -12,6 +12,73 @@
   gather_facts: true
   tasks:
 
+    # --- Service du cours : releve-metriques, deux pannes à lire dans l'ordre ---
+    # Le programme est déposé SANS bit d'exécution (203/EXEC, Permission
+    # denied), et sa configuration est absente (code 78). Installé, jamais
+    # démarré : c'est l'apprenant qui le lance dans les exercices.
+
+    - name: Deploy course program /usr/local/sbin/releve-metriques (not executable)
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/releve-metriques
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          #!/usr/bin/env bash
+          # releve-metriques : service d'exercice du cours.
+          CONF=/etc/releve-metriques.conf
+          if [ ! -r "$CONF" ]; then
+              echo "erreur: fichier de configuration illisible: $CONF" >&2
+              exit 78
+          fi
+          INTERVALLE=$(awk -F= '$1 == "intervalle" {print $2}' "$CONF")
+          case "$INTERVALLE" in
+              ''|*[!0-9]*)
+                  echo "erreur: cle intervalle absente ou non numerique dans $CONF (lu: '$INTERVALLE')" >&2
+                  exit 78
+                  ;;
+          esac
+          echo "releve toutes les ${INTERVALLE} s"
+          while true; do sleep "$INTERVALLE"; done
+
+    - name: Deploy course unit /etc/systemd/system/releve-metriques.service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/releve-metriques.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Releve de metriques (exercices du cours)
+
+          [Service]
+          ExecStart=/usr/local/sbin/releve-metriques
+          Restart=always
+          RestartSec=1s
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Ensure the course configuration is absent
+      ansible.builtin.file:
+        path: /etc/releve-metriques.conf
+        state: absent
+
+    - name: Course service stopped, disabled, no failed state left
+      ansible.builtin.systemd:
+        name: releve-metriques.service
+        daemon_reload: true
+        enabled: false
+        state: stopped
+
+    - name: Reset the course service counters
+      ansible.builtin.command:
+        cmd: systemctl reset-failed releve-metriques.service
+      changed_when: false
+      failed_when: false
+
+    # --- Service du challenge : demo-crashloop ---
+
     - name: Deploy fake daemon /usr/local/bin/demo-crashloop
       ansible.builtin.copy:
         dest: /usr/local/bin/demo-crashloop
@@ -63,29 +130,14 @@
         path: /etc/demo-crashloop
         state: absent
 
-    - name: Enable and start demo-crashloop (will crash-loop)
+    # Démarré mais PAS activé au démarrage : le challenge demande aussi
+    # que le service survive à un redémarrage de la machine.
+    - name: Start demo-crashloop, disabled at boot (will crash-loop)
       ansible.builtin.systemd:
         name: demo-crashloop.service
         daemon_reload: true
-        enabled: true
+        enabled: false
         state: started
       # Le service crash en boucle : systemd remonte un état failed
       # entre deux redémarrages. C'est le comportement attendu.
       failed_when: false
-
-    - name: Pause for the service to log a few crash cycles
-      ansible.builtin.pause:
-        seconds: 5
-
-    - name: Show recent journal entries (didactic)
-      ansible.builtin.command:
-        cmd: journalctl -u demo-crashloop.service --since '30 seconds ago' --no-pager
-      register: journal_tail
-      changed_when: false
-
-    - name: Display first failure to the learner
-      ansible.builtin.debug:
-        msg: |
-          Le service demo-crashloop est en crash loop sur ce host.
-          Premier extrait du journal :
-          {{ journal_tail.stdout_lines[:10] | join('\n') }}

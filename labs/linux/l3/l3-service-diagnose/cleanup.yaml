@@ -8,20 +8,26 @@
   gather_facts: false
   tasks:
 
-    - name: Stop and disable demo-crashloop service
+    - name: Stop and disable the challenge and course services
       ansible.builtin.systemd:
-        name: demo-crashloop.service
+        name: "{{ item }}"
         state: stopped
         enabled: false
+      loop:
+        - demo-crashloop.service
+        - releve-metriques.service
       failed_when: false  # tolère l'absence (idempotence)
 
-    - name: Reset failed state on demo-crashloop unit
+    - name: Reset failed state on both units
       ansible.builtin.command:
-        cmd: systemctl reset-failed demo-crashloop.service
+        cmd: "systemctl reset-failed {{ item }}"
+      loop:
+        - demo-crashloop.service
+        - releve-metriques.service
       changed_when: false
       failed_when: false
 
-    - name: Remove unit file, daemon binary, config directory
+    - name: Remove unit files, programs, configuration
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
@@ -29,6 +35,10 @@
         - /etc/systemd/system/demo-crashloop.service
         - /usr/local/bin/demo-crashloop
         - /etc/demo-crashloop
+        - /etc/systemd/system/releve-metriques.service
+        - /etc/systemd/system/releve-metriques.service.d
+        - /usr/local/sbin/releve-metriques
+        - /etc/releve-metriques.conf
 
     - name: Reload systemd to flush the removed unit
       ansible.builtin.systemd:

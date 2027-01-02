@@ -1,128 +1,62 @@
-# Systemd service stuck in crash loop
+# The demo-crashloop service
 
 ## The situation
 
-You are the on-call admin on **alma-rhcsa-1.lab**. The pager fires at
-3 AM: an internal API service called **`demo-crashloop`** has been
-**restarting in a loop** since last night's deployment.
+Since last night's deployment, the `demo-crashloop` service has been
+restarting in a loop. The program is deliberately simple: it reads its
+configuration, then keeps running without doing anything else. No code
+change was shipped.
 
-The release ticket doesn't mention any code change. You suspect a
-configuration or packaging issue.
+Find out why it stops, fix the cause, and make sure it also runs after the
+machine reboots.
 
-The service is intentionally simple: a fake HTTP daemon that boots,
-loads its config, then waits for requests. The pedagogical value is
-entirely in the **diagnostic method**.
+## What you have to do
 
-## 🎯 Challenge — Diagnose and fix a service in a crash loop
+### Mission
 
-### ✅ Goal
-
-Move the `demo-crashloop` service from `failed`/`activating`
-to `active` AND `enabled` on the target VM (`alma-rhcsa-1.lab` by
-default), so that the fix **survives a reboot**
-(RHCSA `persistence_after_reboot` criterion).
-
-You work directly on the target VM, where you open a session with
-`dsoxlab ssh`. Type the diagnostic and fix commands live: there is no
-script to write. Validation is done by `dsoxlab check`, which runs
-pytest+testinfra tests.
-
-### 🧪 Expected diagnostic method
-
-A senior sysadmin doesn't write a ready-made recipe. They follow the
-method:
-
-1. **Confirm the crash loop**
-   `systemctl status demo-crashloop.service`
-
-2. **Find the root cause** in the system journal (first
-   error message, not the last)
-   `sudo journalctl -u demo-crashloop.service -b --no-pager | head -30`
-
-3. **Read the contract** the binary imposes
-   `sudo systemctl cat demo-crashloop.service`
-   `sudo cat /usr/local/bin/demo-crashloop`
-
-4. **Apply the durable fix** (the service must be `active` AND
-   `enabled` to survive a reboot)
-
-5. **Verify**
-   `systemctl is-active demo-crashloop.service`
-   `systemctl is-enabled demo-crashloop.service`
-
-### 🧩 Pitfalls to avoid
-
-- **Do not disable SELinux** or `firewalld` to silence the
-  problem — the service is failing for a specific reason.
-- **Do not `chmod 777`** system config files. The right
-  mode is `0644`, owner `root:root`.
-- **A `systemctl restart`** is enough (no need for `daemon-reload`
-  here: you're changing the app config, not the unit file).
-- **`enabled` is different from `active`**: a service can be
-  `active` but not `enabled` (it won't restart after a reboot).
-
-### 🚀 Launch
-
-You're already on the VM if you just ran `dsoxlab run`. Otherwise:
+Open a session on the lab machine, as in the course:
 
 ```bash
 dsoxlab ssh alma-rhcsa-1
 ```
 
-### 🧪 Automated validation
+On Ubuntu (`--target ubuntu`), the machine is called `ubuntu-lfcs-1`.
+Diagnose and fix directly on the machine: there is no script to write.
 
-When you think you've solved the problem (from your host, not from
-the VM):
+### Goal (expected state)
 
-```bash
-dsoxlab check depanner-service-crash-loop
-```
+- `demo-crashloop` is active, and stable: it no longer restarts in a loop.
+- It starts with the machine.
+- Its configuration file belongs to root, and only root can change it.
 
-The test checks on the target VM:
+### Constraints
 
-- The file `/etc/demo-crashloop/config.yml` exists with mode `0644`
-  and `root:root`.
-- It contains a `port: <number>` line.
-- `systemctl is-active demo-crashloop.service` returns `active`.
-- `systemctl is-enabled demo-crashloop.service` returns `enabled`
-  (RHCSA persistence_after_reboot criterion).
-- The recent journal no longer contains the initial error pattern.
+- Change neither the program nor its systemd unit: the fault is not there.
+- Do not disable SELinux or the firewall to silence a problem.
 
-### 🧹 Reset
+## Check your work
 
-If you want to restart the diagnosis from scratch:
+From your workstation, not from the lab machine:
 
 ```bash
-dsoxlab reset depanner-service-crash-loop
+dsoxlab check l3-service-diagnose
 ```
 
-This replays `cleanup.yaml` then `setup.yaml` — the VM returns to the
-initial crash-loop state, ready for a fresh diagnosis.
+On Ubuntu, add `--target ubuntu`. Six tests look at the machine:
 
-### 💡 Going further
+| Test | What it checks |
+|---|---|
+| file present | the configuration file the program expects exists |
+| owner and permissions | it belongs to root, with no write access for the group or others |
+| content | it holds the setting the program requires |
+| active | the service is active |
+| stable | its detailed state (`SubState`) is `running`, not `auto-restart` or `failed` |
+| at boot | `systemctl is-enabled` answers `enabled` |
 
-- **`systemctl status` exit codes**: 0 if the service is
-  `active`, 3 otherwise. Useful for a monitoring script.
-- **`systemd-analyze verify <unit-file>`**: detects unit files that
-  are syntactically invalid BEFORE trying to load them.
-- **`journalctl --rotate`** + `--vacuum-time=1d`: manual rotation
-  useful when a crash loop has saturated `/var/log/journal/` during the
-  night.
-- **Override drop-in** in `/etc/systemd/system/<svc>.d/override.conf`
-  to modify `Restart=`, `RestartSec=`, `ExecStartPre=` without
-  touching the main unit.
+## Start over
 
-### 🤔 Reflection questions
+```bash
+dsoxlab reset l3-service-diagnose
+```
 
-1. If you found this service in a crash loop on **3 identical servers**
-   in parallel (production), what strategy? Do you fix each one locally,
-   or do you write an Ansible playbook?
-
-2. How would you **prevent** this crash loop upstream? (Hints:
-   `validate=` in Ansible, `systemd-analyze verify`, a declared
-   `Requires=` or `ConditionPathExists=` dependency in the unit.)
-
-3. If the service restarted correctly but exited after
-   30 minutes (instead of instantly), how would you adapt your
-   diagnosis? Which extra tools (`coredumpctl`,
-   `systemd-analyze blame`)?
+The machine goes back to the initial fault.

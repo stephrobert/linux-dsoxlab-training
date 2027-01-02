@@ -1,130 +1,64 @@
-# Service systemd en crash loop
+# Le service demo-crashloop
 
 ## La situation
 
-Vous êtes administrateur sur **alma-rhcsa-1.lab**. Le matin, l'astreinte
-vous remonte une alerte : un service applicatif appelé
-**`demo-crashloop`** est censé tourner en permanence pour exposer une
-API interne, mais il **redémarre en boucle** depuis le déploiement
-nocturne.
+Depuis le déploiement de cette nuit, le service `demo-crashloop` redémarre en
+boucle. Le programme est volontairement simple : il lit sa configuration,
+puis reste en marche sans rien faire d'autre. Aucun changement de code n'a
+été livré.
 
-Aucune trace dans le ticket de release ne mentionne un changement de
-code. Vous suspectez un problème de configuration ou de packaging.
+Trouvez pourquoi il s'arrête, corrigez la cause, et faites en sorte qu'il
+tourne aussi après un redémarrage de la machine.
 
-Le service est volontairement simple : il s'agit d'un faux démon HTTP
-qui démarre, lit sa config, puis attend les requêtes. Tout l'enjeu
-pédagogique est dans la **méthode de diagnostic**.
+## Ce qui est demandé
 
-## 🎯 Challenge — Diagnostiquer et corriger un service en crash loop
+### Mission
 
-### ✅ Objectif
-
-Faire passer le service `demo-crashloop` de l'état `failed`/`activating`
-à l'état `active` ET `enabled` sur la VM cible (`alma-rhcsa-1.lab` par
-défaut), de manière à ce que la correction **survive à un reboot**
-(critère RHCSA `persistence_after_reboot`).
-
-Tu travailles directement sur la VM cible, où tu ouvres une session avec
-`dsoxlab ssh`. Tape les commandes de diagnostic et de correction en
-direct : il n'y a pas de script à écrire. La validation se fera par
-`dsoxlab check`, qui lance des tests pytest+testinfra.
-
-### 🧪 Méthode de diagnostic attendue
-
-Un sysadmin senior n'écrit pas une recette toute prête. Il suit la
-méthode :
-
-1. **Confirmer le crash loop**
-   `systemctl status demo-crashloop.service`
-
-2. **Trouver la cause racine** dans le journal système (premier
-   message d'erreur, pas le dernier)
-   `sudo journalctl -u demo-crashloop.service -b --no-pager | head -30`
-
-3. **Lire le contrat** que le binaire impose
-   `sudo systemctl cat demo-crashloop.service`
-   `sudo cat /usr/local/bin/demo-crashloop`
-
-4. **Appliquer la correction durable** (le service doit `active` ET
-   `enabled` pour survivre au reboot)
-
-5. **Vérifier**
-   `systemctl is-active demo-crashloop.service`
-   `systemctl is-enabled demo-crashloop.service`
-
-### 🧩 Pièges à éviter
-
-- **Ne pas désactiver SELinux** ni `firewalld` pour faire taire le
-  problème — le service ne fonctionne pas pour une raison précise.
-- **Ne pas `chmod 777`** sur les fichiers de config système. Le bon
-  mode est `0644`, owner `root:root`.
-- **Le `systemctl restart`** suffit (pas besoin de `daemon-reload`
-  ici : tu modifies la config applicative, pas l'unit file).
-- **`enabled` est différent de `active`** : un service peut être
-  `active` mais pas `enabled` (il ne redémarrera pas après reboot).
-
-### 🚀 Lancement
-
-Tu es déjà sur la VM si tu viens de faire `dsoxlab run`. Sinon :
+Ouvrez une session sur la machine du lab, comme dans le cours :
 
 ```bash
 dsoxlab ssh alma-rhcsa-1
 ```
 
-### 🧪 Validation automatisée
+Sur Ubuntu (`--target ubuntu`), la machine s'appelle `ubuntu-lfcs-1`.
+Diagnostiquez et corrigez directement sur la machine : il n'y a pas de script
+à écrire.
 
-Quand tu penses avoir résolu le problème (depuis ton hôte, pas depuis
-la VM) :
+### Objectif (état attendu)
 
-```bash
-dsoxlab check depanner-service-crash-loop
-```
+- `demo-crashloop` est actif, et stable : il ne redémarre plus en boucle.
+- Il démarre avec la machine.
+- Son fichier de configuration appartient à root, et seul root peut le
+  modifier.
 
-Le test vérifie sur la VM cible :
+### Contraintes
 
-- Le fichier `/etc/demo-crashloop/config.yml` existe avec mode `0644`
-  et `root:root`.
-- Il contient bien une ligne `port: <numéro>`.
-- `systemctl is-active demo-crashloop.service` retourne `active`.
-- `systemctl is-enabled demo-crashloop.service` retourne `enabled`
-  (critère persistence_after_reboot RHCSA).
-- Le journal récent ne contient plus le pattern de l'erreur initiale.
+- Ne modifiez ni le programme ni son unité systemd : la panne n'est pas là.
+- Ne désactivez pas SELinux ni le pare-feu pour faire taire un problème.
 
-### 🧹 Reset
+## Valider
 
-Si tu veux recommencer le diagnostic depuis zéro :
+Depuis votre poste, pas depuis la machine du lab :
 
 ```bash
-dsoxlab reset depanner-service-crash-loop
+dsoxlab check l3-service-diagnose
 ```
 
-Cela rejoue `cleanup.yaml` puis `setup.yaml` — la VM revient à l'état
-de crash loop initial, prête pour un nouveau diagnostic.
+Sur Ubuntu, ajoutez `--target ubuntu`. Six tests regardent la machine :
 
-### 💡 Pour aller plus loin
+| Test | Ce qu'il vérifie |
+|---|---|
+| fichier présent | le fichier de configuration attendu par le programme existe |
+| propriétaire et droits | il appartient à root, sans droit d'écriture pour le groupe ni les autres |
+| contenu | il contient le réglage que le programme exige |
+| actif | le service est actif |
+| stable | son état détaillé (`SubState`) est `running`, pas `auto-restart` ni `failed` |
+| au démarrage | `systemctl is-enabled` répond `enabled` |
 
-- **`systemctl status` codes de sortie** : 0 si le service est
-  `active`, 3 sinon. Utile pour un script de monitoring.
-- **`systemd-analyze verify <unit-file>`** : détecte les unit files
-  syntaxiquement invalides AVANT d'essayer de les charger.
-- **`journalctl --rotate`** + `--vacuum-time=1d` : rotation manuelle
-  utile quand un crash loop a saturé `/var/log/journal/` pendant la
-  nuit.
-- **Drop-in d'override** dans `/etc/systemd/system/<svc>.d/override.conf`
-  pour modifier `Restart=`, `RestartSec=`, `ExecStartPre=` sans
-  toucher à l'unit principal.
+## Recommencer
 
-### 🤔 Questions de réflexion
+```bash
+dsoxlab reset l3-service-diagnose
+```
 
-1. Si tu trouvais ce service en crash loop sur **3 serveurs identiques**
-   en parallèle (production), quelle stratégie ? Tu corriges en local
-   sur chacun, ou tu rédiges un playbook Ansible ?
-
-2. Comment **prévenir** ce crash loop en amont ? (Indices :
-   `validate=` dans Ansible, `systemd-analyze verify`, dépendance
-   déclarée `Requires=` ou `ConditionPathExists=` dans l'unit.)
-
-3. Si le service redémarrait correctement mais sortait au bout de
-   30 minutes (au lieu d'instantanément), comment adapterais-tu ton
-   diagnostic ? Quels outils en plus (`coredumpctl`,
-   `systemd-analyze blame`) ?
+La machine repart de la panne du début.
