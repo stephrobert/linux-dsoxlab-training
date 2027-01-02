@@ -79,7 +79,11 @@ def _ip(fqdn: str) -> str:
     infra.hosts (le meta.yml le rappelle, et interdit d'en insérer au milieu).
     """
     infra = _infra()
-    noms = hotes_du_catalogue()
+    # Les hôtes optionnels suivent les communs : dsoxlab dérive leur adresse
+    # de leur position dans hosts + optional_hosts, communs d'abord.
+    noms = hotes_du_catalogue() + [
+        h["name"] for h in infra.get("optional_hosts") or [] if h.get("name")
+    ]
     reseau = ipaddress.ip_network(infra["cidr"])
     return str(reseau.network_address + noms.index(fqdn) + 11)
 

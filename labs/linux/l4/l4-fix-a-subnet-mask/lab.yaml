@@ -1,0 +1,35 @@
+id: l4-fix-a-subnet-mask
+title: "Fix a subnet mask"
+description: "Read the address and mask of each machine, predict with ip route get whether a machine reaches another directly or through a router, read a network's range with ipcalc, and replace a wrong mask with ip addr add and ip addr del. Proven on another network, where one machine has the mask everyone copies by habit."
+section: l4
+lab_type: lab
+level: l4
+track:
+  - reseau
+  - depanner
+skills:
+  - ip
+  - ipcalc
+  - subnet-mask
+  - network-troubleshooting
+difficulty: beginner
+estimated_time: 40m
+runtime:
+  type: vm
+  # On reste sur le poste : l'apprenant ouvre lui-même sa session sur la VM
+  # (dsoxlab ssh), puis entre dans chaque machine simulée avec `entrer`.
+  session: local
+  default: debian
+  snapshot_required: false
+  targets:
+    - name: debian
+      host: debian-linux-1.lab
+      label_en: "Debian 13 (simulated machines in network namespaces)"
+      label_fr: "Debian 13 (machines simulées en espaces de noms réseau)"
+distros:
+  - debian13
+doc_url: https://www.stephane-robert.info/docs/reseaux/fondamentaux/ip-sous-reseaux/
+validation:
+  functional: true
+  security: false
+  persistence_after_reboot: false

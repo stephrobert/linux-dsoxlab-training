@@ -1,0 +1,14 @@
+points: 100
+hints:
+  - text_en: "U3RhcnQgd2l0aCB0aGUgdGFibGUgb2YgZXhlcmNpc2UgMTogYWRkcmVzcyBhbmQgbWFzayBvZiBldmVyeSBtYWNoaW5lLiBUaGUgb2RkIG9uZSBvdXQgaXMgdGhlIHN1c3BlY3Qu"
+    text_fr: "Q29tbWVuY2V6IHBhciBsZSB0YWJsZWF1IGRlIGwnZXhlcmNpY2UgMSA6IGFkcmVzc2UgZXQgbWFzcXVlIGRlIGNoYXF1ZSBtYWNoaW5lLiBDZWxsZSBxdWkgZMOpdG9ubmUgZXN0IGxhIHN1c3BlY3RlLg=="
+    cost: 10
+  - text_en: "Tm8gZXJyb3IgbWVzc2FnZSBtZWFucyB0aGUgbWFjaGluZSBoYW5kZWQgdGhlIG1lc3NhZ2UgdG8gdGhlIHJvdXRlci4gaXAgcm91dGUgZ2V0IHNob3dzIGl0IHdpdGggdmlhLg=="
+    text_fr: "UGFzIGRlIG1lc3NhZ2UgZCdlcnJldXIgOiBsYSBtYWNoaW5lIGEgY29uZmnDqSBsZSBtZXNzYWdlIGF1IHJvdXRldXIuIGlwIHJvdXRlIGdldCBsZSBtb250cmUgYXZlYyB2aWEu"
+    cost: 15
+  - text_en: "VGhlIHJpZ2h0IG1hc2sgaXMgdGhlIG9uZSB0aGUgdHdvIG90aGVyIG1hY2hpbmVzIGNhcnJ5LiBpcGNhbGMgLWIgb24gb25lIG9mIHRoZWlyIGFkZHJlc3NlcyBnaXZlcyB0aGUgcmFuZ2Uu"
+    text_fr: "TGUgYm9uIG1hc3F1ZSBlc3QgY2VsdWkgZGVzIGRldXggYXV0cmVzIG1hY2hpbmVzLiBpcGNhbGMgLWIgc3VyIHVuZSBkZSBsZXVycyBhZHJlc3NlcyBkb25uZSBsYSBwbGFnZS4="
+    cost: 15
+  - text_en: "QWRkIHRoZSBhZGRyZXNzIHdpdGggdGhlIHJpZ2h0IG1hc2sgZmlyc3QsIHRoZW4gcmVtb3ZlIHRoZSBvbGQgb25lOiB0aGUgZGVmYXVsdCByb3V0ZSBzdGF5cy4="
+    text_fr: "UG9zZXogZCdhYm9yZCBsJ2FkcmVzc2UgYXZlYyBsZSBib24gbWFzcXVlLCBwdWlzIHJldGlyZXogbCdhbmNpZW5uZSA6IGxhIHJvdXRlIHBhciBkw6lmYXV0IHJlc3RlLg=="
+    cost: 10

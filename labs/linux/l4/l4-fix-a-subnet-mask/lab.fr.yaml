@@ -1,0 +1,3 @@
+id: l4-fix-a-subnet-mask
+title: "Corriger un masque de sous-réseau"
+description: "Relever l'adresse et le masque de chaque machine, prédire avec ip route get si une machine en joint une autre directement ou par un routeur, lire la plage d'un réseau avec ipcalc, et remplacer un masque faux avec ip addr add et ip addr del. Prouvé sur un autre réseau, où une machine porte le masque que tout le monde recopie par habitude."
