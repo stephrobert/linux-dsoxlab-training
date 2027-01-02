@@ -1,0 +1,69 @@
+---
+# Remise à zéro : le poste retrouve le DNS et les routes de sa connexion d'origine, le
+# serveur ne garde ni adresse, ni zone, ni règle de pare-feu, ni service DNS.
+- name: Learner workstation back to its own DNS (lab_target)
+  hosts: lab_target
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Drop the lab route and resolver
+      ansible.builtin.shell:
+        cmd: |
+          c=$(nmcli -g GENERAL.CONNECTION device show eth0)
+          nmcli con mod "$c" ipv4.routes "" ipv4.dns "" ipv4.ignore-auto-dns no
+          nmcli device reapply eth0
+        chdir: /
+      changed_when: true
+
+    - name: Remove the challenge folder
+      ansible.builtin.file:
+        path: /srv/librairie
+        state: absent
+
+- name: DNS servers removed (lab_server)
+  hosts: lab_server
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Stop and disable named and unbound
+      ansible.builtin.shell:
+        cmd: |
+          systemctl disable --now named unbound 2>/dev/null || true
+        chdir: /
+      changed_when: true
+
+    - name: Remove the lab firewall rules
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          firewall-cmd -q --permanent --remove-service=dns 2>/dev/null || true
+          firewall-cmd --permanent --list-rich-rules | grep '192\.0\.2\.' | while read -r r; do
+            firewall-cmd -q --permanent --remove-rich-rule="$r"
+          done
+          firewall-cmd -q --reload
+        chdir: /
+      changed_when: true
+
+    - name: Remove the dummy interface
+      ansible.builtin.shell:
+        cmd: |
+          nmcli -g NAME con show | grep -qx dnslab && nmcli con delete dnslab >/dev/null || true
+        chdir: /
+      changed_when: true
+
+    - name: Remove the packages, then what they leave behind
+      ansible.builtin.dnf:
+        name: [bind, unbound]
+        state: absent
+
+    - name: Remove the lab files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /var/named/dsoxlab
+        - /etc/named.conf.rpmsave
+        - /etc/unbound/conf.d/dsoxlab.conf
+        - /etc/unbound/dsoxlab-root.hints
+        - /etc/unbound/unbound.conf.rpmsave
+        - /root/.dsoxlab-dns

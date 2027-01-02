@@ -1,0 +1,34 @@
+; {{ zone }}, version {{ version }} : fichier posé par la préparation du lab.
+{% if zone == 'atelier.test' %}
+$TTL 3600
+@         IN SOA ns.atelier.test. hostmaster.atelier.test. ( {{ version }} 3600 600 86400 300 )
+          IN NS  ns.atelier.test.
+          IN MX  10 mail.atelier.test.
+ns        IN A   192.0.2.13
+mail      IN A   192.0.2.60
+www       IN A   192.0.2.{{ 50 if version == 1 else 80 }}
+labo      IN NS  ns.labo.atelier.test.
+ns.labo   IN A   192.0.2.97
+{% else %}
+$TTL {{ tirage_ttl }}
+@         IN SOA {{ tirage_ns }}.librairie.test. hostmaster.librairie.test. ( {{ version }} 3600 600 86400 300 )
+          IN NS  {{ tirage_ns }}.librairie.test.
+{% for m in tirage_mx %}
+          IN MX  {{ tirage_prio[loop.index0] }} {{ m }}.librairie.test.
+{% endfor %}
+{{ tirage_ns }} IN A 192.0.2.13
+{% for m in tirage_mx %}
+{{ m }}   IN A   192.0.2.{{ 60 + loop.index }}
+{% endfor %}
+www       IN A   192.0.2.{{ tirage_ancienne if version == 1 else tirage_nouvelle }}
+{% for n in noms_ok %}
+{{ n }}   IN A   192.0.2.{{ 100 + loop.index }}
+{% endfor %}
+{% for n in noms_v6 %}
+{{ n }}   IN AAAA 2001:db8::{{ loop.index }}
+{% endfor %}
+{% for n in noms_sf %}
+{{ n }}   IN NS  ns.{{ n }}.librairie.test.
+ns.{{ n }} IN A  192.0.2.97
+{% endfor %}
+{% endif %}
