@@ -1,2 +1,15 @@
 title: "Premiers pas dans le terminal"
 description: "Relevez votre utilisateur, le nom de la machine, votre répertoire personnel et la date, puis reportez-les dans un fichier en le modifiant."
+criteria:
+  - id: valeurs-remplacees
+    label: "Chaque <value> a été remplacé"
+  - id: fichier-edite
+    label: "Le fichier a été édité, pas recréé"
+  - id: utilisateur
+    label: "USER contient votre vrai nom d'utilisateur"
+  - id: machine
+    label: "MACHINE contient le nom de cette machine"
+  - id: repertoire-personnel
+    label: "HOME contient votre répertoire personnel"
+  - id: date
+    label: "DATE contient une sortie récente de date"
