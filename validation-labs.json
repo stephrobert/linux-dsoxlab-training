@@ -1,5 +1,5 @@
 {
-  "genere_le": "2027-01-02 02:06:48",
+  "genere_le": "2027-01-02 02:37:45",
   "act": "act version 0.2.84",
   "dsoxlab": "dsoxlab 0.13.16",
   "labs": {
@@ -818,6 +818,18 @@
       "traces": [],
       "pourquoi": "",
       "date": "2026-10-19"
+    },
+    "l4-fix-a-subnet-mask": {
+      "id": "l4-fix-a-subnet-mask",
+      "chemin": "linux/l4/l4-fix-a-subnet-mask",
+      "verdict": "VALIDE",
+      "score_avant": 0,
+      "score_apres": 100,
+      "tests": "5/5",
+      "duree_s": 38.5,
+      "traces": [],
+      "pourquoi": "",
+      "date": "2027-01-02"
     },
     "l4-ldap-integration": {
       "id": "l4-ldap-integration",
