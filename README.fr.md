@@ -275,6 +275,7 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 | Lab (id) | Titre | Niveau | Certif | Runtime | Guide compagnon |
 |---|---|---|---|---|---|
 | `l4-ntp-sync` | Synchroniser l'horloge avec chrony et fixer le fuseau, durablement | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/services/reseau/chrony/) |
+| `l4-fix-a-subnet-mask` | Corriger un masque de sous-réseau | l4 | - | vm | [guide](https://www.stephane-robert.info/docs/reseaux/fondamentaux/ip-sous-reseaux/) |
 | `l4-network-static-persist` | Configurer une IPv4 statique persistante avec NetworkManager | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/reseau/networkmanager/) |
 | `l4-network-troubleshoot` | Diagnostiquer et rétablir une connexion réseau tombée | l4 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/reseau/diagnostic/) |
 | `l4-read-dns-answers` | Lire les réponses du DNS avec dig | l4 | - | vm | [guide](https://www.stephane-robert.info/docs/reseaux/outils/dig/) |
@@ -333,7 +334,7 @@ ci-dessous est générée à partir des vrais `lab.yaml` : lance
 | `rhcsa-mock-exam` | Examen blanc RHCSA EX200 (20 tâches sur 2 VM) | l2 | RHCSA | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/certifications/rhcsa/) |
 | `lfcs-mock-exam` | Examen blanc LFCS (17 tâches sur Ubuntu 24.04) | l2 | LFCS | vm | [guide](https://www.stephane-robert.info/docs/admin-serveurs/linux/certifications/lfcs/) |
 
-_90 labs, table générée par `scripts/gen_catalog.py`._
+_91 labs, table générée par `scripts/gen_catalog.py`._
 <!-- LABS:END -->
 
 ## Contribuer et licence

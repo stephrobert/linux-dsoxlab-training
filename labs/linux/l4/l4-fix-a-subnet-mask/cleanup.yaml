@@ -1,0 +1,43 @@
+---
+# Retire tout ce que setup.yaml a posé : machines simulées, ponts, commande
+# entrer, dossier du challenge et ipcalc. L'interface de gestion n'a jamais
+# été touchée.
+- name: Cleanup fix-a-subnet-mask
+  hosts: lab_target
+  become: true
+  gather_facts: false
+  vars:
+    machines: [desk, laptop, printer, router, server, north, south, west, gateway, backend]
+  tasks:
+    - name: Remove the simulated machines and their bridges
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          for n in {{ machines | join(' ') }}; do
+            ip netns del "$n" 2>/dev/null || true
+          done
+          for b in br-salle br-autre br-nord br-loin; do
+            ip link del "$b" 2>/dev/null || true
+          done
+        chdir: /
+      changed_when: true
+
+    - name: Remove the per-machine host files
+      ansible.builtin.file:
+        path: "/etc/netns/{{ item }}"
+        state: absent
+      loop: "{{ machines }}"
+
+    - name: Remove the entrer command and the challenge folder
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/local/bin/entrer
+        - /srv/reseau
+
+    - name: Remove ipcalc
+      ansible.builtin.apt:
+        name: ipcalc
+        state: absent
+        purge: true

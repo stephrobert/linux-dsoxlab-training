@@ -1,0 +1,134 @@
+---
+# État initial de fix-a-subnet-mask, sur une seule VM Debian 13.
+#
+# Des espaces de noms réseau simulent deux réseaux de machines, sans jamais
+# toucher à l'interface de gestion de la VM : se tromper de masque ne coupe
+# rien. Chaque machine a une interface eth0 reliée à un pont.
+#
+#   Cours, la salle (192.168.1.0/24, pont br-salle) et l'autre salle
+#   (192.168.2.0/24, pont br-autre) :
+#     desk     192.168.1.10/25   masque faux, aucune route par défaut
+#     laptop   192.168.1.20/24
+#     printer  192.168.1.200/24
+#     router   192.168.1.1/24 et 192.168.2.1/24
+#     server   192.168.2.30/24, dans l'autre salle
+#
+#   Challenge, 10.40.0.0/23 (pont br-nord) et un réseau au-delà (br-loin) :
+#     north    10.40.0.15/23
+#     south    10.40.1.20/23
+#     west     10.40.0.80/24     masque faux
+#     gateway  10.40.0.1/23 et 10.40.9.1/24
+#     backend  10.40.9.30/24, au-delà du routeur
+#
+# Les deux routeurs ne renvoient rien dans le réseau d'où le message vient
+# (règle blackhole) et n'envoient aucun Redirect : une machine au masque trop
+# étroit n'obtient ni réponse ni message d'erreur.
+#
+# `entrer <machine>` ouvre un terminal sur une machine, au nom de student,
+# avec le nom de la machine dans l'invite.
+- name: Setup fix-a-subnet-mask
+  hosts: lab_target
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Install ipcalc (the machines of the lab have no Internet)
+      ansible.builtin.apt:
+        name: ipcalc
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install the entrer command
+      ansible.builtin.copy:
+        src: files/entrer
+        dest: /usr/local/bin/entrer
+        mode: "0755"
+
+    - name: Build the two networks of machines, from scratch
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -eu
+          for n in desk laptop printer router server north south west gateway backend; do
+            ip netns del "$n" 2>/dev/null || true
+          done
+          for b in br-salle br-autre br-nord br-loin; do
+            ip link del "$b" 2>/dev/null || true
+            ip link add "$b" type bridge
+            ip link set "$b" up
+          done
+          for n in desk laptop printer router server north south west gateway backend; do
+            ip netns add "$n"
+            ip -n "$n" link set lo up
+            ip netns exec "$n" sysctl -qw net.ipv4.ping_group_range="0 2147483647"
+            ip netns exec "$n" sysctl -qw net.ipv6.conf.all.disable_ipv6=1
+            ip netns exec "$n" sysctl -qw net.ipv6.conf.default.disable_ipv6=1
+            mkdir -p "/etc/netns/$n"
+            printf '127.0.0.1 localhost\n127.0.1.1 %s\n' "$n" > "/etc/netns/$n/hosts"
+          done
+          brancher() {
+            ip link add "v-$1-$2" type veth peer name "$2" netns "$1"
+            ip link set "v-$1-$2" master "$3" up
+            ip -n "$1" link set "$2" up
+            ip netns exec "$1" sysctl -qw "net.ipv6.conf.$2.disable_ipv6=1"
+          }
+          brancher desk eth0 br-salle
+          brancher laptop eth0 br-salle
+          brancher printer eth0 br-salle
+          brancher router eth0 br-salle
+          brancher router eth1 br-autre
+          brancher server eth0 br-autre
+          brancher north eth0 br-nord
+          brancher south eth0 br-nord
+          brancher west eth0 br-nord
+          brancher gateway eth0 br-nord
+          brancher gateway eth1 br-loin
+          brancher backend eth0 br-loin
+
+          ip -n desk addr add 192.168.1.10/25 dev eth0
+          ip -n laptop addr add 192.168.1.20/24 dev eth0
+          ip -n printer addr add 192.168.1.200/24 dev eth0
+          ip -n router addr add 192.168.1.1/24 dev eth0
+          ip -n router addr add 192.168.2.1/24 dev eth1
+          ip -n server addr add 192.168.2.30/24 dev eth0
+          for n in laptop printer; do ip -n "$n" route add default via 192.168.1.1; done
+          ip -n server route add default via 192.168.2.1
+
+          ip -n north addr add 10.40.0.15/23 dev eth0
+          ip -n south addr add 10.40.1.20/23 dev eth0
+          ip -n west addr add 10.40.0.80/24 dev eth0
+          ip -n gateway addr add 10.40.0.1/23 dev eth0
+          ip -n gateway addr add 10.40.9.1/24 dev eth1
+          ip -n backend addr add 10.40.9.30/24 dev eth0
+          for n in north south west; do ip -n "$n" route add default via 10.40.0.1; done
+          ip -n backend route add default via 10.40.9.1
+
+          for r in router:192.168.1.0/24 gateway:10.40.0.0/23; do
+            n=${r%%:*}
+            ip netns exec "$n" sysctl -qw net.ipv4.ip_forward=1
+            ip netns exec "$n" sysctl -qw net.ipv4.conf.all.send_redirects=0
+            ip netns exec "$n" sysctl -qw net.ipv4.conf.eth0.send_redirects=0
+            ip -n "$n" rule add iif eth0 to "${r#*:}" blackhole prio 100
+          done
+        chdir: /
+      changed_when: true
+
+    - name: Challenge folder, owned by student
+      ansible.builtin.file:
+        path: /srv/reseau
+        state: directory
+        owner: student
+        group: student
+        mode: "0755"
+
+    - name: Blank report
+      ansible.builtin.copy:
+        dest: /srv/reseau/releve.txt
+        owner: student
+        group: student
+        mode: "0644"
+        content: |
+          premiere_adresse:
+          derniere_adresse:
+          machine_mal_reglee:
+          machine_injoignable:

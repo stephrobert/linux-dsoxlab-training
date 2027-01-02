@@ -73,6 +73,20 @@ infra:
       # avec usrquota/grpquota + quotas utilisateur). Apparaît comme
       # /dev/vdb (kvm/incus). Les quotas exigent un vrai noyau → KVM.
       extra_disk_gb: 5
+  # Hôte OPTIONNEL (dsoxlab 0.9.0, contrat `infra.optional_hosts[]`) : monté
+  # par `run` d'un lab qui le cite, jamais par `provision` seul, retiré par
+  # `destroy --optional-hosts`. Son adresse dérive de sa position après les
+  # hôtes communs : un nouvel optionnel s'ajoute EN FIN DE LISTE.
+  optional_hosts:
+    # Debian 13 pour l4-fix-a-subnet-mask : des espaces de noms réseau y
+    # simulent plusieurs machines, et `ipcalc` 0.51 de Debian est celui que le
+    # cours enseigne (sur AlmaLinux, le programme du même nom est un autre outil).
+    - name: debian-linux-1.lab
+      distro: debian13
+      role: reseau-simule
+      ram_mb: 1024
+      vcpu: 1
+      disk_gb: 10
   providers:
     kvm:
       libvirt_uri: "qemu:///system"
@@ -189,6 +203,7 @@ sections:
       chrony, NetworkManager, firewalld, SSH, SELinux, podman. Runtime: vm.
     labs:
       - linux/l4/l4-ntp-sync
+      - linux/l4/l4-fix-a-subnet-mask
       - linux/l4/l4-network-static-persist
       - linux/l4/l4-network-troubleshoot
       - linux/l4/l4-read-dns-answers

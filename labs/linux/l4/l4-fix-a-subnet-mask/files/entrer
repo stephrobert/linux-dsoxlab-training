@@ -1,0 +1,9 @@
+#!/bin/sh
+# entrer <machine> : ouvre un terminal sur une machine du lab, au nom de student.
+# Chaque machine est un espace de noms réseau ; son nom s'affiche dans l'invite.
+if [ -z "${1:-}" ] || [ ! -e "/run/netns/$1" ]; then
+  echo "usage: entrer <machine>"
+  echo "machines: $(ls /run/netns | tr '\n' ' ')"
+  exit 1
+fi
+exec sudo ip netns exec "$1" unshare --uts -- sh -c 'hostname "$1"; exec su - student' - "$1"
